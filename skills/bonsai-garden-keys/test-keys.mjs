@@ -4,7 +4,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-06
-// updated: 2026-10-22
+// updated: 2026-10-31
 // ---
 //
 // test-keys.mjs — spec-gardeners-keys.md §13, every refusal planted, never read off the code.
@@ -197,7 +197,10 @@ const verifier = { privateKey: crypto.createPrivateKey({ key: Buffer.from(cfg.ve
 const signers = cfg.signers.map((s) => ({ ...s, raw: Buffer.from(s.raw, 'base64') }));
 const site = fakeSite({ signers, verifier, mode: process.env.KEYS_SITE_MODE || 'vouch', canonicalAnswer });
 const fetchImpl = async (u, init) => { log('ASK ' + JSON.parse(init.body).signer); return site.fetchImpl(u, init); };
-await cli(process.argv.slice(2), { origin: makeOrigin({ fetchImpl, pinnedKey: cfg.verifierPub }) });
+// spec 6.7: a garden planted now is keyed, and the salt secret's derivation is derive-key.mjs's, which this tree may not have yet
+// (the binary refuses without it). A STAND-IN, NOT THE DERIVATION, in process only: per master salt and per garden, nothing else.
+const deriveSaltSecret = (masterHex, garden) => crypto.createHash('sha256').update('STAND-IN, NOT THE DERIVATION\\0' + masterHex + '\\0' + garden).digest();
+await cli(process.argv.slice(2), { origin: makeOrigin({ fetchImpl, pinnedKey: cfg.verifierPub }), deriveSaltSecret });
 `;
 const SEAL_V2 = await import(path.join(TEMPLATE, 'skills', 'bonsai-garden-sign', 'lib', 'seal-v2.mjs'));
 const { newUlid } = await import(path.join(TEMPLATE, 'skills', 'bonsai-garden-sign', 'lib', 'ulid-rule.mjs'));
@@ -331,7 +334,18 @@ function fpIndices(fpHex, n) {
   }
   return out;
 }
-const markIdx = (s) => fpIndices(crypto.createHash('sha256').update(s, 'utf8').digest('hex'), 3);
+// A mark's indices as the binary reads them (spec 6.7): a garden planted now is keyed, so its marks are read through
+// HMAC-SHA256(Σ, string). Σ here is the entry's STAND-IN (above), recomputed from the master salt the fake keystore holds and the
+// garden's ULID, in this process, for the test only. With no world, the open SHA-256 of every earlier planting.
+const standInSigma = (W) => {
+  const g = JSON.parse(fs.readFileSync(path.join(W.pot, 'garden.json'), 'utf8'));
+  const store = JSON.parse(fs.readFileSync(path.join(W.ssDir, 'store.json'), 'utf8'));
+  const master = store[`service|bon-sai.garden|account|${g.garden}/master-salt`];
+  return crypto.createHash('sha256').update(`STAND-IN, NOT THE DERIVATION\0${master}\0${g.garden}`).digest();
+};
+const markIdx = (s, W = null) =>
+  fpIndices((W ? crypto.createHmac('sha256', standInSigma(W)) : crypto.createHash('sha256')).update(s, 'utf8').digest('hex'), 3);
+const keysCheckLocks = (W) => run(W, ['check-locks', '--pot', W.pot, '--backends', 'secret-service']);
 const chars = (idx) => idx.map((i) => SET[i].char).join('');
 // the guardian's pair is drawn, never chosen (spec §7.1): their identity takes no --pair, and the first attempt stands
 const pairArg = (slug, a, b) => (slug === 'bonsai-shin' ? [] : ['--pair', SET[a].char + SET[b].char]);
@@ -718,13 +732,13 @@ t('namespace-ends-in-niwa-and-skips-an-excluded-pair', () => {
   let first = null;
   const floorBlocks = blockedBy(FILLER_A, RULE_B);
   for (let n = 0; !first; n++) {
-    const i = markIdx(`${name}#${n}`);
+    const i = markIdx(`${name}#${n}`, W);
     if (i[2] === 322 && !floorBlocks(i)) first = i;
   }
   ruleFile(W, { A: [first[0]], B: [first[1]] }); // a throwaway rule, test material only
   const r = run(W, ['namespace', '--pot', W.pot, '--backends', 'secret-service']);
   const ns = gardenJson(W.pot).namespace || {};
-  const idx = ns.salt ? markIdx(ns.salt) : [];
+  const idx = ns.salt ? markIdx(ns.salt, W) : [];
   const ok =
     r.code === 0 &&
     idx[2] === 322 &&
@@ -774,7 +788,7 @@ t('reserved-rule-wildcard-and-sets', () => {
   let first = null;
   const floorBlocks = blockedBy(FILLER_A, RULE_B);
   for (let n = 0; !first; n++) {
-    const i = markIdx(`${name}#${n}`);
+    const i = markIdx(`${name}#${n}`, W);
     if (i[2] === 322 && !floorBlocks(i)) first = i;
   }
   ruleFile(W, { A: [first[0], 21], B: [first[1], 70] });
@@ -858,7 +872,6 @@ t('identity-refuses-bon-as-a-first-shown-kanji-for-every-entity', () => {
 });
 
 // ── spec §7.3 (five attempts) and §7.1 (the guardian's draw) ─────────────────────────────────────────────
-const NSJ = path.join(SKILLS, 'bonsai-garden-mark', 'namespace.mjs');
 const idArgs = (W, slug, more) => [
   'identity',
   slug,
@@ -901,17 +914,15 @@ t('identity-pick-locks-the-chosen-attempt-and-the-lock-rederives', () => {
   const five = parseFive(run(W, idArgs(W, 'ana', ['--pair', PAIR(), '--candidates'])).stdout);
   const r = run(W, idArgs(W, 'ana', ['--pair', PAIR(), '--pick', '3']));
   const e = locksOf(W).agents?.ana || {};
-  const chk = spawnSync(process.execPath, [NSJ, 'check-locks', path.join(W.pot, 'locked-salts.json')], {
-    encoding: 'utf8',
-  });
+  const chk = keysCheckLocks(W); // a keyed garden's locks are re-derived by keys check-locks, from custody (spec 6.7)
   return [
     r.code === 0 &&
       five.length === 5 &&
       e.identity_salt === five[2].salt &&
       e.picked === 3 &&
       e.identity_kanji_full === five[2].kanji &&
-      chk.status === 0,
-    `exit ${r.code}, salt is the third ${e.identity_salt === five[2]?.salt}, picked ${e.picked}, check-locks ${chk.status}`,
+      chk.code === 0,
+    `exit ${r.code}, salt is the third ${e.identity_salt === five[2]?.salt}, picked ${e.picked}, check-locks ${chk.code}`,
   ];
 });
 
@@ -1023,14 +1034,14 @@ t('guardian-pick-locks-the-draw-and-a-hand-typed-guardian-salt-fails-check-locks
   const r = run(W, idArgs(W, 'bonsai-shin', ['--pick', '2']));
   const lockFile = path.join(W.pot, 'locked-salts.json');
   const e = locksOf(W).agents?.['bonsai-shin'] || {};
-  const good = spawnSync(process.execPath, [NSJ, 'check-locks', lockFile], { encoding: 'utf8' });
+  const good = keysCheckLocks(W);
   // a salt typed by hand: it re-derives its own pair, so only the draw's own conditions can refuse it. Take a salt
   // that is 盆-first: the search never hands it out, and the lock must not be believed.
   const base = `bonsai-shin@${gardenJson(W.pot).name}-id`;
   let n = 0,
     bon = null;
   for (; n < 4_000_000 && !bon; n++) {
-    const i = markIdx(`${base}#${n}`);
+    const i = markIdx(`${base}#${n}`, W);
     if (chars([i[0]]) === '盆') bon = { salt: `${base}#${n}`, i };
   }
   const locks = locksOf(W);
@@ -1041,16 +1052,16 @@ t('guardian-pick-locks-the-draw-and-a-hand-typed-guardian-salt-fails-check-locks
     identity_kanji_full: undefined,
   });
   fs.writeFileSync(lockFile, JSON.stringify(locks, null, 2));
-  const bad = spawnSync(process.execPath, [NSJ, 'check-locks', lockFile], { encoding: 'utf8' });
+  const bad = keysCheckLocks(W);
   return [
     r.code === 0 &&
       five.length === 5 &&
       e.identity_salt === five[1].salt &&
       e.picked === 2 &&
-      good.status === 0 &&
-      bad.status === 1 &&
+      good.code === 0 &&
+      bad.code === 1 &&
       /盆/.test(bad.stdout + bad.stderr),
-    `pick ${r.code}, salt is the second ${e.identity_salt === five[1]?.salt}, good ${good.status}, 盆-first typed ${bad.status}`,
+    `pick ${r.code}, salt is the second ${e.identity_salt === five[1]?.salt}, good ${good.code}, 盆-first typed ${bad.code}`,
   ];
 });
 
@@ -1112,14 +1123,15 @@ t('hand-edited-lock-fails-check-set', () => {
   ]);
   // spec §7 names check-set.mjs; that file is Mori-shin's seal, so the re-derivation lives in the mark
   // skill's namespace.mjs (check-locks) and check-set's delegation is offered to her by letter
-  const CHECK = path.join(SKILLS, 'bonsai-garden-mark', 'namespace.mjs');
+  // a garden planted now is keyed (spec 6.7): the mark skill's own check-locks has no secret for it, so the re-derivation is
+  // keys check-locks, from custody
   const lockFile = path.join(W.pot, 'locked-salts.json');
-  const good = spawnSync(process.execPath, [CHECK, 'check-locks', lockFile], { encoding: 'utf8' });
+  const good = keysCheckLocks(W);
   const locks = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
   locks.agents.ana.identity_salt = locks.agents.ana.identity_salt.replace(/#(\d+)$/, (_, n) => `#${Number(n) + 1}`);
   fs.writeFileSync(lockFile, JSON.stringify(locks, null, 2));
-  const bad = spawnSync(process.execPath, [CHECK, 'check-locks', lockFile], { encoding: 'utf8' });
-  return [good.status === 0 && bad.status === 1, `good ${good.status}, edited ${bad.status}`];
+  const bad = keysCheckLocks(W);
+  return [good.code === 0 && bad.code === 1, `good ${good.code}, edited ${bad.code}`];
 });
 
 t('derive-refuses-a-slug-without-a-signing-salt', () => {
@@ -1502,7 +1514,7 @@ t('attest-refuses-a-root-key-that-is-not-32-bytes', () => {
   const g = gardenJson(W.pot);
   g['root-public-key'] = 'AAAA'; // three bytes; no 64 hex anywhere, so only the reader's shape check can refuse
   fs.writeFileSync(path.join(W.pot, 'garden.json'), `${JSON.stringify(g, null, 2)}\n`);
-  const r = run(W, ['attest', '--pot', W.pot, '--backends', 'secret-service']);
+  const r = run(W, ['attest', '--pot', W.pot, '--no-end-date', '--backends', 'secret-service']);
   return [
     r.code === 2 &&
       /garden\.root-public-key is not 32 bytes/.test(r.stderr) &&
@@ -1518,7 +1530,7 @@ t('attest-refuses-a-secret-shape-in-a-field', () => {
   const reg = JSON.parse(fs.readFileSync(regFile, 'utf8'));
   reg.agents.find((a) => a.slug === 'ana').fingerprint = 'ab'.repeat(32);
   fs.writeFileSync(regFile, `${JSON.stringify(reg, null, 2)}\n`);
-  const r = run(W, ['attest', '--pot', W.pot, '--backends', 'secret-service']);
+  const r = run(W, ['attest', '--pot', W.pot, '--no-end-date', '--backends', 'secret-service']);
   return [
     r.code === 2 && /not public material/.test(r.stderr) && !exists(path.join(W.pot, 'garden-attestation.json')),
     `exit ${r.code}: ${r.stderr.trim().split('\n')[0]}`,
@@ -1534,7 +1546,7 @@ t('attest-refuses-a-fragment-of-the-salt', () => {
   const reg = JSON.parse(fs.readFileSync(regFile, 'utf8'));
   reg.agents.find((a) => a.slug === 'bonsai').fingerprint = `${ssItem(W, u).slice(0, 8)}${'a'.repeat(24)}`;
   fs.writeFileSync(regFile, `${JSON.stringify(reg, null, 2)}\n`);
-  const r = run(W, ['attest', '--pot', W.pot, '--backends', 'secret-service']);
+  const r = run(W, ['attest', '--pot', W.pot, '--no-end-date', '--backends', 'secret-service']);
   return [
     r.code === 2 && /master salt, or a fragment/.test(r.stderr) && !exists(path.join(W.pot, 'garden-attestation.json')),
     `exit ${r.code}: ${r.stderr.trim().split('\n')[0]}`,
@@ -1751,7 +1763,7 @@ t('the-arc-end-to-end-and-the-secret-never-leaks', async () => {
   const ctx = seededWorld({ fpAttests: '2' });
   const { W, u, pairs } = ctx;
   const name = gardenJson(W.pot).name;
-  const a = run(W, ['attest', '--pot', W.pot, '--backends', 'secret-service']);
+  const a = run(W, ['attest', '--pot', W.pot, '--no-end-date', '--backends', 'secret-service']);
   const v1 = run(W, ['verify', '--keys', 'pot', '--pot', W.pot, '--file', path.join(W.pot, 'garden.json')]);
   const v2 = run(W, ['verify', '--keys', 'pot', '--pot', W.pot, '--file', path.join(W.pot, 'agents', 'registry.json')]);
   // the call home's envelope carries its signatures inline (bonsai-garden-attestation/1): read by its own reader
@@ -1853,7 +1865,7 @@ t('lab-preview-arc-records-the-tier-everywhere', () => {
   for (const slug of ['marta', 'ana', 'bonsai-shin', 'kiko'])
     run(W, ['derive', slug, '--pot', W.pot, ...B], { input: pp(PASS) });
   const s = run(W, ['seed', '--pot', W.pot, '--bonsai-entry', bonsaiEntry(W), ...B], { input: pp(PASS) });
-  const a = run(W, ['attest', '--pot', W.pot, ...B], { input: pp(PASS) });
+  const a = run(W, ['attest', '--pot', W.pot, '--no-end-date', ...B], { input: pp(PASS) });
   const reg = exists(path.join(W.pot, 'agents', 'registry.json'))
     ? JSON.parse(fs.readFileSync(path.join(W.pot, 'agents', 'registry.json'), 'utf8'))
     : { agents: [] };

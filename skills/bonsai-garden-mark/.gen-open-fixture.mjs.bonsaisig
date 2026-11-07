@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M699ZQWESG3M4RNMK61G8EBC",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-10-31T16:14:01Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-mark/gen-open-fixture.mjs",
+  "file-hash": "bbf837419646c23bbc9b8a9d556426147ec517c772ee2060575a024e9edd52beca2adcdbc8c47254989778d83fca00e67e1d4f6070f29f168f291efb55cb8c56",
+  "signature": "15khFi7MQVt5iEthYLqgas1fnD2+UFmDhBLzSn0EqTJjF5oviEqYjlHLmCUbBjD0AAHoHxUNZ6MwH7Aa9VBBDA=="
+}

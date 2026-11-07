@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M5Y2A67CMJJCB8P9VCZWD0BQ",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-10-31T00:34:31Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-core-plugin/scripts/test_newborn.py",
+  "file-hash": "adb451b21c5acc842b84340529ac913af1b03a59a02d05ffe4e3d8fa75ac6d93f398f364b1262da3dd80799e4f7de05320ce09cdb7d80bf22469908fae7fe9a5",
+  "signature": "0HjkA0am2MsqWfvjBXCqT0lIU96LQFhlfBq+gYW6f41yRc2CJelPrWRCwmXbzCHkDhwj284h0109llEEc7L1BA=="
+}

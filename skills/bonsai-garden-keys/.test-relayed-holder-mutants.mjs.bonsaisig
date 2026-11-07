@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M69MJQYBZATC5W7THNCBRR2P",
+  "signer": "mori-shin",
+  "role": "owner",
+  "fingerprint": "3b4054bab2e8f668fdec615d8d67287e",
+  "timestamp": "2026-10-31T22:54:11Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/test-relayed-holder-mutants.mjs",
+  "file-hash": "ed84f516b9255451ee222735a2ad2b7314ce6197d5d4dc2843ac4cfc283f2e895d73149f95d8f7e9b5cb43b3adab8559e03b5028478cd4cd17aa9c272bffbba7",
+  "signature": "oAXGNg/9idMk9ihy7Fiu+zLkNlWWjNPGZhtUgssrU86zPoUM3FKj7VsHFqzcjYXV2CgwhONceRjEoJqQWNRKAg=="
+}

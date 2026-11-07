@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M68M0CQQCJB0H0SNNCGA0VPG",
+  "signer": "mori-shin",
+  "role": "owner",
+  "fingerprint": "3b4054bab2e8f668fdec615d8d67287e",
+  "timestamp": "2026-11-06T16:38:32Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "rituals/specs/spec-passport.md",
+  "file-hash": "abec47522a960536baebef6d3202111f1c05fc624baa055b5b875e9cb39e55b61caacea73cc0f6eea47736bad255ee77e0b2691e3ba74b1eb7a97138651fd315",
+  "signature": "O8D6G3fiZlB8lbiWXlvpPJSObQKrJIKXBDSN8AW4Wn1KunJkIkjZs1ctK6v/5e3BWD9RUBU+QT7NvaupEPRnBg=="
+}

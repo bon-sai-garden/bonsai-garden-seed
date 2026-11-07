@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M6731BFEF7R2MJCB4VHVACVW",
+  "signer": "hissai",
+  "role": "owner",
+  "fingerprint": "0180124cf4244a4c07ab8380d722f3af",
+  "timestamp": "2026-11-07T10:32:49Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "lore/glossary.md",
+  "file-hash": "fcf0ff160d841efe22245a1d93fdf36822725bd8cd94b1001874b349b46af33bf267160aac2c6ba55c0c4187ffaef233da2f0cc9790e78a8a3bcda4e85256485",
+  "signature": "yFEee25PdI+piM4zkJGX7dZcxMrAiUSQRt/neaOrNyQN8TnTmx4NIpQEf4tZTwfJ4rUssMIUFBXO4KYadxgGAw=="
+}

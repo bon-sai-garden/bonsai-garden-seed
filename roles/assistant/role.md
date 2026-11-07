@@ -5,8 +5,8 @@ type: role
 tended-by: workshop
 author: hissai
 created: 2026-06-02
-updated: 2026-10-13
-version: 1.0.2
+updated: 2026-10-26
+version: 1.0.3
 status: active
 role-slug: assistant
 instances: []
@@ -81,7 +81,7 @@ No handover file. Memory files are the continuity mechanism.
 
 ## Routing
 
-The external-agency assistant does not have direct access to the *-sai network. Hard or unsafe situations are routed to the gardener.
+The external-agency assistant does not have direct access to the *-sai network. Hard or unsafe situations are routed to the gardener, where there is one, and otherwise to appropriate support.
 
 ---
 

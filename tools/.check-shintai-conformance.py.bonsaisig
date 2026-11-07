@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-10-25T19:18:49Z",
+  "timestamp": "2026-11-05T20:08:45Z",
   "algorithm": "ed25519+blake2b512",
   "target": "tools/check-shintai-conformance.py",
-  "file-hash": "eab1d3badc14d0826c04fcee995df41bc4c267ab470f93c319881db4458cf0e19ee80b147e0acaa2371f7fe4170d51b7d094c1fae052c0dccbfffe0e84544fa6",
-  "signature": "HLoxpaEDJxuH1MFg4kKKJb23WuBpIAqQFKBPSsA4nrfHMvP3Zv8zcFeSQQNFDP3pqA5zUk9XhMV8rJMXpgcbBA=="
+  "file-hash": "f5709c6c96c0adcc331a29b386c2173328e41b38548dcb71a6f70f9e4b45ea435461d215f34a83f1e2907b293982f1990095801379696a9b35675a2eaa43dc57",
+  "signature": "VLWFr5TQhbfd4sGie37xfOR3OghJmX75ymP5D2P9KOVS3CvAfBSpPvpY8t0tTf1Me614DWmA3yJTD1hip1AfBA=="
 }

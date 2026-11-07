@@ -4,9 +4,9 @@
   "signer": "bonsai",
   "role": "owner",
   "fingerprint": "028019b7c448884c64b6332f5d7609c0",
-  "timestamp": "2026-10-24T19:43:15Z",
+  "timestamp": "2026-10-31T17:43:55Z",
   "algorithm": "ed25519+blake2b512",
   "target": "agents/bonsai/assets/garden-walk/06-home-and-keys.html",
-  "file-hash": "8d54a14b765d7a4609a2264a0aadf6482d879ef5f1a6ceb83a22db72a43afccf0a106acee522c0cd8b4d371674f5225d78d8cea3af3fe399a5b45c21dfc345e1",
-  "signature": "7RjF57NvUcZHqWkH9G9mS+L4iJUxl4FHf/r7MI/gDJ7CszIczr/8zcZsqjM3Gfwkp48/7Jc0LiQCuAVPXq4BAQ=="
+  "file-hash": "765158559ebb6a4dd1433d82dad6e648769b63033861c3a1b8c4816d5d38d90134b256a589cae755f8a2834d711a458cdf3aeed9288a13bdf07596b44f173f38",
+  "signature": "+n3pIzOJkqdOFfb9F9aGAqC+uMv+1ybAUtpXiYY1b8ag+sOBcaz8SOzG3H4hSquSz4E6XWxvPPRQHv+T+Fx0AA=="
 }

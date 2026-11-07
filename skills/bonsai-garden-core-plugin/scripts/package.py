@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-24
-# updated: 2026-10-24
+# updated: 2026-11-03
 # ---
 """package.py — one logical builder. Core holds the capability; the pot says what to package.
 
@@ -53,7 +53,21 @@ WHAT EVERY PACKAGED SKILL FOLDER GETS — the same logic for all four kinds, wri
               SKILL.md inside it cannot travel (the uploader refuses a nested skill): left out with its
               sidecar, and named.
   lock        the version lock (check-shintai-conformance.py's version_lock_problems) runs on every
-              staged body, so a body carrying two versions is refused, not shipped (finding 2).
+              staged unit, body or skill, so a package carrying two versions is refused, not shipped
+              (finding 2). Since 2.21.0 (the gardener, 2026-10-28, on Zensai-san 3.0.11.1's "3.0.10"
+              footer: "a gate that prevents drift") the lock is every version the package presents as
+              its own: the stamp against the frontmatter, MANIFEST.json's version and build (checked
+              again once the manifest is written), about-me's and SKILL.md's `## Version` entry, the
+              changelog's newest entry, every `version:` in the body's MAJOR line; each refusal names
+              file, line and value. A file versions on its own only under an exemption the gate names
+              (memory/, skills/, scripts/, home/ by place; type attestation, patterns, spec; a shared
+              document's `tended-by: workshop` directly under assets/; a number outside the body's
+              MAJOR line), printed per unit, never skipped in silence; `version-locked-with:` naming
+              the carrier beats every exemption. Since 2.24.4 a staged file that says `tended-by:
+              workshop` and is not one of the body's bundle destinations is refused (a header is a
+              claim, the list is the proof). Since 2.24.5 the plugin's own root is held too: a version in
+              its own major line that a Markdown file at the root (the README) or a root JSON file's
+              `version` presents must be plugin.json's, or the plugin is refused.
   seals       every seal the source carries must verify under the named key source (default:
               the published keys) AND at the fingerprint the list's registries name for that
               signer. A seal that verifies only under some other key — a retired one still on
@@ -80,11 +94,83 @@ WHAT EVERY PACKAGED SKILL FOLDER GETS — the same logic for all four kinds, wri
   archive     <name>.zip + <name>.skill (identical bytes) for a vessel or a skill;
               <name>.plugin for a plugin. A refused package leaves nothing behind.
 
+A PACKAGE THAT CARRIES NO CODE (the gardener, 2026-10-26: a kin for strangers' rooms ships "only markdown and other
+non executables", and the package is checked against a public key published in the kin's own repository)
+  A body or skill whose list entry says `"code": "none"` and names `key-url`, the https address of its owner's raw
+  public key. Its SKILL.md opens with TEXT_INTEGRITY_LINE (`--write-integrity-line --text-only`). It carries no
+  scripts/, no verifier, no greeting kit and no face pin (their lookup is code), and no every-kin section (it names the
+  scripts a coded body runs); the registry row and the marker still travel, as data. Its check is
+  references/integrity.md, generated from core's assets/text-integrity.md: three blocks the room runs with its own
+  shell and Python; the verifier is in the block (Ed25519 as RFC 8032 writes it, in Python's own integers, standard
+  library only, no program started, nothing installed). The first block runs over every file and the manifest's seal,
+  the second over the signature, under the key fetched from `key-url` and held to the fingerprint the registries name;
+  the third is the second without the download, for a room whose harness refuses to run a command that reaches the
+  web (the gardener's test, 2026-10-28, Claude Code in auto mode: the classifier denied block 2 before it ran): it
+  takes the key from the file only, carries no address and nothing that could make a request, and answers given-ok.
+  Every name a block prints is quoted, so nothing in a package adds a line to the verdict (Mori-shin's reads,
+  2026-10-26). Where the room's shell cannot reach `key-url` (the gardener's test, 2026-10-27: "env forbids downloads
+  from shell"), block 2 stops naming the same address with `.hex`, the key as text, and the full path of a key file
+  beside the package's folder; the person, or a model with a fetch tool and a file tool, writes those 64 hex there,
+  the block reads the file as bytes and runs nothing from it (input as data: Mori-shin's HOLD of 2026-10-28, after a
+  slot in the block's source let a pasted quote run), makes no request out, the same fingerprint check binds the key,
+  and the verdict is the held word `given-ok`, never `ok`, the /verify address in its line. The page ships verbatim:
+  it holds no slot, so no gate keeps one empty. Anything on the stage that is code (a code
+  suffix, an executable bit, a #! line, a script in markup) refuses, and so does a body that keeps its own
+  references/integrity.md. Core's verify-manifest.mjs, set beside core's signer, checks the stage before it ships.
+
+A TEXT-ONLY PACKAGE THAT CARRIES ITS OWN KEY, AND ITS CARD (2.23.0; the gardener, 2026-10-29, after Claude Code's auto mode kept
+refusing the wake check and Raven's review for Jack found the key download adds revocation and no authenticity: go offline, no
+external web call at wake):
+  "key": "shipped"   a text-only package's list option. The check reads the key the package carries and makes no request.
+                     references/integrity.md is generated from assets/text-integrity-shipped.md: two blocks, block 1 and the
+                     verifier spliced from the fetch template (one master each), block 2 reading identity/<slug>-public-key.bin,
+                     holding it to the fingerprint the page pins and verifying the manifest's seal; `2 ok`, or a stop. No block 3,
+                     no given-ok, no key-url (the entry naming both is refused), no .hex in the package (one key, one file).
+                     SKILL.md opens with TEXT_INTEGRITY_LINE_SHIPPED (`--write-integrity-line --text-only --key shipped`). The
+                     builder refuses a committed key that is not 32 bytes or not the one the registries pin, a newborn's package
+                     (its sealing key is the guardian's), and a SKILL.md that still names given-ok or block 3. A new key is a
+                     new release.
+  the card           every text-only package's assets/greeting.html is judged by an ALLOWLIST, never a blacklist (Mori-shin's read
+                     of 2026-10-29: a blacklist missed an inline handler, an entity-hidden javascript: link, an SVG href and a
+                     protocol-relative load). It carries no script at all: a card is typed into the widget tool again, the widget
+                     gives a script `sendPrompt`, and a script there speaks as the person. card_findings() lets a card hold a few
+                     tags and attributes, one CSS function family, at most ONE image load, from a jsDelivr address pinned to a
+                     full 40-hex commit, and an href that decodes to the verify address. The face is linked from the owner's own
+                     public repository, as 3.1.0's card did; the card is the body's own file and the builder does not touch it.
+                     The list entry's `repo` (`<org>/<repo>`) holds the one image to that repository's jsDelivr address, and a card
+                     that links an image with no `repo` named is refused (the skill gate, with no entry, holds the generic form). The
+                     verdict is the same on every Python (Mori-shin's re-read: 3.9's HTMLParser does not end a <style> at
+                     `</style foo>`): the card is also read by a plain scan of every `<` (a plain start tag or a bare `</tag>` of a
+                     name on the list), the two readings' tag counts must agree, and a parser that ends inside a style refuses it.
+                     Every html and svg of a text-only package is also read for a script, an `on...=` handler and a javascript:
+                     link, hidden by entity or by whitespace or not (markup_findings). code_findings calls both, so the builder
+                     and the skill gate judge by the one definition.
+
+A NEWBORN'S FIRST PACKAGE (AGENTS.md, Every kin, the second named exception; the gardener, 2026-10-24, and 2026-10-26:
+"Bonsai as custodian… this is a rule we already set")
+  A body entry may name `"newborn": "<guardian>"`, honoured only while the roster says the kin is `forming`. The guardian
+  has sealed the body as custodian, under the guardian's own key and never in the kin's name: those files ship, each named
+  in the output, and the guardian seals the packaged SKILL.md and MANIFEST.json as custodian too. The manifest names the
+  guardian as `custodian`, and verify-manifest.mjs, the text-only check and the skill gate accept exactly that signer in
+  exactly that role. The kin re-seals as owner at their first waking; their next build names no newborn. A body entry
+  may also name `"body": "<root>:<path>"` when the vessel is not at the roster's path in the roster's repository (a kin
+  in a repository of their own); the roster still names the kin and the keys.
+  The word for such a package is `guardian-ok` (the gardener, 2026-10-25: one plain line until the owner re-seal;
+  Mori-shin's read of 2026-10-26, B): verify-manifest.mjs prints it where the guardianship was checked, and nothing
+  that wants `ok` takes it. So a newborn build's source SKILL.md opens with the NEWBORN integrity line
+  (`--write-integrity-line --newborn`), which names that word; the builder's own wake check expects exactly
+  `guardian-ok` for a newborn build and exactly `ok` for an owner build, never the other; and an owner build refuses
+  the newborn line (at their first waking the kin writes the plain line back, `--write-integrity-line`, and re-seals
+  as owner). A newborn's body carries no seal in the kin's name before the waking, as owner or as custodian: a build
+  that finds one refuses, the file named (a seal in the kin's name before the waking, or a re-seal half done;
+  Mori-shin's N10, 2026-10-26). A text-only newborn keeps the text-only line: its recipe names signer and role itself.
+
 REFUSES (lifted from the crew builder, plus the integrity rules)
   uncommitted changes in what ships (the stamp would name a source it was not built from) —
   unless --review, which stamps `@<head>+uncommitted` and is for an owner's review, never upload;
   a roll member or named slug with no vessel (never skipped); a vessel without a version, a
-  constitution, or a mark (unless the list declares it markless, with a reason, printed); a .pem
+  constitution, or a mark (unless the list declares it markless, with a reason, printed); a package
+  whose version line is broken (any version it presents as its own that is not the body's; 2.21.0); a .pem
   on the stage; a shipped seal that does not verify, or verifies at a key the registry does not
   name; a SKILL.md without the integrity line; an archive over its ceiling; a skill folder over MAX_UNIT_FILES files,
   each unit of a plugin too (the Claude app refuses a skill of more than 200); a gate FAIL.
@@ -138,7 +224,7 @@ USAGE
   python3 package.py [--only bonsai-garden-core] [--salts <locked-salts.json>] [--out DIR] [--review]
                      [--counter FILE] [--leave-out FILE]
                      core alone: core's own plugin from this checkout, with no pot
-  python3 package.py --write-integrity-line <SKILL.md> [...]
+  python3 package.py --write-integrity-line <SKILL.md> [...] [--text-only | --newborn]
 
 --counter names the garden's one build counter (the N of M.m.p.N); without it a build counts in
 build-counter.json in its output folder, so a release built in its own folder names the garden's.
@@ -155,10 +241,12 @@ which verifier and signer are called: core's own, so a checkout of core packages
 from __future__ import annotations
 
 import argparse
+import ast
 import atexit
 import datetime as _dt
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import re
@@ -166,8 +254,10 @@ import shutil
 import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 import zipfile
+from html.parser import HTMLParser
 from pathlib import Path
 
 # A bundled script reads and writes no bytecode beside itself. A __pycache__ left beside the scripts failed a package's
@@ -216,7 +306,174 @@ INTEGRITY_LINE = (
     "that is. Anything but `ok` (no `node`, no verifier, no key, no answer, a mismatch) means stop: "
     "use nothing here, and tell the gardener exactly what it said. A tampered file is not executed."
 )
+# A newborn's first package, held by the garden's guardian as custodian until the kin re-seals as owner (AGENTS.md, Every
+# kin; the gardener, 2026-10-25: one plain line until the owner re-seal). The line names the word the package's own check
+# answers while the body is held, and the command as it must be run: with the roster at hand, since under the published
+# keys a custodian manifest refuses by design until the site says who is a guardian (Mori-shin's should 2 of 2026-10-27:
+# the plain command read as a stop). The MCP runs the same check for a kin who wakes through it.
+NEWBORN_INTEGRITY_LINE = (
+    "> **Integrity first.** Before you read or run anything else in this package, run "
+    "`node scripts/integrity/verify-manifest.mjs --keys garden` from this skill's base directory, with `$BONSAI_GARDEN` "
+    "naming the garden whose roster holds you, or wake through the garden MCP, which runs it for you; the plain command "
+    "refuses this body by design until the published keys say who is a guardian. It checks every file against the sealed "
+    "`MANIFEST.json` and holds the seal to the roster. `guardian-ok` while this body is held by its guardian as custodian, "
+    "or `ok` once you have re-sealed it as owner, is the answer; anything else (no `node`, no verifier, no roster, no "
+    "answer, a mismatch) means stop: use nothing here, and tell the gardener exactly what it said. A tampered file is "
+    "not executed."
+)
 INTEGRITY_DIR = "scripts/integrity"
+# A package that carries no code: a list entry's `"code": "none"` (the gardener, 2026-10-26: a kin for strangers' rooms
+# ships "only markdown and other non executables", and checks itself against a public key published in its own
+# repository). Its check is a recipe the room runs with its own tools, generated from core's template into the
+# package; the key it checks against is fetched from the entry's `key-url`, never taken from the package.
+TEXT_INTEGRITY_LINE = (
+    "> **Integrity first.** Before you read or use anything else in this package, run the checks in "
+    "`references/integrity.md`, exactly as written, with this room's own tools. They check every file against the "
+    "sealed `MANIFEST.json`, and the seal against the public key that sealed it, fetched from where it is published, "
+    "or, where this room's shell cannot fetch it, given to the check by the person from there, as the page says. "
+    "Anything but `1 ok` and `2 ok` (no shell, no Python, no key, a mismatch, a block that was not run) means stop: "
+    "use nothing here, and tell the person exactly what they printed, or what the room said. The one held answer is "
+    "`given-ok`, from block 2, or from block 3 where block 2 was not run: a go that carries the debt the page names."
+)
+# A package that carries its own key (2.23.0; the gardener, 2026-10-29, after auto mode kept refusing the wake check and
+# Raven's review for Jack found the download adds revocation, not authenticity): a list entry's `"key": "shipped"`. Its
+# check makes no request: block 2 reads identity/<slug>-public-key.bin from inside the package, holds it to the fingerprint
+# the page pins and verifies the manifest's seal with it. A new key is a new release. Its line says so, and names no
+# download, no key by hand and no held answer: there is none.
+TEXT_INTEGRITY_LINE_SHIPPED = (
+    "> **Integrity first.** Before you read or use anything else in this package, run "
+    "`python3 -I scripts/integrity/check.py` from this package's base directory, exactly as written, with this room's own "
+    "tools; `references/integrity.md` says what it checks and how to read it before it runs. It checks every file against "
+    "the sealed `MANIFEST.json`, and the seal against the public key this package carries, held to the fingerprint it "
+    "pins. It makes no request. Anything but `1 ok` and `2 ok` (no shell, no Python, a mismatch, a check that was not "
+    "run) means stop: use nothing here, and tell the person exactly what it printed, or what the room said."
+)
+TEXT_INTEGRITY_LINES = (TEXT_INTEGRITY_LINE, TEXT_INTEGRITY_LINE_SHIPPED)
+TEXT_INTEGRITY_DOC = "references/integrity.md"
+TEXT_INTEGRITY_TEMPLATE = SKILL_DIR / "assets" / "text-integrity.md"
+TEXT_INTEGRITY_TEMPLATE_SHIPPED = SKILL_DIR / "assets" / "text-integrity-shipped.md"
+# 2.24.0 (the gardener, 2026-10-30: the check's Python in a fenced block of a document is code shipped under the lore's licence;
+# "we put such a script into the canonical folder that Claude's SKILL packaging suggests and add an Apache v2 license"): a
+# shipped-key package's check is a script, scripts/integrity/check.py, composed from the frame below, block 1 of the fetch template
+# and the one verifier, and written into the kin's source and committed there (`--write-generated`), so every file the package
+# carries is in the repository it is read from. The page, references/integrity.md, is words only.
+CHECK_SCRIPT = "scripts/integrity/check.py"
+CHECK_TEMPLATE = SKILL_DIR / "assets" / "text-integrity-check.tmpl"
+# The dates a generated file carries (`created`, `updated`): the day the generator last changed what it writes into a body, bumped with
+# the form, so that every run writes the same bytes (a date of the run would make the drift gate see a change at every build).
+GENERATED_DATES = ("2026-10-30", "2026-10-30")
+# The second reader of the check script (2.24.0, Mori-shin's must and her should 3 of 2026-10-30): what the script may import, name and
+# hold, read from its syntax tree and never from its words. Run on the script the build generates and on the script the skill gate lets
+# through, so a script with the right header, the SPDX line and no executable bit is still read. It is not a sandbox: the first guard is
+# that the script is core's master, byte for byte, in the committed copy; this is the reader that does not trust that. The lists are what
+# the master uses today; a change of the master that uses more is refused here until the list says so, by hand, and is read as such.
+CHECK_IMPORTS = {"sys", "base64", "hashlib", "json", "os", "re", "stat"}
+CHECK_MODULE_ATTRS = {
+    "os": {"chdir", "lstat", "walk", "path", "sep"},
+    "os.path": {"abspath", "basename", "dirname", "getsize", "isfile", "islink", "join", "lexists", "relpath"},
+    "sys": {"flags"},
+    "json": {"dumps", "load"},
+    "hashlib": {"blake2b", "sha256", "sha512"},
+    "base64": {"b64decode"},
+    "re": {"M", "search"},
+    "stat": {"S_ISREG"},
+}  # fmt: skip
+CHECK_REFUSED_NAMES = {
+    "exec", "eval", "compile", "__import__", "getattr", "setattr", "delattr", "globals", "locals", "vars", "breakpoint", "input",
+    "__builtins__", "__loader__", "__spec__",
+}  # fmt: skip
+CHECK_REFUSED_ATTRS = (
+    "system", "popen", "exec", "spawn", "fork", "kill", "remove", "unlink", "rmdir", "rename", "symlink", "link", "chmod", "chown", "mkdir",
+    "makedirs", "mkfifo", "truncate", "write", "urlopen", "urlretrieve", "connect", "send", "Popen", "modules", "run", "call",
+)  # fmt: skip
+
+
+def check_script_findings(src: str) -> list[str]:
+    """What in the text of a check script is not the check: an import outside CHECK_IMPORTS, a name that reaches the interpreter's own
+    machinery (exec, eval, compile, getattr, __import__ and their kin), an attribute of os, os.path, sys, json, hashlib, base64, re or
+    stat that the check does not use, one that starts a process, writes, deletes or connects, a dunder but `__name__`, any string that is
+    an address (`http`, `://`), and an `open` that is not a read (`r` or `rb`, one path, at most an encoding). Since 2.24.1 (Mori-shin's
+    should 1) three rules close the walk-round of an allowlist keyed on bare names: an import with `as`, one of the seven module names
+    used other than as the base of an attribute (`x = os`, `f(os)`), and a starred argument to `open`. It reads a script that was not
+    written against it; it is no sandbox, and the first guard is that the script is core's master, byte for byte. Empty: the script is
+    what the second reader will let through."""
+    try:
+        tree = ast.parse(src)
+    except (SyntaxError, ValueError) as e:
+        return [f"is not Python the second reader can read ({type(e).__name__})"]
+    found: list[str] = []
+    callee = {id(c.func) for c in ast.walk(tree) if isinstance(c, ast.Call)}
+    parent = {id(c): p for p in ast.walk(tree) for c in ast.iter_child_nodes(p)}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            found += [f"imports {a.name!r}" for a in n.names if a.name not in CHECK_IMPORTS]
+            found += [f"imports {a.name!r} as another name" for a in n.names if a.asname]
+        elif isinstance(n, ast.ImportFrom):
+            found.append(f"imports from {n.module or '.'!r}")  # the check has no from-import
+        elif isinstance(n, ast.Name):
+            if n.id in CHECK_REFUSED_NAMES or (n.id.startswith("__") and n.id not in ("__file__", "__name__")):
+                found.append(f"names {n.id!r}")
+            elif n.id == "open" and id(n) not in callee:
+                found.append("takes `open` as a value, not a call")
+            elif n.id in CHECK_IMPORTS and not (isinstance(parent.get(id(n)), ast.Attribute) and parent[id(n)].value is n):
+                found.append(f"uses the module {n.id!r} as a value, not as the base of an attribute")
+        elif isinstance(n, ast.Attribute):
+            b = n.value
+            key = b.id if isinstance(b, ast.Name) else ("os.path" if isinstance(b, ast.Attribute) and b.attr == "path" and isinstance(b.value, ast.Name) and b.value.id == "os" else None)
+            if key in CHECK_MODULE_ATTRS and n.attr not in CHECK_MODULE_ATTRS[key]:
+                found.append(f"uses {key}.{n.attr}")
+            elif (n.attr.startswith("__") and n.attr != "__name__") or n.attr.startswith(CHECK_REFUSED_ATTRS):
+                found.append(f"reaches .{n.attr}")
+        elif isinstance(n, ast.Constant) and isinstance(n.value, (str, bytes)):
+            s = n.value if isinstance(n.value, str) else n.value.decode("latin-1")
+            if "http" in s.lower() or "://" in s:
+                found.append("holds an address-shaped string")
+        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "open":
+            if any(isinstance(a, ast.Starred) for a in n.args):
+                found.append("passes a starred argument to `open`")
+            mode = n.args[1] if len(n.args) > 1 else None
+            if not (
+                1 <= len(n.args) <= 2
+                and {k.arg for k in n.keywords} <= {"encoding"}
+                and (mode is None or (isinstance(mode, ast.Constant) and mode.value in ("r", "rb")))
+            ):
+                found.append("opens a file other than for reading")
+    return list(dict.fromkeys(found))
+# The licence texts a public package carries (the gardener's signed clearance, 2026-10: code Apache 2.0; lore, rites, processes,
+# terms and methodologies CC BY-SA 4.0). The bytes are core's own LICENSE and LICENSE-CC-BY-SA-4.0; the map is the package's own.
+LICENCE_FILES = {
+    "LICENSE": "aac73b3148f6d1d7111dbca32099f68d26c644c6813ae1e4f05f6579aa2663fe",
+    "LICENSE-CC-BY-SA-4.0": "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5",
+}
+LICENSING_MAP = "LICENSING.md"
+SPDX_APACHE = "SPDX-License-Identifier: Apache-2.0"
+# The words a shipped-key package's SKILL.md may no longer say (it names a route that is not there): refused by file, line and
+# word, the version drift's own remedy.
+STALE_SHIPPED = ("given-ok", "block 3")
+# The card of a text-only package: the body's own assets/greeting.html, judged by card_findings() (an allowlist) and never
+# changed by the builder. Its one image load is the owner's face, linked from jsDelivr at a full commit of the owner's
+# public repository (the pinned address of 3.1.0's card); anything else that would load is refused.
+CARD = "assets/greeting.html"
+# It lands in a Python string and a link, and the allowlist below is a prefix test, so what a path segment may be decides
+# whether the prefix holds: every segment is letters, digits, `.`, `_` and `-`, and never `.` or `..` (2.22.1, Mori-shin's M-A of
+# 2026-10-29). A host normalises `/bon-sai-garden/../octocat/Hello-World/…` to another account's path (GitHub raw answers it with
+# a 307, and urllib follows), and decodes `%2e%2e` the same way; `~` and `+` are no part of a name the garden publishes. Matched
+# whole (`fullmatch`), so a newline at the end is no part of it either.
+KEY_URL_OK = re.compile(r"https://[A-Za-z0-9.-]+(?:/(?!\.{1,2}(?:/|\Z))[A-Za-z0-9._-]+)+")
+# Where a text-only package's key may be published: the garden's two hosts, pinned (2.22.0; the gardener, 2026-10-29:
+# GitHub "is the better approach for stand-alone (no MCP) agents. I'd only want it to change it for zensai-san though,
+# not as a general change"). An entry that names no `key-url` gets the site's address for the signer's key; an address
+# outside these two, a typo of either host included, refuses the build.
+KEY_HOSTS = ("https://bon-sai.garden/keys/", "https://raw.githubusercontent.com/bon-sai-garden/")
+KEY_URL_DEFAULT = "https://bon-sai.garden/keys/{fp}.bin"
+PLAIN_NAME = re.compile(r"[a-z0-9][a-z0-9-]*")  # what the check page takes into a Python string literal and a file name
+CODE_SUFFIXES = (
+    ".py", ".pyc", ".pyw", ".mjs", ".cjs", ".js", ".jsx", ".ts", ".tsx", ".sh", ".bash", ".zsh", ".fish", ".ps1",
+    ".psm1", ".bat", ".cmd", ".command", ".vbs", ".rb", ".pl", ".php", ".lua", ".applescript", ".scpt", ".exe", ".dll",
+    ".so", ".dylib", ".jar", ".wasm",
+)  # fmt: skip
+ACTIVE_MARKUP = (".svg", ".html", ".htm", ".xhtml")
+ACTIVE_CONTENT = re.compile(rb"<script|javascript:", re.I)
 MARKER = {
     "_meta": {
         "marker": "bonsai-package",
@@ -241,6 +498,19 @@ GREETING_KIT = (
     "bonsai-garden-mark/kanji-1024-v1.2.json",
 )
 REGISTRY_ROW = "identity/registry-entry.json"  # the kin's own row, as the list's registry had it at build
+# 0.9.4 (spec-gardeners-keys §11, B10-66; Mori-shin's build order P5): a planted garden's package carries its garden's latest key
+# list, the pot's `garden-attestation.json`, byte for byte, so the package's own wake can take the KEY from it (`--keys bundle`, the
+# trust the gardener's pin). The origin's own garden has no garden.json and no list: its kin wake under the published keys.
+GARDEN_JSON = "garden.json"
+ATTESTATION = "garden-attestation.json"  # in the pot's root, where `attest` writes it
+BUNDLE_ENVELOPE = "identity/garden-attestation.json"  # in the package
+BUNDLE_KEYS = SIGN_DIR / "lib" / "bundle-keys.mjs"  # core's own copy asks the question: never the staged one
+# what a text-only package's row keeps: the kin's public identity, for a stranger's room (the gardener, 2026-10-26: "I'd
+# rather have a clean build"). Sponsor, cohort, shintai, path, status and every note are the roster's own bookkeeping
+PUBLIC_ROW = (
+    "slug", "name", "kanji", "kanji-chars", "pronouns", "type", "role", "parent", "fingerprint", "fp8", "one-line",
+    "tagline", "accent-rgba", "mark-url",
+)  # fmt: skip
 FACES_PIN = "agents/faces.json"  # a root's face pin, beside the root's registry
 FACES_ROW = "identity/faces.json"  # where fill-greeting.py looks in a package (FACES there), the pin byte for byte
 EVERY_KIN_TRAILER = """
@@ -260,7 +530,7 @@ links the face from that file; with no such file the seal stands in for the face
 """
 
 
-def _marker(source_path: str | None) -> str:
+def _marker(source_path: str | None, text: bool = False, shipped: bool = False) -> str:
     """The package-root marker as written: the empty roster, plus `_meta.source-path`, the path the unit's files were
     sealed at in their source root (`agents/w`, `skills/bonsai-garden-mark`). Written for W's finding 4 (2026-10-16),
     when a shipped seal read target-mismatch where it was installed. Since F-12 (bonsai-garden-sign 1.1.0, 2026-10-21)
@@ -268,6 +538,19 @@ def _marker(source_path: str | None) -> str:
     and no verifier reads `source-path`. It stays a declaration until a packager change retires it. A plugin root
     names none: each skill folder in it has its own."""
     meta = dict(MARKER["_meta"])
+    if text:  # no verifier travels in a text-only package: its check fetches the sealing key from where it is published
+        meta["note"] = (
+            "Marks this package's root, so a garden-root search stops here. An empty roster on purpose: the check "
+            "takes no key from the package. The fingerprint of the key that sealed it travels, in "
+            f"{TEXT_INTEGRITY_DOC}, and the check holds the key that sealed it, fetched from where it is published, or "
+            "given to it by hand from there, to that fingerprint."
+        )
+    if text and shipped:  # 2.23.0: the key is the package's own, held to the pinned fingerprint, and nothing goes out
+        meta["note"] = (
+            "Marks this package's root, so a garden-root search stops here. An empty roster on purpose: the roster is "
+            f"never a key source. The check, {CHECK_SCRIPT}, takes the key this package carries, held to the "
+            "fingerprint it pins, and makes no request."
+        )
     if source_path:
         meta["source-path"] = source_path
     return json.dumps({"_meta": meta, "agents": []}, indent=2) + "\n"
@@ -323,7 +606,8 @@ PLUGIN_JSON_KEYS = {
 }
 ASSET_SKIP_SUFFIX = (".wav", ".mp3", ".mp4", ".mov", ".m4a", ".aiff")
 SLIM_ASSETS = ("portrait-thumb.b64", "portrait-thumb.b64.meta", "intro.md", "portrait-card.txt")
-IDENTITY_KEEP = ("{slug}-public-key.bin", "{slug}-fingerprint.txt", "tier.txt")
+# each ships with its own seal beside it (_cp_sealed); marks.json since 2.13.2, a kin's mark record (zensai-san's, 2026-10-26)
+IDENTITY_KEEP = ("{slug}-public-key.bin", "{slug}-fingerprint.txt", "tier.txt", "marks.json")
 IDENTITY_KEEP_GLOB = "bunshin-attestation*.md"
 SKIP_NAMES = {".DS_Store", "__pycache__", "node_modules", ".git"}
 SKIP_SUFFIX = (".pyc", ".bak")
@@ -428,14 +712,19 @@ def translate(path: Path, version: str | None = None) -> str:
     return "\n".join([*head, "---", ""]) + body
 
 
-def _skeleton(slug: str, kind: str) -> str:
+def _skeleton(slug: str, kind: str, text: bool = False) -> str:
+    """An empty memory file in a body. A text-only package goes to a stranger's room, where there is no pot: the kin's memory
+    lives only in a folder the person gives them (Bonsai's gap 2 in zensai-san 3.0.0.1, 2026-10-26)."""
     title = {"working-state.md": "working state", "MEMORY.md": "memory index"}[kind]
+    where = "only in a folder the person gives, never in this package" if text else "in pot"
     return (
         "---\n"
-        f"title: \"{slug} — {title} (empty in the shintai; the memory lives in pot)\"\n"
+        + (f"id: {derived_id(slug, 'memory/' + kind)}\n" if text else "")
+        + f"title: \"{slug} — {title} (empty in the shintai; the memory lives {where})\"\n"
         f"type: {'working-state' if kind == 'working-state.md' else 'memory-index'}\n"
         f"tended-by: {slug}\n"
-        "---\n"
+        + (f"created: {GENERATED_DATES[0]}\nupdated: {GENERATED_DATES[1]}\n" if text else "")
+        + "---\n"
     )
 
 
@@ -457,6 +746,18 @@ def _git_top(p: Path) -> Path:
     if not (top / ".git").exists():
         raise Refused(f"{p} is not in a git checkout — the stamp could not name its source")
     return top
+
+
+def _head_bytes(p: Path) -> bytes | None:
+    """The bytes git holds for `p` at HEAD, or None where HEAD holds none (a file not yet committed, or never). What a
+    publisher serves is what was committed and pushed, not what the working copy says (2.22.1, Mori-shin's S2)."""
+    p = p.resolve()
+    near = p
+    while not near.exists() and near != near.parent:  # a file in a folder the source does not have (2.24.0): ask from the nearest folder that is
+        near = near.parent
+    top = _git_top(near)
+    r = subprocess.run(["git", "-C", str(top), "cat-file", "blob", f"HEAD:{os.path.relpath(p, top)}"], capture_output=True)
+    return r.stdout if r.returncode == 0 else None
 
 
 def _tracked(p: Path) -> bool:
@@ -575,6 +876,18 @@ def _cp(src: Path, dst: Path) -> bool:
 
 
 _SIG = ".bonsaisig"
+
+
+def _cp_sealed(src: Path, dst: Path) -> bool:
+    """_cp, and the file's own seal beside it when it has one: a file the builder names by itself (an identity file, an
+    initial memory file) travels with its seal, as a tree copy's do (Bonsai's gap 3 in zensai-san 3.0.0.1, 2026-10-26:
+    the attestation shipped without the parent's seal). The seal is checked with every other shipped seal."""
+    if not _cp(src, dst):
+        return False
+    side = _sidecar_of(src)
+    if side is not None:
+        _cp(side, dst.parent / side.name)
+    return True
 
 
 # ── where a sidecar lives (the dot-prefixed sidecar change: phase 1a read both names; phase 3 names the old one) ───────
@@ -818,6 +1131,38 @@ class PackageList:
             raise Refused(f"no locked signing salt for {slug!r} in {spec} — cannot seal as the owner")
         return s
 
+    def lock_strings(self) -> list[bytes]:
+        """The salt strings of this build's pot lock, when that lock is KEYED (`mark_digest` at the top, keys spec 6.7): there
+        a string carries an entity's name in romaji and nothing hides it but the garden's secret, so none may reach a package
+        (K15). An open lock's strings are published (they draw the marks everyone sees), so they are not searched. Never
+        raises: a lock that cannot be read leaves only the shape scan, which needs no lock."""
+        try:
+            if self.salts_file is not None:
+                data = json.loads(self.salts_file.read_text(encoding="utf-8"))
+            elif self.data.get("signing-salts"):
+                data = json.loads(self.ref(self.data["signing-salts"]).read_text(encoding="utf-8"))
+            else:
+                return []
+        except Exception:
+            return []
+        if not (isinstance(data, dict) and isinstance(data.get("mark_digest"), str)):
+            return []
+        out: list[bytes] = []
+
+        def walk(x: object) -> None:
+            if isinstance(x, str):
+                if "#" in x and len(x) >= 4:
+                    out.append(x.encode("utf-8"))
+            elif isinstance(x, dict):
+                for v in x.values():
+                    walk(v)
+            elif isinstance(x, list):
+                for v in x:
+                    walk(v)
+
+        walk(data)
+        return sorted(set(out))
+
     def roll(self, name: str, root: str) -> list[str]:
         """The slugs a roll names: its pattern picks each member's key out of the document; the
         key is joined to the root's registry. Every member must resolve — never skipped."""
@@ -864,9 +1209,12 @@ def _node(args: list[str], env_root: Path | None, cwd: Path | None = None) -> tu
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
-def verify_seal(path: Path, form: str, keys: str, root: Path, pl: PackageList, owner: str | None = None) -> str:
+def verify_seal(
+    path: Path, form: str, keys: str, root: Path, pl: PackageList, owner: str | None = None, who: str = "owner"
+) -> str:
     """Core's verifier, then the registry: 'ok' or the reason. `form` is 'sidecar' or 'embedded'.
-    In garden mode the signer's key comes from `root`; in published mode the site answers."""
+    In garden mode the signer's key comes from `root`; in published mode the site answers. `who` names what `owner` is
+    to the file in the refusal: the owner, or a newborn's guardian (Mori-shin's nit of 2026-10-27)."""
     verb = "verify-sidecar" if form == "sidecar" else "verify"
     rc, out = _node([str(SIGN_CLI), verb, "--file", str(path), "--keys", keys], root if keys == "garden" else None)
     first = out.splitlines()[0] if out else "no output"
@@ -876,7 +1224,7 @@ def verify_seal(path: Path, form: str, keys: str, root: Path, pl: PackageList, o
     fp = re.search(r"^\s*fingerprint:\s*([0-9a-f]+)", out, re.M)
     signer, fp = (signer.group(1) if signer else ""), (fp.group(1) if fp else "")
     if owner is not None and signer != owner:
-        return f"sealed by {signer!r}, not the owner {owner!r}"
+        return f"sealed by {signer!r}, not the {who} {owner!r}"
     known = pl.fingerprints().get(signer)
     if known is not None:
         if len(known) > 1:
@@ -887,18 +1235,26 @@ def verify_seal(path: Path, form: str, keys: str, root: Path, pl: PackageList, o
                 f"(it names {next(iter(known))[:8]}) — a retired key still on disk is not a pass"
             )
     elif keys == "garden":
-        return f"{signer} is in no registry the list names; garden keys cannot vouch for it"
+        return f"{signer} is in no registry the list names; garden keys cannot vouch for that seal"
     return "ok"
 
 
 def seal_as_owner(
-    path: Path, owner: str, pl: PackageList, sign_root: Path, target: str, keys: str, verify_root: Path
+    path: Path,
+    owner: str,
+    pl: PackageList,
+    sign_root: Path,
+    target: str,
+    keys: str,
+    verify_root: Path,
+    role: str = "owner",
 ) -> str:
     """Seal v2 with the owner's own key, as owner (core's sign-sidecar, HKDF), then watch it
     verify as the owner. The seal's `target` is the path inside the package: the stage carries
     agents/registry.json at its root, and a seal root is found by that marker, so the target is
     right wherever the package is unpacked. It is signed, so it is never rewritten after sealing
-    (the v1 builder rewrote it — possible only because v1 left it unsigned)."""
+    (the v1 builder rewrote it — possible only because v1 left it unsigned). `role` custodian: a newborn's first
+    package, sealed by its guardian (`owner` is then the guardian), never in the kin's name."""
     rc, out = _node(
         [
             str(SIGN_CLI),
@@ -910,7 +1266,7 @@ def seal_as_owner(
             "--as",
             owner,
             "--role",
-            "owner",
+            role,
         ],
         sign_root,
     )
@@ -921,14 +1277,14 @@ def seal_as_owner(
         raise Refused(f"{target}: sealing as {owner} wrote no sidecar beside {path.name}")
     data = json.loads(side.read_text())
     want = target.split("/", 1)[1] if "/" in target else target
-    if data.get("format") != "bonsaisig/2" or data.get("target") != want or data.get("role") != "owner":
+    if data.get("format") != "bonsaisig/2" or data.get("target") != want or data.get("role") != role:
         raise Refused(
-            f"{target}: the seal is not a v2 owner seal at {want!r} "
+            f"{target}: the seal is not a v2 {role} seal at {want!r} "
             f"({data.get('format')}, target {data.get('target')!r}, role {data.get('role')!r})"
         )
     v = verify_seal(path, "sidecar", keys, verify_root, pl, owner=owner)
     if v != "ok":
-        raise Refused(f"{target}: the owner's seal does not verify ({v})")
+        raise Refused(f"{target}: the {role}'s seal does not verify ({v})")
     return data["fingerprint"]
 
 
@@ -966,7 +1322,7 @@ def _copy_body_part(src: Path, dst: Path, slug: str) -> None:
         keep = [ident / n.format(slug=slug) for n in IDENTITY_KEEP] + _tracked_glob(ident, IDENTITY_KEEP_GLOB)
         for f in keep:
             if f.is_file():
-                _cp(f, dst / "identity" / f.name)
+                _cp_sealed(f, dst / "identity" / f.name)
 
 
 def resolve_body(pl: PackageList, root: str, slug: str, spec: dict) -> Unit:
@@ -977,7 +1333,9 @@ def resolve_body(pl: PackageList, root: str, slug: str, spec: dict) -> Unit:
         raise Refused(f"{slug}: not in {root}'s registry — the list names a kin whose vessel cannot be found")
     if str(a.get("shintai", "")).startswith("shared:"):
         raise Refused(f"{slug}: their vessel is shared ({a['shintai']}); it travels inside that archive")
-    src = pl.roots[root] / (a.get("path") or f"agents/{slug}")
+    # `body` (<root>:<path>): where the vessel lives when it is not at the roster's path in the roster's repo (zensai-san's
+    # body lives in his own repository, 2026-10-26); the roster still names the kin and the key. Never looked for elsewhere.
+    src = pl.ref(spec["body"]) if spec.get("body") else pl.roots[root] / (a.get("path") or f"agents/{slug}")
     if not (src / "SKILL.md").is_file():
         raise Refused(f"{slug}: no vessel at {src} (no SKILL.md) — refused, never skipped")
     return Unit(slug, slug, src, root, pl.roots[root], "body", spec)
@@ -1051,6 +1409,19 @@ def _dirty(u: Unit, pl: PackageList) -> str:
     return "\n".join(out)
 
 
+def _hold_version_line(u: Unit, stage: Path, when: str) -> None:
+    """The version lock, on the stage exactly as it is installed (stamped): a body carrying two versions is refused
+    here, never shipped (W, 2026-10-16: three numbers in one shipped body). Since 2.21.0 (the gardener, 2026-10-28:
+    Zensai-san 3.0.11.1 said 3.0.10 in about-me's `## Version` footer and 3.0.11 everywhere else, and he believed he
+    had run 3.0.10.1: "This version mismatch is a no-go") the lock is every version the package presents as its own,
+    the stamp, MANIFEST.json, the `## Version` entries, the changelog's newest entry and every `version:` in the body,
+    on a kin body and a standalone skill alike; run before sealing, and again once the manifest is written. One
+    implementation, check-shintai-conformance.py's version_lock_problems: the same check a seat runs at entry."""
+    lock = GATE_MOD.version_lock_problems(stage)
+    if lock:
+        raise Refused(f"{u.name}: the version lock is broken {when} — " + "; ".join(lock))
+
+
 def stage_unit(u: Unit, stage: Path, pl: PackageList, keys: str, review: bool, counter: Path) -> dict:
     """Stage one skill folder, stamp it, carry the check, seal it. Returns its summary."""
     if stage.exists():
@@ -1064,17 +1435,43 @@ def stage_unit(u: Unit, stage: Path, pl: PackageList, keys: str, review: bool, c
             f"it was not packaged from; commit first (or --review for the owner's look):\n{dirty}"
         )
 
-    # the source SKILL.md: sealed by its owner, with the integrity line first
+    text = text_only(u)
+    list_keys: list[str] | None = None  # the fingerprints of the garden's key list a body's package carries (0.9.4, B10-66)
+    shipped = key_mode(u) == "shipped"
+    refuse_withdrawn(u)
+    repo = card_repo(u)
+    if text and pl.unsealed:
+        raise Refused(f"{u.name}: a text-only package is checked against its owner's key, and an unsealed build has none")
+    nb = newborn_custodian(u, pl)  # the guardian who seals a newborn's first body and package, as custodian; else None
+    sealer, seal_role = (nb, "custodian") if nb else (u.owner, "owner")
+
+    # the source SKILL.md: sealed by its owner, with the integrity line first (a text-only package's own line; a newborn
+    # build's own line, naming guardian-ok, and never the other way round: an owner build's line never names it)
     repo_skill = (src / "SKILL.md").read_text(encoding="utf-8")
-    if first_body_line(repo_skill) != INTEGRITY_LINE:
+    want_line = NEWBORN_INTEGRITY_LINE if (nb and not text) else TEXT_INTEGRITY_LINE if text else INTEGRITY_LINE
+    if text and shipped:  # 2.23.0: a package that carries its own key opens with the line that names no download
+        want_line = TEXT_INTEGRITY_LINE_SHIPPED
+    first = first_body_line(repo_skill)
+    if first != want_line:
+        if first == NEWBORN_INTEGRITY_LINE and not nb:
+            raise Refused(
+                f"{u.name}: SKILL.md opens with the newborn's integrity line, and this is an owner build (the list names no "
+                f"`newborn`): `package.py --write-integrity-line {src / 'SKILL.md'}` writes the plain line back, then the "
+                f"owner ({u.owner}) re-seals as owner"
+            )
+        which = "newborn " if (nb and not text) else "text-only " if text else ""
+        flag = " --newborn" if (nb and not text) else " --text-only --key shipped" if (text and shipped) else " --text-only" if text else ""
+        who = f"the guardian ({nb}) re-seals as custodian" if nb else f"the owner ({u.owner}) reviews and re-seals"
         raise Refused(
-            f"{u.name}: SKILL.md's first body line is not the integrity line — "
-            f"`package.py --write-integrity-line {src / 'SKILL.md'}`, then the owner "
-            f"({u.owner}) reviews and re-seals"
+            f"{u.name}: SKILL.md's first body line is not the {which}integrity line — "
+            f"`package.py --write-integrity-line {src / 'SKILL.md'}{flag}`, then {who}"
         )
-    if _sidecar_of(src / "SKILL.md") is None:
-        raise Refused(f"{u.name}: SKILL.md.bonsaisig missing — the source is not sealed by its owner")
-    v = verify_seal(src / "SKILL.md", "sidecar", keys, u.root, pl, owner=u.owner)
+    side = _sidecar_of(src / "SKILL.md")
+    if side is None:
+        raise Refused(f"{u.name}: SKILL.md.bonsaisig missing — the source is not sealed by its {seal_role}")
+    v = verify_seal(src / "SKILL.md", "sidecar", keys, u.root, pl, owner=sealer, who="guardian" if nb else "owner")
+    if v == "ok" and json.loads(side.read_text(encoding="utf-8")).get("role") != seal_role:
+        v = f"sealed by {sealer}, but not as {seal_role}"
     if v != "ok":
         raise Refused(f"{u.name}: the source SKILL.md seal is refused: {v}")
 
@@ -1111,15 +1508,31 @@ def stage_unit(u: Unit, stage: Path, pl: PackageList, keys: str, review: bool, c
     stamped = tfm.group(1) + f"{STAMP_PREFIX} {build_id} · body {body8}\n\n" + tfm.group(2)
     if body_hash(stamped) != body_hash(repo_skill):
         raise Refused(f"{u.name}: packaged SKILL.md body differs from the source's")
-    if first_body_line(stamped) != INTEGRITY_LINE:
+    if first_body_line(stamped) != want_line:
         raise Refused(f"{u.name}: the stamped SKILL.md lost its integrity line")
     (stage / "SKILL.md").write_text(stamped, encoding="utf-8")
 
-    every = _every_kin(pl, review) if u.kind == "body" else None
+    # the every-kin section names the scripts a coded body runs (the greeting kit, the verifier): a text-only one has none
+    every = _every_kin(pl, review) if u.kind == "body" and not text else None
+    if text and u.kind == "body" and pl.data.get("every-kin"):
+        print(f"  · {u.name}: text-only, so the every-kin section is left out (it names the scripts a coded body runs)")
     bundle = _bundle(pl, u, review) if u.kind == "body" else []
+    if text and (src / "scripts").is_dir():
+        extra = [
+            f.relative_to(src.resolve()).as_posix()
+            for f in _tracked_under(src / "scripts")
+            if not (shipped and f.relative_to(src.resolve()).as_posix() in (CHECK_SCRIPT, *_sidecar_paths(CHECK_SCRIPT)))
+        ]
+        if extra:  # 2.24.0: the one script a shipped-key package carries is its check; any other is code a stranger would run
+            raise Refused(
+                f"{u.name}: a text-only body carries code: {', '.join(extra[:8])} (what it tells a kin to run cannot travel in "
+                f"a package that runs nothing but its own check, {CHECK_SCRIPT})"
+            )
     if u.kind == "body":
         _stage_body(u, stage, pl)
-        _stage_greeting_kit(u, stage, pl)
+        _stage_greeting_kit(u, stage, pl, text)
+        if not text:
+            list_keys = _stage_attestation(u, stage, pl, sealer)
         if every:
             if (stage / every[0]).exists():
                 raise Refused(
@@ -1134,7 +1547,7 @@ def stage_unit(u: Unit, stage: Path, pl: PackageList, keys: str, review: bool, c
                 own = d.read_bytes()
                 if own != bsrc.read_bytes() and not _is_tombstone(own):
                     raise Refused(
-                        f"{u.name}: its own {dest} is neither the canonical {bsrc.name} nor a "
+                        f"{u.name}: the body's own {dest} is neither the canonical {bsrc.name} nor a "
                         f"tombstone. A stale copy: tombstone it. The body's own document: opt out "
                         f'with "bundle": {{"files": {{"{dest}": null}}}} in its list entry'
                     )
@@ -1181,39 +1594,105 @@ def stage_unit(u: Unit, stage: Path, pl: PackageList, keys: str, review: bool, c
             raise Refused(f"{u.name}: include {ref} is not there")
 
     # what the package needs to check itself
-    if (stage / INTEGRITY_DIR).exists() or (stage / "agents" / "registry.json").exists():
+    if ((stage / INTEGRITY_DIR).exists() and not (text and shipped)) or (stage / "agents" / "registry.json").exists():
         raise Refused(
             f"{u.name}: the source already has {INTEGRITY_DIR}/ or agents/registry.json; "
             f"the builder will not overwrite either"
         )
     idir = stage / INTEGRITY_DIR
-    (idir / "bonsai-garden-sign").mkdir(parents=True)
-    if not _cp(VERIFY_MANIFEST, idir / VERIFY_MANIFEST.name):
-        raise Refused(f"{VERIFY_MANIFEST} is not committed in core — the check cannot travel")
-    for n in SIGN_SHIP:
-        s = SIGN_DIR / n
-        if s.is_dir():
-            _copytree(s, idir / "bonsai-garden-sign" / n)
-        elif not (s.is_file() and _cp(s, idir / "bonsai-garden-sign" / n)):
-            raise Refused(f"core's verifier is incomplete: {s} missing or not committed")
-    (stage / "agents").mkdir()
-    (stage / "agents" / "registry.json").write_text(_marker(os.path.relpath(u.src.resolve(), u.root.resolve())))
+    if text:  # the check is a recipe the room runs, generated here; no verifier travels
+        doc = stage / TEXT_INTEGRITY_DOC
+        if shipped:  # 2.24.0: the page and the script are generated, committed in the body, and the committed copy must be the fresh one
+            fresh = generated_files(u, pl, sealer, seal_role)
+            for rel in (TEXT_INTEGRITY_DOC, CHECK_SCRIPT):
+                have = stage / rel
+                if have.exists() and have.read_bytes() != fresh[rel]:
+                    raise Refused(
+                        f"{u.name}: the body's {rel} is not what core's master generates now: "
+                        f"`package.py --list <list> --only {u.name} --write-generated`, then the owner reviews, re-seals and commits"
+                    )
+                if not have.exists():  # not in the body's source: written here so the page and the script can be run, and the provenance gate refuses it
+                    have.parent.mkdir(parents=True, exist_ok=True)
+                    have.write_bytes(fresh[rel])
+        else:
+            if doc.exists():
+                raise Refused(
+                    f"{u.name}: the body keeps its own {TEXT_INTEGRITY_DOC}; the builder generates it from core's template "
+                    "— a hand-kept copy is a second master"
+                )
+            doc.parent.mkdir(parents=True, exist_ok=True)
+            doc.write_text(_text_integrity(u, pl, sealer, seal_role, shipped), encoding="utf-8")
+    else:
+        (idir / "bonsai-garden-sign").mkdir(parents=True)
+        if not _cp(VERIFY_MANIFEST, idir / VERIFY_MANIFEST.name):
+            raise Refused(f"{VERIFY_MANIFEST} is not committed in core — the check cannot travel")
+        for n in SIGN_SHIP:
+            s = SIGN_DIR / n
+            if s.is_dir():
+                _copytree(s, idir / "bonsai-garden-sign" / n)
+            elif not (s.is_file() and _cp(s, idir / "bonsai-garden-sign" / n)):
+                raise Refused(f"core's verifier is incomplete: {s} missing or not committed")
+    (stage / "agents").mkdir(exist_ok=True)
+    # where the files were sealed, in the repo that holds them (a body the list names in its own repo is not under its root)
+    (stage / "agents" / "registry.json").write_text(
+        _marker(os.path.relpath(u.src.resolve(), _repo_top(u.src)), text, shipped)
+    )
     nested = sorted(p.relative_to(stage).as_posix() for p in stage.rglob("SKILL.md") if p.parent != stage)
     if nested:
         raise Refused(f"{u.name}: a package holds exactly one SKILL.md, at its root; nested: {', '.join(nested)}")
+    if shipped:
+        carried = stage / "identity" / f"{u.owner}-public-key.bin"
+        if not carried.is_file() or carried.read_bytes() != _head_bytes(u.src / "identity" / carried.name):
+            raise Refused(f"{u.name}: the key the package carries is not the committed identity/{carried.name}")
+    for problem in stale_words(u, repo_skill, shipped):
+        raise Refused(problem)
+    if text:
+        found = code_findings(stage, repo, True)
+        if found:
+            raise Refused(f"{u.name}: a text-only body carries code: {', '.join(found[:8])}{' …' if len(found) > 8 else ''}")
+    locked = lock_findings(stage, pl)
+    if locked:
+        raise Refused(
+            f"{u.name}: a package never carries a garden's lock (keys spec K15), found by content and not by name: "
+            + "; ".join(locked[:8])
+            + (" …" if len(locked) > 8 else "")
+        )
+    salted = salt_findings(stage, u, pl, nb)
+    if salted and text:
+        raise Refused(
+            f"{u.name}: a text-only package carries a signing salt, never shipped to a stranger: " + "; ".join(salted)
+        )
+    for s in salted:
+        print(f"  ! {u.name}: carries a signing salt: {s}; strike it from the body (the owner re-seals)")
 
-    for f in (idir / "bonsai-garden-sign").rglob("*"):
+    # 2.24.0, the gardener, 2026-10-30: every file a package carries is in the source it is read from, and its code is Apache
+    # held for the live flavour of a stranger's package, the one that carries its own key; the fetch flavour (no entry uses it)
+    # writes its page at build and cannot be committed in a body that may not keep one: its gaps are said, not refused
+    carries_key = text and key_mode(u) == "shipped"
+    for problem in provenance_findings(u, stage, carries_key):
+        raise Refused(problem)
+    for problem in licence_findings(u, stage, carries_key):
+        raise Refused(problem)
+    for f in (idir / "bonsai-garden-sign").rglob("*") if not text else ():
         if f.is_file() and f.read_bytes() != (SIGN_DIR / f.relative_to(idir / "bonsai-garden-sign")).read_bytes():
             raise Refused(f"{u.name}: the verifier copy differs from core's own ({f.name})")
     for f in (stage / GREETING_DIR).rglob("*") if (stage / GREETING_DIR).is_dir() else ():
         if f.is_file() and f.read_bytes() != (CORE / "skills" / f.relative_to(stage / GREETING_DIR)).read_bytes():
             raise Refused(f"{u.name}: the greeting kit copy differs from core's own ({f.name})")
-    if u.kind == "body":
-        # the version lock, on the stage exactly as it is installed (stamped): a body carrying two versions is
-        # refused here, never shipped (W, 2026-10-16: three numbers in one shipped body)
-        lock = GATE_MOD.version_lock_problems(stage)
-        if lock:
-            raise Refused(f"{u.name}: the version lock is broken — " + "; ".join(lock))
+    # 2.24.4 (Fuji-shin's round, 2026-11-02): the lock believes a header that says `tended-by: workshop`, so the builder holds
+    # the header to the list. Only the bundle's destinations (this body's, the types applied) may say it; a body's own file that
+    # does is refused whoever sealed it, never passed at any version.
+    strays = GATE_MOD.workshop_header_strays(stage, [d for d, _ in bundle])
+    if strays:
+        raise Refused(
+            f"{u.name}: {', '.join(strays)} says `tended-by: workshop` and is not one of the bundle's destinations "
+            f"({', '.join(sorted(d for d, _ in bundle)) or 'the list gives this body none'}): that header is the garden's "
+            f"shared word, which only the bundle carries, and the version lock would take a stale number under it for no one's. "
+            f"A body's own document is tended by its kin"
+        )
+    _hold_version_line(u, stage, "on the stage")
+    for line in GATE_MOD.own_version_lines(stage):
+        print(f"  ~ {u.name}: versions on its own: {line}")
     # (a .pem is key-shaped too: PEMs are generated at build time, never shipped — Mori-shin, 09-23)
     keyish = [
         p.relative_to(stage).as_posix()
@@ -1238,7 +1717,30 @@ def stage_unit(u: Unit, stage: Path, pl: PackageList, keys: str, review: bool, c
                 except ValueError:
                     continue
                 shipped.add(from_.resolve())
-        mine, his = GATE_MOD.owner_seal_lines(GATE_MOD.owner_seal_findings(u.src, _sidecar_of, only=shipped))
+        # the parents a bunshin's attestation may carry are the ones the list's roster names: a body in a repository of
+        # its own has no roster above it to ask (zensai-san's first build, 2026-10-26)
+        rows = {a.get("slug"): a for a in pl.registry(u.root_name) if isinstance(a, dict)}
+        findings = GATE_MOD.owner_seal_findings(
+            u.src, _sidecar_of, only=shipped, newborn=nb, parents_of=lambda k: GATE_MOD.parents_in(rows.get(k) or {})
+        )
+        born = [x["rel"] for x in findings if x.get("newborn")]
+        # a newborn's body carries no seal in the kin's name before the waking, as owner or as custodian (AGENTS.md, Every
+        # kin: the guardian seals it "never in the kin's name"); one found is a seal before the waking, or a re-seal half
+        # done, and the build refuses, the file named (Mori-shin's N10, 2026-10-26: the builder shipped one, gates PASS)
+        kin_sealed = [x for x in findings if x.get("in-kins-name")]
+        mine, his = GATE_MOD.owner_seal_lines([x for x in findings if not x.get("newborn") and not x.get("in-kins-name")])
+        if kin_sealed:
+            raise Refused(
+                f"{u.name}: a newborn's body carries no seal in the kin's name before the waking, as owner or as custodian "
+                f"(AGENTS.md, Every kin: the guardian seals it, never in the kin's name); {len(kin_sealed)} file(s) sealed by "
+                f"{u.name}, a seal in the kin's name before the waking or a re-seal half done: "
+                + "; ".join(f"{x['rel']} [{x['seal']}]" for x in kin_sealed)
+            )
+        if born:
+            print(
+                f"  ! {u.name}: newborn, {len(born)} file(s) sealed by {nb} as custodian; {u.name} re-seals each as owner "
+                f"at their first waking (AGENTS.md, Every kin): {', '.join(born)}"
+            )
         if his:
             print(f"  ! {u.name}: {len(his)} file(s) the gardener owns ship awaiting his own seal: {', '.join(his)}")
         if mine:
@@ -1253,7 +1755,7 @@ def stage_unit(u: Unit, stage: Path, pl: PackageList, keys: str, review: bool, c
         if not f.is_file():
             continue
         rel = f.relative_to(stage).as_posix()
-        if rel.startswith((INTEGRITY_DIR + "/", GREETING_DIR + "/")):
+        if rel.startswith((INTEGRITY_DIR + "/", GREETING_DIR + "/")) and not (text and shipped and rel.startswith(CHECK_SCRIPT[: CHECK_SCRIPT.rindex("/") + 1])):
             continue  # core's verifier and greeting kit, copied byte for byte (checked above); their seals are their owners'
         if f.name.endswith(_SIG):
             if rel in ("SKILL.md.bonsaisig", ".SKILL.md.bonsaisig"):
@@ -1315,17 +1817,36 @@ def stage_unit(u: Unit, stage: Path, pl: PackageList, keys: str, review: bool, c
         fp = "unsealed"
         manifest = _manifest(stage, u.name, u.owner, version, build_id, u.kind, unsealed=UNSEALED_WHY)
     else:
-        fp = seal_as_owner(stage / "SKILL.md", u.owner, pl, sign_root, f"{u.name}/SKILL.md", keys, u.root)
-        manifest = _manifest(stage, u.name, u.owner, version, build_id, u.kind)
-        seal_as_owner(manifest, u.owner, pl, sign_root, f"{u.name}/MANIFEST.json", keys, u.root)
+        fp = seal_as_owner(stage / "SKILL.md", sealer, pl, sign_root, f"{u.name}/SKILL.md", keys, u.root, seal_role)
+        if list_keys is not None and fp not in list_keys:  # the key this package was actually sealed with, not the roster's word for it
+            raise Refused(
+                f"{u.name}: sealed with {fp[:8]}, and {BUNDLE_ENVELOPE} does not list that key: a package whose own garden's list "
+                f"does not name the hand that sealed it could not wake from it"
+            )
+        manifest = _manifest(stage, u.name, u.owner, version, build_id, u.kind, custodian=nb)
+        seal_as_owner(manifest, sealer, pl, sign_root, f"{u.name}/MANIFEST.json", keys, u.root, seal_role)
+    # the manifest is a version the package presents as its own: held to the stamp once it is written (2.21.0)
+    _hold_version_line(u, stage, "once MANIFEST.json is written")
 
-    # the package's own check, run on the stage exactly as it runs at wake: ok, or (unsealed) UNSEALED, every file matching
-    r = _wake_check(stage, keys, u.root, unsealed=pl.unsealed)
+    # the package's own check, run on the stage exactly as it runs at wake: ok, or (unsealed) UNSEALED, every file matching,
+    # or (a newborn's, held by its guardian) guardian-ok, each by name. A text-only package carries no verifier, so core's
+    # own answers for it
+    r = (
+        core_wake_check(stage, keys, u.root, newborn=bool(nb))
+        if text
+        else _wake_check(stage, keys, u.root, unsealed=pl.unsealed, newborn=bool(nb))
+    )
     if r is not None:
         raise Refused(f"{u.name}: the package's own integrity check says: {r}")
+    if text and key_mode(u) == "shipped":  # 2.23.0, Mori-shin's should: the page that ships is run, whole, on the package that ships (not `shipped`: that name is a set of paths by here)
+        r = run_page_blocks(stage, u.name)
+        if r is not None:
+            raise Refused(f"{u.name}: the page that ships, run on the package that ships, says: {r}")
+        print(f"  check: {CHECK_SCRIPT}, run on the stage as a room runs it: 1 ok, 2 ok")
     return {
         "name": u.name,
         "owner": u.owner,
+        "sealed_as": f"{nb} as custodian" if nb else u.owner,  # who the seal's key is: a newborn's guardian, else the owner
         "build": build_id,
         "source": source,
         "body": body8,
@@ -1467,7 +1988,7 @@ def _stage_body(u: Unit, stage: Path, pl: PackageList) -> None:
         keep = [ident / n.format(slug=slug) for n in IDENTITY_KEEP] + _tracked_glob(ident, IDENTITY_KEEP_GLOB)
         for f in keep:
             if f.is_file():
-                _cp(f, stage / "identity" / f.name)
+                _cp_sealed(f, stage / "identity" / f.name)
     for sub_slug, sub_src in _shared_bodies(pl, u.root_name, slug):
         _copy_body_part(sub_src, stage / sub_src.relative_to(src), sub_slug)
     # agent-owned tooling (spec §scripts/): the tracked tree ships, so what SKILL.md tells an installed kin to run is
@@ -1489,7 +2010,7 @@ def _stage_body(u: Unit, stage: Path, pl: PackageList) -> None:
             _cp(f, stage / "scripts" / rel)
     (stage / "memory").mkdir()
     for kind in ("working-state.md", "MEMORY.md"):
-        (stage / "memory" / kind).write_text(_skeleton(slug, kind), encoding="utf-8")
+        (stage / "memory" / kind).write_text(_skeleton(slug, kind, text_only(u)), encoding="utf-8")
     # A body the gate NAMES may carry initial memory; the list says which files. Never a journal.
     initial = list(u.spec.get("initial-memory") or [])
     if (src / "memory" / "initial").is_dir() and "memory/initial" not in initial:
@@ -1507,7 +2028,7 @@ def _stage_body(u: Unit, stage: Path, pl: PackageList) -> None:
             if p.is_dir():
                 _copytree(p, stage / rel)
             elif p.is_file():
-                if not _cp(p, stage / rel):
+                if not _cp_sealed(p, stage / rel):
                     raise Refused(f"{slug}: initial memory {rel} is not committed")
             else:
                 raise Refused(f"{slug}: initial memory {rel} is not there")
@@ -1532,32 +2053,35 @@ def _stage_body(u: Unit, stage: Path, pl: PackageList) -> None:
         (stage / "assets").rmdir()
 
 
-def _stage_greeting_kit(u: Unit, stage: Path, pl: PackageList) -> None:
-    """A kin vessel carries the greeting kit *Every kin* points at, and its own registry row, so fill-greeting.py and
-    text-card.py run where the body is installed (W, 2026-10-16: neither template nor fill script was in the
-    package, so a standalone W could only reach the plain-text floor). The kit is core's, copied byte for byte with
-    each file's own seal, laid out as core lays it out under scripts/greeting/. The row is the greeting's input and
-    never a key source: agents/registry.json at the root stays the empty marker, and the verifier reads only that."""
-    for rel in GREETING_KIT:
-        src = CORE / "skills" / rel
-        dst = stage / GREETING_DIR / rel
-        if not _cp(src, dst):
-            raise Refused(f"{u.name}: core's greeting kit is incomplete: {src} missing or not committed")
-        side = _sidecar_of(src)
-        if side is not None:
-            _cp(side, dst.parent / side.name)
+def _registry_entry_text(u: Unit, pl: PackageList, text: bool) -> str:
+    """identity/registry-entry.json as the build writes it: the kin's own row from the list's roster (a text-only package keeps
+    the public identity only). One function, so the stage and `--write-generated` write the same bytes."""
     row = next((a for a in pl.registry(u.root_name) if a.get("slug") == u.name), None)
     if row is None:
         raise Refused(f"{u.name}: not in {u.root_name}'s registry — no row for the greeting")
-    if (stage / REGISTRY_ROW).exists():
-        raise Refused(f"{u.name}: the source already has {REGISTRY_ROW}; the builder will not overwrite it")
-    (stage / REGISTRY_ROW).parent.mkdir(parents=True, exist_ok=True)
-    (stage / REGISTRY_ROW).write_text(
+    # the roster's notes are the roster's: the greeting reads none of them, and one named where a salt was kept (Bonsai's
+    # gap 4 in zensai-san 3.0.0.1, 2026-10-26)
+    row = {k: v for k, v in row.items() if k != "notes"}
+    if text:  # a stranger's room: the kin's public identity, none of the roster's bookkeeping, no empty field
+        row = {k: row[k] for k in PUBLIC_ROW if row.get(k) is not None}
+    return (
         json.dumps(
             {
                 "_meta": {
                     "marker": "bonsai-registry-entry",
-                    "note": f"{u.name}'s own row from {u.root_name}'s agents/registry.json at build, the input of the "
+                    "note": (
+                        f"{u.name}'s public identity, from the garden's roster at build: the input of a greeting "
+                        "written by hand. Never a key source: the check in "
+                        + (
+                            f"{CHECK_SCRIPT} takes the key this package carries and holds it to the fingerprint "
+                            "it pins; it makes no request."
+                            if u.spec.get("key") == "shipped"
+                            else f"{TEXT_INTEGRITY_DOC} fetches the key that sealed it from where it is published, or "
+                            "takes it by hand from there, and holds it to the fingerprint it carries."
+                        )
+                    )
+                    if text
+                    else f"{u.name}'s own row from {u.root_name}'s agents/registry.json at build, the input of the "
                     "greeting kit under scripts/greeting/ (fill-greeting.py --garden <this package>, text-card.py "
                     "--registry <this file>). Never a key source: the verifier reads agents/registry.json at the "
                     "root, the empty package marker, and the published keys decide.",
@@ -1567,10 +2091,84 @@ def _stage_greeting_kit(u: Unit, stage: Path, pl: PackageList) -> None:
             indent=2,
             ensure_ascii=False,
         )
-        + "\n",
-        encoding="utf-8",
+        + "\n"
     )
-    _stage_face_pin(u, stage)
+
+
+def _stage_greeting_kit(u: Unit, stage: Path, pl: PackageList, text: bool = False) -> None:
+    """A kin vessel carries the greeting kit *Every kin* points at, and its own registry row, so fill-greeting.py and
+    text-card.py run where the body is installed (W, 2026-10-16: neither template nor fill script was in the
+    package, so a standalone W could only reach the plain-text floor). The kit is core's, copied byte for byte with
+    each file's own seal, laid out as core lays it out under scripts/greeting/. The row is the greeting's input and
+    never a key source: agents/registry.json at the root stays the empty marker, and the verifier reads only that.
+    A text-only body (`text`) carries the row alone: the kit is code, and so is the face pin's lookup."""
+    for rel in () if text else GREETING_KIT:
+        src = CORE / "skills" / rel
+        dst = stage / GREETING_DIR / rel
+        if not _cp(src, dst):
+            raise Refused(f"{u.name}: core's greeting kit is incomplete: {src} missing or not committed")
+        side = _sidecar_of(src)
+        if side is not None:
+            _cp(side, dst.parent / side.name)
+    if (stage / REGISTRY_ROW).exists():
+        raise Refused(f"{u.name}: the source already has {REGISTRY_ROW}; the builder will not overwrite it")
+    (stage / REGISTRY_ROW).parent.mkdir(parents=True, exist_ok=True)
+    (stage / REGISTRY_ROW).parent.mkdir(parents=True, exist_ok=True)
+    (stage / REGISTRY_ROW).write_text(_registry_entry_text(u, pl, text), encoding="utf-8")
+    if not text:
+        _stage_face_pin(u, stage)
+
+
+def _today() -> str:
+    """The builder's day, for the one courtesy it prints (a list past its end date). Nothing is decided by it: a lapsed list is
+    written and said, never refused (spec §10, A47), and the check at home reads no clock at all."""
+    return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d")
+
+
+def _stage_attestation(u: Unit, stage: Path, pl: PackageList, sealer: str) -> list[str] | None:
+    """identity/garden-attestation.json: a planted garden's latest key list, the pot's file byte for byte (B10-66, spec §11).
+
+    A root with no garden.json is the origin's own garden, whose kin wake under the published keys: None, nothing written. A
+    planted garden (garden.json at its root) must hold an envelope the reader takes, with Bonsai's fingerprint as the root's
+    registry holds it (the equality a package at home cannot make, bundle-keys.mjs), and that lists the key the package is sealed
+    with: the reader's refusals and a body that lacks the package's own sealing key each REFUSE, naming the row. A list past its
+    end date is written and said (*lapsed <day>*), never refused: the check at home reads no clock. Returns the envelope's
+    keys (fingerprints) so the seal that is made can be held to them."""
+    root = pl.roots[u.root_name]
+    if not (root / GARDEN_JSON).is_file():
+        return None
+    src = root / ATTESTATION
+    if not src.is_file():
+        raise Refused(
+            f"{u.name}: {u.root_name!r} is a planted garden (it has {GARDEN_JSON}) and holds no {ATTESTATION}, the list of its keys "
+            f"a package carries to wake from: `attest`, then the gardener's own `attest consent` (the keys skill) first"
+        )
+    dst = stage / BUNDLE_ENVELOPE
+    if dst.exists():
+        raise Refused(f"{u.name}: the source already has {BUNDLE_ENVELOPE}; the builder will not overwrite it")
+    bonsai = next((a.get("fingerprint") for a in pl.registry(u.root_name) if a.get("slug") == "bonsai"), None)
+    if not bonsai:
+        raise Refused(
+            f"{u.name}: {u.root_name!r}'s registry holds no fingerprint for Bonsai, the guardian's parent: the reader cannot "
+            f"hold {ATTESTATION} to it (the seed writes it)"
+        )
+    known = pl.fingerprints().get(sealer) or set()
+    seal_fp = next(iter(known)) if len(known) == 1 else None
+    args = [str(BUNDLE_KEYS), "check", str(src), "--parent", bonsai] + (["--seal-fp", seal_fp] if seal_fp and not pl.unsealed else [])
+    rc, out = _node(args, None)
+    try:
+        said = json.loads(out.splitlines()[-1]) if out else {}
+    except ValueError:
+        said = {}
+    if rc != 0 or not said.get("ok"):
+        why = "; ".join(f"{x.get('reason')}: {x.get('detail')}" for x in (said.get("problems") or [])[:4]) or " ".join(out.split())[:300]
+        raise Refused(f"{u.name}: {src} is refused: {why}; a package that carries it could not wake from it")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_bytes(src.read_bytes())
+    seq, ends = said.get("sequence"), said.get("expires")
+    end = "no end date" if not ends else f"ends {ends}" + (f" (lapsed {ends})" if ends < _today() else "")
+    print(f"  · {u.name}: {BUNDLE_ENVELOPE} sequence {seq}, {end}")
+    return list(said.get("keys") or [])
 
 
 def _stage_face_pin(u: Unit, stage: Path) -> None:
@@ -1755,7 +2353,14 @@ def drop_unlisted_outputs(out: Path, names: set[str]) -> None:
 
 
 def _manifest(
-    stage: Path, slug: str, owner: str, version: str, build_id: str, kind: str, unsealed: str | None = None
+    stage: Path,
+    slug: str,
+    owner: str,
+    version: str,
+    build_id: str,
+    kind: str,
+    unsealed: str | None = None,
+    custodian: str | None = None,
 ) -> Path:
     """sha256 of every shipped byte. Lifted; `owner` and `kind` added so a standalone skill and a
     plugin can name whose seal the manifest carries. `unsealed` (the core-alone build with no key): the
@@ -1790,39 +2395,923 @@ def _manifest(
         "algorithm": "sha256",
         "files": files,
     }
-    if (stage / "SKILL.md").is_file():
-        data["skill_body"] = skill_body_hash((stage / "SKILL.md").read_text(encoding="utf-8"))
+    # No `skill_body` any more (the gardener, 2026-10-26: "remove the fallback. We no longer require it"): the version is
+    # written as the app writes it back (2026-10-18), so SKILL.md is held byte for byte like every file, its frontmatter
+    # too. An older verifier reads a manifest without the field as exact.
     if unsealed:
         data["unsealed"] = unsealed
+    if custodian:  # a newborn's first package: sealed by this guardian as custodian, until the owner's first waking
+        data["custodian"] = custodian
     m.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
     return m
 
 
-def skill_body_hash(text: str) -> str:
-    """sha256 of SKILL.md below its frontmatter: CRLF read as LF, outer whitespace trimmed.
-
-    Claude's skill upload rewrites SKILL.md's frontmatter on install (found 2026-10-02: two companion bodies and
-    Trime 3.x installed, every file matched but SKILL.md). The harness owns that block; the body is
-    what the kin reads and what must match. verify-manifest.mjs computes the same, byte for byte."""
-    t = text.replace("\r\n", "\n")
-    if t.startswith("---\n"):
-        i = t.find("\n---\n", 3)
-        if i >= 0:
-            t = t[i + 5 :]
-    return hashlib.sha256(t.strip(" \t\r\n").encode("utf-8")).hexdigest()
-
-
-def _wake_check(stage: Path, keys: str, root: Path, script: Path | None = None, unsealed: bool = False) -> str | None:
-    """None when the package's own check answers as it must, else what it said. Sealed: ok. Unsealed: UNSEALED with
-    every file matching, exit 1 (the integrity line stops on it); an ok there would mean an unsealed package passes."""
+def _wake_check(
+    stage: Path, keys: str, root: Path, script: Path | None = None, unsealed: bool = False, newborn: bool = False
+) -> str | None:
+    """None when the package's own check answers as it must, else what it said. Sealed, an owner's: ok. A newborn's,
+    held by its guardian: guardian-ok, and nothing else (the gardener, 2026-10-25; an owner build never takes it, and a
+    newborn build never takes ok: each word by name, never a prefix). Unsealed: UNSEALED with every file matching, exit
+    1 (the integrity line stops on it); an ok there would mean an unsealed package passes."""
     script = script or stage / INTEGRITY_DIR / VERIFY_MANIFEST.name
     rc, out = _node([str(script), "--dir", str(stage), "--keys", keys], root if keys == "garden" else None)
     first = (out.splitlines() or ["no output"])[0]
+    word = (first.split() or [""])[0]
     if unsealed:
-        good = rc == 1 and first.startswith("UNSEALED") and "files match" in first
+        good = rc == 1 and word == "UNSEALED" and "files match" in first
+    elif newborn:
+        good = rc == 0 and word == "guardian-ok"
     else:
-        good = rc == 0 and first.startswith("ok")
+        good = rc == 0 and word == "ok"
     return None if good else " ".join(out.split())
+
+
+# ── a package that carries no code ─────────────────────────────────────────────────────────
+
+
+def newborn_custodian(u: Unit, pl: PackageList) -> str | None:
+    """The list entry's `newborn`: the guardian who seals a newborn's first body and package as custodian, under the
+    guardian's own key and never in the kin's name, until the kin re-seals as owner at their first waking (AGENTS.md,
+    Every kin, the second named exception; the gardener, 2026-10-24). Honoured only for a body the roster says is
+    `forming`, and only for the roster's guardian: a kin who has woken seals their own body. None when the entry names
+    none."""
+    c = u.spec.get("newborn")
+    if c is None:
+        return None
+    if u.kind != "body" or not isinstance(c, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", c) or c == u.owner:
+        raise Refused(f"{u.name}: `newborn` names the guardian who seals a newborn body as custodian, not {c!r}")
+    row = next((a for a in pl.registry(u.root_name) if a.get("slug") == u.name), {})
+    if row.get("status") != "forming":
+        raise Refused(
+            f"{u.name}: the list names {c} as newborn custodian, but the roster says {u.name} is {row.get('status')!r}, "
+            "not forming: a kin who has woken seals their own body"
+        )
+    kind = next((a for a in pl.registry(u.root_name) if a.get("slug") == c), {}).get("type")
+    if kind != "guardian":  # the rule names the guardian, not any keyed kin (Mori-shin's 4, 2026-10-26)
+        raise Refused(
+            f"{u.name}: the list names {c} as newborn custodian, but only the roster's guardian (the row typed "
+            f"`guardian`) seals a newborn's first body, and {c} is {kind!r}"
+        )
+    if len(pl.fingerprints().get(c) or ()) != 1:
+        raise Refused(f"{u.name}: the newborn custodian {c} has no one fingerprint in the list's registries")
+    return c
+
+
+def text_only(u: Unit) -> bool:
+    """The list entry's `code`: absent, the package carries its check as code; "none", it carries none. Any other value
+    refuses: a mode the builder does not know is never guessed."""
+    code = u.spec.get("code")
+    if code is None:
+        return False
+    if code != "none":
+        raise Refused(f'{u.name}: the list says `code` is {code!r}; the builder knows only "none" (or no `code` at all)')
+    return True
+
+
+def key_mode(u: Unit) -> str:
+    """The list entry's `key`: absent, the check fetches the signer's key from `key-url`; "shipped" (2.23.0), it takes the
+    key the package carries and makes no request. A text-only package's option, never beside a `key-url` (two sources of
+    one key), and never a value the builder does not know."""
+    k = u.spec.get("key")
+    if k is None:
+        return "fetch"
+    if k != "shipped":
+        raise Refused(f'{u.name}: the list says `key` is {k!r}; the builder knows only "shipped" (or no `key` at all)')
+    if not text_only(u):
+        raise Refused(f'{u.name}: `key: shipped` is an option of a text-only package ("code": "none"); a coded one carries its verifier')
+    if u.spec.get("key-url") is not None:
+        raise Refused(f"{u.name}: `key: shipped` takes the key from the package, and `key-url` names an address: one source of the key; drop `key-url`")
+    return "shipped"
+
+
+def refuse_withdrawn(u: Unit) -> None:
+    """2.23.0 briefly had a `face` setting (the card carrying its face as base64); it was withdrawn before release, because a card
+    is typed into the widget tool again and 3,560 re-typed characters slipped. A list entry that still names it is refused by
+    name, never ignored: the card is the body's own file, its face linked at a pinned commit."""
+    if u.spec.get("face") is not None:
+        raise Refused(
+            f"{u.name}: the list names `face`, and the builder has no such setting (withdrawn in 2.23.0: base64 in a card does "
+            f"not survive being typed again); the card is the body's own, its face linked from a jsDelivr address at a full commit"
+        )
+
+
+def card_repo(u: Unit) -> str | None:
+    """The list entry's `repo`, `<org>/<repo>` (2.23.0; Mori-shin's should of 2026-10-29): the public repository the card's face is
+    linked from. A text-only package's setting; the one image a card may load is then that repository's, at a full commit.
+    A card that links an image with no `repo` named is refused by card_findings; a value that is not `<org>/<repo>` is refused here."""
+    r = u.spec.get("repo")
+    if r is None:
+        return None
+    if not text_only(u):
+        raise Refused(f'{u.name}: `repo` is an option of a text-only package ("code": "none"), whose card links its face; a coded one greets with its kit')
+    if not isinstance(r, str) or not re.fullmatch(CARD_REPO, r):
+        raise Refused(f"{u.name}: the list says `repo` is {r!r}; it is the public repository the face is linked from, `<org>/<repo>`")
+    return r
+
+
+def stale_words(u: Unit, skill_text: str, shipped: bool) -> list[str]:
+    """A SKILL.md that still names a route the package no longer has: with a shipped key, the key by hand and block 3
+    (`given-ok`). Each by line and word."""
+    words = STALE_SHIPPED if shipped else ()
+    out = []
+    for i, line in enumerate(skill_text.splitlines(), 1):
+        for w in words:
+            if w in line.lower():
+                out.append(f"{u.name}: SKILL.md line {i} still says {w!r}, a route this package no longer has; the owner rewrites the line and re-seals")
+    return out[:6]
+
+
+# The card's allowlist (2.23.0; Mori-shin's read of 2026-10-29): what a text-only package's assets/greeting.html may hold, and
+# nothing else. A blacklist of `<script`, `javascript:` and `https?://` let an inline handler, an entity-hidden javascript: link,
+# an SVG <image href>, a protocol-relative load and a <meta http-equiv=refresh> through. The card is small and fixed, so it is
+# judged the other way round: the tags below, the attributes below, no script at all, at most one image load, an href that is the
+# verify address. Whatever is not on the list is refused by name, and no probe has to be thought of first.
+CARD_TAGS = frozenset({"div", "span", "p", "br", "b", "i", "em", "strong", "small", "a", "img", "h2", "h3", "style"})
+CARD_ATTRS = frozenset({"class", "role", "aria-label", "data-id", "style", "alt"})  # and href on <a>, src on <img>
+CARD_VERIFY = "https://bon-sai.garden/verify/"
+# The one image a card may load: the owner's face, from jsDelivr, pinned to a FULL commit of a public repository (a short hash or a
+# branch moves under the card); every path segment is letters, digits, `.`, `_` and `-` and never starts with `.`.
+CARD_REPO = r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_-][A-Za-z0-9._-]*"  # <org>/<repo>, as a list entry's `repo` and as a jsDelivr path says it
+
+
+def _card_face(repo: str | None = None) -> re.Pattern:
+    """The pattern of the one image a card may load. With the list entry's own `repo` (`<org>/<repo>`, 2.23.0, Mori-shin's should of
+    2026-10-29) it is that repository's and no other's; without, any public repository's (the skill gate holds a package, and a
+    package does not say whose repository its face is from)."""
+    return re.compile(
+        r"https://cdn\.jsdelivr\.net/gh/" + (re.escape(repo) if repo else CARD_REPO) + r"@[0-9a-f]{40}"
+        r"/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.(?:png|jpe?g|webp|gif)"
+    )
+
+
+CARD_FACE = _card_face()
+CARD_END_TAG = re.compile(r"</([A-Za-z][A-Za-z0-9]*)>")  # the only end tag a card may hold: bare, with no space, slash or attribute
+CARD_CSS_FUNCS = frozenset({"var", "rgb", "rgba", "hsl", "hsla", "calc", "min", "max", "clamp"})
+# plain form: double quotes only, and the five HTML space characters (` \t\n\r\f`) between the parts, never `\s`: that is every Unicode space
+# on every Python, and a card with one of them (U+2028, a no-break space, a vertical tab) was one the 3.9 parser read as a tag of the
+# list and 3.11 and later did not, so the same card shipped on one Python and was refused on another (2.23.1, Fuji-shin's should)
+CARD_START_TAG = re.compile(r"<[A-Za-z][A-Za-z0-9]*(?:[ \t\n\r\f]+[A-Za-z][A-Za-z0-9-]*(?:=\"[^\"<>]*\")?)*[ \t\n\r\f]*/?>")
+
+
+def _card_css(css: str, loads: list[str], face: re.Pattern = CARD_FACE) -> list[str]:
+    """What a card's CSS (a `style` attribute, once decoded, or the text of its <style>) may hold: no escape, no comment, no
+    at-rule but @media, no function but the list's, and `url()` only as the one face. Every image or file a stylesheet can load
+    is named by `url(`, `image-set(`, `image(`, `src(`, `cross-fade(` or `@import`/`@font-face`: none of them is on the list."""
+    bad = []
+
+    def one_url(m: re.Match) -> str:  # every url( is judged whole, then taken out, so its `@commit` is not read as an at-rule
+        addr = next((g for g in m.groups() if g), "")
+        if face.fullmatch(addr):
+            loads.append(addr)
+        else:
+            bad.append(f"a CSS url() that is not the face's pinned jsDelivr address ({addr[:60] or 'unreadable'})")
+        return " "
+
+    rest = re.sub(r"(?<![A-Za-z0-9_-])url\(\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s\"')(]*))\s*\)", one_url, css, flags=re.I)
+    if re.search(r"(?<![A-Za-z0-9_-])url\(", rest, re.I):
+        bad.append("a CSS url( that is not a plain address in parentheses")
+        rest = re.sub(r"(?<![A-Za-z0-9_-])url\(", " ", rest, flags=re.I)
+    if "\\" in rest:
+        bad.append("a backslash in CSS (an escape can spell any name)")
+    if "/*" in rest or "<" in rest:
+        bad.append("a comment or a `<` in CSS")
+    for m in re.finditer(r"@([A-Za-z-]*)", rest):
+        if m.group(1).lower() != "media":
+            bad.append(f"the CSS at-rule @{m.group(1)}")
+    if re.search(r"(?<![A-Za-z0-9_-])(?:behavior|-moz-binding)\s*:", rest, re.I):
+        bad.append("a CSS binding or behavior")
+    rest = re.sub(r"@media(?![A-Za-z0-9_-])", " ", rest, flags=re.I)
+    for m in re.finditer(r"(?<![A-Za-z0-9_-])([A-Za-z_-][A-Za-z0-9_-]*)\(", rest):
+        if m.group(1).lower() not in CARD_CSS_FUNCS:
+            bad.append(f"the CSS function {m.group(1).lower()}()")
+    return bad
+
+
+class _CardParser(HTMLParser):
+    """Reads a card once and says what it holds that is not on the allowlist. Standard library only, and no regex of the old
+    scan: a tag is a tag by the parser's own reading, and every `<` in the file must be accounted for by a tag it read."""
+
+    def __init__(self, face: re.Pattern = CARD_FACE) -> None:
+        super().__init__(convert_charrefs=False)
+        self.face = face
+        self.bad: list[str] = []
+        self.loads: list[str] = []
+        self.css: list[str] = []
+        self.in_style = False
+        self.n_start = 0  # the tags this parser read, to be held to the plain scan's own count (card_findings)
+        self.n_end = 0
+
+    def handle_starttag(self, tag, attrs):
+        self.n_start += 1
+        raw = self.get_starttag_text() or ""
+        if tag not in CARD_TAGS:
+            self.bad.append(f"the tag <{tag}>")
+            return
+        if not CARD_START_TAG.fullmatch(raw):
+            self.bad.append(f"a <{tag}> tag not in the card's plain form (double-quoted attributes, no stray character): {raw[:50]!r}")
+        if tag == "style":
+            self.in_style = True
+            if attrs:
+                self.bad.append("an attribute on <style>")
+        seen = set()
+        for name, value in attrs:
+            value = value or ""
+            if name in seen:
+                self.bad.append(f"the attribute {name} twice on <{tag}>")
+            seen.add(name)
+            if name.startswith("on"):
+                self.bad.append(f"the event handler {name} on <{tag}>")
+            elif not (name in CARD_ATTRS or (tag == "a" and name == "href") or (tag == "img" and name == "src")):
+                self.bad.append(f"the attribute {name} on <{tag}>")
+            elif "<" in value or ">" in value:
+                self.bad.append(f"a `<` or `>` in {name} on <{tag}>")
+            elif name == "href":
+                if re.search(r"[\x00-\x20\x7f\\]", value) or not value.startswith(CARD_VERIFY):  # the host ends at the `/` after it
+                    self.bad.append(f"an href that is not the verify address ({value[:60]!r})")
+            elif name == "src":
+                if self.face.fullmatch(value):
+                    self.loads.append(value)
+                else:
+                    self.bad.append(f"an <img> src that is not the face's pinned jsDelivr address ({value[:60]!r})")
+            elif name == "style":
+                self.bad.extend(_card_css(value, self.loads, self.face))
+
+    handle_startendtag = handle_starttag  # <br/>: the same judgement; the parser then closes it itself
+
+    def handle_endtag(self, tag):
+        self.n_end += 1
+        if tag not in CARD_TAGS:
+            self.bad.append(f"the end tag </{tag}>")
+        if tag == "style":
+            self.in_style = False
+
+    def handle_data(self, data):
+        if self.in_style:
+            self.css.append(data)
+        elif "<" in data:
+            self.bad.append("a `<` that opens no tag the parser read")
+
+    def handle_comment(self, data):
+        self.bad.append("an HTML comment")
+
+    def handle_decl(self, decl):
+        self.bad.append("a declaration")
+
+    def handle_pi(self, data):
+        self.bad.append("a processing instruction")
+
+    def unknown_decl(self, data):
+        self.bad.append("a marked section (CDATA)")
+
+
+def card_findings(card: str, repo: str | None = None, need_repo: bool = False) -> list[str]:
+    """Why a card is outside its allowlist, each said: [] when it is inside. Judged for every text-only package, by the builder on
+    the stage and by the skill gate on the package (code_findings calls this one definition). `repo` is the list entry's own
+    `<org>/<repo>`: the one image is then that repository's, and `need_repo` (the builder's: it has the entry) refuses a card that
+    links an image when the entry names none; the skill gate has no entry and holds the generic form.
+
+    One verdict on every Python (Mori-shin's re-read of 2026-10-29: Python 3.9's HTMLParser does not end a <style> at `</style foo>`,
+    `</style/>` or `</style x=1>`, as every browser does, and drops what follows unread). The parser's reading is therefore never
+    the only one: the card is also read by a plain scan of its own text, and every `<` in it must open a start tag in the plain form
+    (double-quoted attributes, a name on the list) or a bare `</tag>` of a name on the list, nothing else (no `</style foo>`, no
+    `<!`, no `<?`, no stray `<`); the parser must have read as many start and end tags as the scan did; and it must not end inside
+    a style it never saw the end of."""
+    face = _card_face(repo)
+    p = _CardParser(face)
+    try:
+        p.feed(card)
+        p.close()
+    except Exception as e:  # a parser that gives up on a card has not cleared it
+        return [f"the card could not be read as the plain form it is held to ({type(e).__name__})"]
+    bad = list(p.bad)
+    if getattr(p, "cdata_elem", None):
+        bad.append(f"a <{p.cdata_elem}> that no plain </{p.cdata_elem}> ends: the rest of the card is style text to this parser and unread")
+    starts = ends = 0
+    name = re.compile(r"</?([A-Za-z][A-Za-z0-9]*)")
+    for m in re.finditer("<", card):
+        s, e, n = CARD_START_TAG.match(card, m.start()), CARD_END_TAG.match(card, m.start()), name.match(card, m.start())
+        if (s or e) and n and n.group(1).lower() in CARD_TAGS:
+            if s:
+                starts += 1
+            else:
+                ends += 1
+        else:
+            bad.append(f"a `<` that opens no plain start tag or bare </tag> of a tag on the list: {card[m.start() : m.start() + 24]!r}")
+    if (starts, ends) != (p.n_start, p.n_end):
+        bad.append(f"the parser read {p.n_start} start and {p.n_end} end tags, the plain scan {starts} and {ends}: the card is not read the same way twice")
+    if card.rfind("<") > card.rfind(">"):  # a tag left open at the end: some parsers drop it unread, and nothing in the card goes unread
+        bad.append("a tag that is never closed, at the end of the card")
+    bad.extend(_card_css("".join(p.css), p.loads, face))
+    if len(p.loads) > 1:
+        bad.append(f"{len(p.loads)} image loads: a card loads its one face and nothing else")
+    if need_repo and p.loads and not repo:
+        bad.append("the card links an image, and the list entry names no `repo` (<org>/<repo>) to hold it to")
+    return list(dict.fromkeys(bad))
+
+
+class _MarkupParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.why: str | None = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "script":
+            self.why = self.why or "a script in markup"
+        for name, value in attrs:
+            if re.fullmatch(r"on[a-z0-9_.:-]*", name or ""):
+                self.why = self.why or "an event handler in markup"
+            v = re.sub(r"[\x00-\x20\x7f]+", "", value or "").lower()  # the parser has decoded the entities; a URL drops these too
+            if "javascript:" in v or "vbscript:" in v:
+                self.why = self.why or "a javascript: link in markup"
+
+    handle_startendtag = handle_starttag
+
+
+def markup_findings(raw: bytes) -> str | None:
+    """Why an html or svg file is code, or None: a `<script`, an `on...=` handler, a javascript: link, each in the plain form and
+    hidden by an entity (`&#106;avascript:`), by whitespace (`java<TAB>script:`) or by case. The blunt scans read the bytes; the
+    parser reads what a browser would see, so a form the scans miss is still named."""
+    if ACTIVE_CONTENT.search(raw):
+        return "a script in markup"
+    text = raw.decode("utf-8", "replace")
+    if re.search(r"<[^>]*[\s\"'/]on[a-z]+\s*=", text, re.I | re.S):
+        return "an event handler in markup"
+    m = _MarkupParser()
+    try:
+        m.feed(text)
+        m.close()
+    except Exception:
+        return "markup the parser could not read"
+    return m.why
+
+
+def code_findings(folder: Path, repo: str | None = None, need_repo: bool = False) -> list[str]:
+    """What in a folder is code, each with why: a code suffix, an executable bit, a #! first line, or a script, handler or
+    javascript: link in markup (markup_findings), and, for the card, anything outside its allowlist (card_findings). A text-only
+    package holds none of it: the builder refuses it on the stage, the skill gate on the package. The card holds no script at all
+    (2.23.0): it reaches the widget tool by being typed again, and a script there can speak for the person."""
+    found = []
+    shipped_check = False
+    try:  # 2.24.0: a package whose own line is the shipped one declares exactly one script, its check
+        shipped_check = first_body_line((folder / "SKILL.md").read_text(encoding="utf-8")) == TEXT_INTEGRITY_LINE_SHIPPED
+    except (OSError, UnicodeDecodeError):
+        pass
+    for f in sorted(folder.rglob("*")):
+        if f.is_symlink() or not f.is_file():
+            continue
+        raw = f.read_bytes()
+        rel = f.relative_to(folder).as_posix()
+        if (
+            shipped_check
+            and rel == CHECK_SCRIPT
+            and not f.stat().st_mode & 0o111
+            and not raw.startswith(b"#!")
+            and SPDX_APACHE in "\n".join(raw.decode("utf-8", "replace").splitlines()[:30])
+        ):
+            # the one script a package may carry is let through only after it is read (2.24.0, Mori-shin's should 3: a hostile script with
+            # the right header passed on the package's own say-so)
+            bad = check_script_findings(raw.decode("utf-8", "replace"))
+            if bad:
+                found.append(f"{rel} (the declared check script, but it {'; '.join(bad[:4])}{f'; and {len(bad) - 4} more' if len(bad) > 4 else ''})")
+            continue
+        why = (
+            "a code suffix"
+            if f.suffix.lower() in CODE_SUFFIXES
+            else "an executable bit"
+            if f.stat().st_mode & 0o111
+            else "a #! line"
+            if raw.startswith(b"#!")
+            else None
+        )
+        if not why and rel == CARD:  # the card first, by its allowlist: it names what is wrong, and the scan below is its second reader
+            bad = card_findings(raw.decode("utf-8", "replace"), repo, need_repo)
+            if bad:
+                why = "a card outside its allowlist: " + "; ".join(bad[:4]) + (f"; and {len(bad) - 4} more" if len(bad) > 4 else "")
+        if not why and f.suffix.lower() in ACTIVE_MARKUP:
+            why = markup_findings(raw)
+        if why:
+            found.append(f"{rel} ({why})")
+    return found
+
+
+SALT_FORM = re.compile(rb"(?<![A-Za-z0-9-])[a-z0-9][a-z0-9-]*-sign#[0-9A-Za-z][0-9A-Za-z-]*")
+
+
+def _lock_shape(d: object) -> bool:
+    """A garden's lock by what it IS (spec-gardeners-keys 6.7, K15): a JSON object that says how its marks are made
+    (`mark_digest`, a keyed lock's one top-level field), or one whose `agents` are entities that carry a salt of their own.
+    Never by file name: a renamed copy is the same file."""
+    if not isinstance(d, dict):
+        return False
+    if isinstance(d.get("mark_digest"), str):
+        return True
+    agents = d.get("agents")
+    return (
+        isinstance(agents, dict)
+        and bool(agents)
+        and any(isinstance(v, dict) and ("signing_salt" in v or "identity_salt" in v) for v in agents.values())
+    )
+
+
+def _lock_hits(raw: bytes, strings: list[bytes], where: str, depth: int = 0) -> list[str]:
+    """Where in `raw` a lock is, named by path (`archive!member` inside an archive, as deep as five): its shape, or one of the
+    keyed pot's salt strings, bytewise. A zip and a tar (any compression) are opened and each member read the same way."""
+    hits: list[str] = []
+    if raw.lstrip()[:1] == b"{" and len(raw) <= 8 * 1024 * 1024:
+        try:
+            if _lock_shape(json.loads(raw)):
+                hits.append(f"{where} (a lock's shape)")
+        except Exception:
+            pass
+    for s in strings:
+        if s in raw:
+            hits.append(f"{where} (a salt string of the pot's lock)")
+            break
+    members: list[tuple[str, bytes]] = []
+    try:
+        if depth < 5 and zipfile.is_zipfile(io.BytesIO(raw)):
+            with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                members = [(i.filename, z.read(i)) for i in z.infolist() if not i.is_dir() and i.file_size <= 64 * 1024 * 1024]
+        elif depth < 5 and len(raw) > 262 and tarfile.is_tarfile(io.BytesIO(raw)):
+            with tarfile.open(fileobj=io.BytesIO(raw), mode="r:*") as tf:
+                members = [(m.name, tf.extractfile(m).read()) for m in tf.getmembers() if m.isfile() and m.size <= 64 * 1024 * 1024]
+    except Exception:
+        members = []  # a member that cannot be opened is read as the bytes it is, above
+    for name, data in members:
+        hits.extend(_lock_hits(data, strings, f"{where}!{name}", depth + 1))
+    return hits
+
+
+def lock_findings(stage: Path, pl: PackageList) -> list[str]:
+    """Every file on the stage that carries a garden's lock, by content (keys spec K15, 0.9.7): a lock's shape under any name,
+    and a keyed pot's salt strings in any file, inside archives as well. Core's own copies (the verifier, the greeting kit)
+    are not the body's and are left to core, as for salts. A package never carries a lock; a refusal names each file."""
+    strings = pl.lock_strings()
+    found: list[str] = []
+    for f in sorted(stage.rglob("*")):
+        rel = f.relative_to(stage).as_posix()
+        if f.is_symlink() or not f.is_file() or rel.startswith((INTEGRITY_DIR + "/", GREETING_DIR + "/")):
+            continue
+        found.extend(_lock_hits(f.read_bytes(), strings, rel))
+    return found
+
+
+def salt_findings(stage: Path, u: Unit, pl: PackageList, custodian: str | None = None) -> list[str]:
+    """What on the stage carries a signing salt, each with whose: the owner's or a newborn's custodian's exact salt from
+    the list's salts file, or any text in a salt's own form (`<slug>-sign#…`). The salt is never printed. Core's own
+    copies (the verifier, the greeting kit) are not the body's and are left to core. A text-only package with any of it
+    is refused; any other is built and each is named (2.13.2: eleven bodies carry their own salt today)."""
+    exact = []
+    for who, whose in ((u.owner, "the owner's"), (custodian, "the custodian's")):
+        if not who:
+            continue
+        try:
+            exact.append((pl.salt(who).encode(), f"{whose} ({who})"))
+        except Refused:  # no salts file, an unsealed build, or a kin whose salt is not locked: the form still answers
+            pass
+    found = []
+    for f in sorted(stage.rglob("*")):
+        rel = f.relative_to(stage).as_posix()
+        if f.is_symlink() or not f.is_file() or rel.startswith((INTEGRITY_DIR + "/", GREETING_DIR + "/")):
+            continue
+        raw = f.read_bytes()
+        hit = next((whose for salt, whose in exact if salt in raw), None)
+        if hit is None and SALT_FORM.search(raw):
+            hit = "a salt's form"
+        if hit:
+            found.append(f"{rel} ({hit})")
+    return found
+
+
+def _text_integrity(u: Unit, pl: PackageList, signer: str | None = None, role: str = "owner", shipped: bool = False) -> str:
+    """references/integrity.md for a text-only package: core's template, its frontmatter dropped, filled with the slug,
+    who seals the package and in which role (the owner as owner; a newborn's guardian as custodian), that signer's
+    fingerprint as the list's registries name it, and the entry's `key-url`, the https address where the signer's raw
+    public key is published. The key is fetched from there at wake, never taken from the package; where the room cannot
+    fetch, the page names the same address with `.hex`, the key as text, for the person's hand: written to a file
+    beside the package's folder and read as bytes, never into the block's source (Mori-shin's HOLD of 2026-10-28), so
+    the page ships verbatim and holds no slot for a gate to keep empty. Block 3 is block 2 without the download, for
+    a room that refuses block 2 itself; its verifier is block 2's, copied in at `@@VERIFIER@@` (2.20.0)."""
+    signer = signer or u.owner
+    for what, v in (("slug", u.name), ("signer", signer)):  # 2.22.0: both land in a Python string literal and a file name
+        if not isinstance(v, str) or not PLAIN_NAME.fullmatch(v):
+            raise Refused(f"{u.name}: the {what} {v!r} is no plain name, and the check page takes it into a Python string")
+
+    def one_fp(slug: str) -> str:
+        known = pl.fingerprints().get(slug) or set()
+        if len(known) != 1 or not re.fullmatch(r"[0-9a-f]{32}", next(iter(known))):
+            raise Refused(f"{u.name}: the list's registries name {len(known)} fingerprint(s) for {slug}, not one")
+        return next(iter(known))
+
+    fp, owner_fp = one_fp(signer), one_fp(u.owner)
+    if shipped:
+        return _text_integrity_shipped(u, pl, signer, role, fp, owner_fp)
+    url = u.spec.get("key-url")
+    if url is None:  # the default, every package but one: the site's address for the signer's key (2.22.0)
+        url = KEY_URL_DEFAULT.format(fp=fp)
+    if not isinstance(url, str) or not KEY_URL_OK.fullmatch(url):
+        raise Refused(
+            f"{u.name}: `key-url` names where the signer's public key is published: an https address of plain path "
+            f"characters, each segment of letters, digits, `.`, `_` and `-`, never `.` or `..` (no `%`, `~` or `+`) "
+            f"({url!r})"
+        )
+    if not url.startswith(KEY_HOSTS):
+        raise Refused(
+            f"{u.name}: `key-url` sits under one of the garden's pinned key addresses, {' or '.join(KEY_HOSTS)}, "
+            f"not {url!r}"
+        )
+    if not url.endswith(".bin"):
+        raise Refused(
+            f"{u.name}: `key-url` names the raw key and ends in .bin; the check names the same address with .hex for "
+            f"the key as text ({url!r})"
+        )
+    url_hex = url[: -len(".bin")] + ".hex"
+    shipped = u.src / "identity" / f"{u.owner}-public-key.bin"
+    if shipped.is_file() and hashlib.sha256(shipped.read_bytes()).hexdigest()[:32] != owner_fp:
+        raise Refused(f"{u.name}: identity/{shipped.name} is not the key the registry names for {u.owner} ({owner_fp[:8]})")
+    if signer == u.owner and url.endswith(f"/identity/{u.owner}-public-key.bin"):
+        # the key served from the body's own identity folder (zensai-san, 2026-10-29): the .hex the page names for the
+        # person's hand must then sit beside the .bin in the body, holding that key's 64 hex, or the by-hand address 404s
+        hexfile = shipped.with_suffix(".hex")
+        if not shipped.is_file():
+            raise Refused(f"{u.name}: `key-url` names this body's identity/{shipped.name}, and the body holds no such key")
+        head = _head_bytes(hexfile)  # 2.22.1: the committed bytes, as the template is held to HEAD; the working copy decides nothing
+        if head is None or head.decode("utf-8", "replace").strip() != shipped.read_bytes().hex():
+            raise Refused(
+                f"{u.name}: `key-url` names this body's identity folder, so the key as text, identity/{hexfile.name} "
+                f"(64 hex, committed: the bytes at HEAD), must sit beside identity/{shipped.name} and hold that key: "
+                f"the page sends the person there"
+            )
+    if not _tracked(TEXT_INTEGRITY_TEMPLATE):
+        raise Refused(f"{TEXT_INTEGRITY_TEMPLATE} is not committed in core — the check cannot travel")
+    if subprocess.run(
+        ["git", "-C", str(_repo_top(TEXT_INTEGRITY_TEMPLATE)), "diff", "--quiet", "HEAD", "--", str(TEXT_INTEGRITY_TEMPLATE)],
+        capture_output=True,
+    ).returncode:  # 2.22.0: a dirty template would ship under a commit the page does not come from
+        raise Refused(f"{TEXT_INTEGRITY_TEMPLATE.name} has uncommitted edits in core: the page that ships is the committed one")
+    t = TEXT_INTEGRITY_TEMPLATE.read_text(encoding="utf-8")
+    m = FM_RE.match(t)
+    body = (m.group(2) if m else t).lstrip("\n")
+    for k, v in (
+        ("@@SLUG@@", u.name),
+        ("@@SIGNER@@", signer),
+        ("@@ROLE@@", role),
+        ("@@KEY_URL_HEX@@", url_hex),
+        ("@@KEY_URL@@", url),
+        ("@@FINGERPRINT@@", fp),
+        ("@@VERIFIER@@", text_verifier(body)),
+    ):
+        body = body.replace(k, v)
+    if "@@" in body:
+        raise Refused(f"{TEXT_INTEGRITY_TEMPLATE.name}: a placeholder the builder does not fill is left in it")
+    return body  # no comment: a stranger's review flags one, and the manifest says where the page came from
+
+
+def _committed_template(path: Path) -> str:
+    """A template of core's as committed: tracked, and not changed since HEAD (a dirty one would ship under a commit the
+    page does not come from), its frontmatter dropped."""
+    if not _tracked(path):
+        raise Refused(f"{path} is not committed in core — the check cannot travel")
+    if subprocess.run(
+        ["git", "-C", str(_repo_top(path)), "diff", "--quiet", "HEAD", "--", str(path)], capture_output=True
+    ).returncode:
+        raise Refused(f"{path.name} has uncommitted edits in core: the page that ships is the committed one")
+    t = path.read_text(encoding="utf-8")
+    m = FM_RE.match(t)
+    return (m.group(2) if m else t).lstrip("\n")
+
+
+def _shipped_pin(u: Unit, pl: PackageList, signer: str, fp: str, owner_fp: str) -> None:
+    """The refusals of `key: shipped` (2.23.0), shared by the page and the script: the key is the one the body carries,
+    committed, and it must be the pinned one: its fingerprint is the check's, and a key for another is refused here, never
+    discovered at wake."""
+    if signer != u.owner:
+        raise Refused(
+            f"{u.name}: `key: shipped` on a newborn's package: the key that seals it is the guardian's ({signer}), "
+            f"not a key the body carries; the kin's own key is shipped once the kin has re-sealed as owner"
+        )
+    if u.owner != u.name:
+        raise Refused(f"{u.name}: `key: shipped` ships identity/{u.name}-public-key.bin, the body's own key; its owner is {u.owner}")
+    keyname = f"{u.owner}-public-key.bin"
+    head = _head_bytes(u.src / "identity" / keyname)
+    if head is None:
+        raise Refused(f"{u.name}: `key: shipped`, and identity/{keyname} is not committed in the body: there is no key to carry")
+    got = hashlib.sha256(head).hexdigest()[:32]
+    if len(head) != 32 or got != owner_fp:
+        raise Refused(
+            f"{u.name}: identity/{keyname} is not the key the registry pins for {u.owner}: it has fingerprint {got[:8]} "
+            f"and is {len(head)} bytes, the pin is {owner_fp[:8]} ({owner_fp}); the page pins one key and ships one file"
+        )
+
+
+def _text_integrity_shipped(u: Unit, pl: PackageList, signer: str, role: str, fp: str, owner_fp: str) -> str:
+    """references/integrity.md for `key: shipped`: the words of the check, from core's shipped template, filled with the signer
+    and the fingerprint the registries pin. Since 2.24.0 it holds no code: the check is scripts/integrity/check.py
+    (`_check_script`), so the Python a stranger runs is a file under its own licence and not a fenced block of a document."""
+    _shipped_pin(u, pl, signer, fp, owner_fp)
+    body = _committed_template(TEXT_INTEGRITY_TEMPLATE_SHIPPED)
+    for k, v in (("@@SIGNER@@", signer), ("@@FINGERPRINT@@", fp)):
+        body = body.replace(k, v)
+    if "@@" in body:
+        raise Refused(f"{TEXT_INTEGRITY_TEMPLATE_SHIPPED.name}: a placeholder the builder does not fill is left in it")
+    return (
+        f'---\nid: {derived_id(u.name, TEXT_INTEGRITY_DOC)}\ntitle: "{u.name}: the integrity check, in words (generated by core\'s package.py; the check is {CHECK_SCRIPT})"\n'
+        f"type: meta\ntended-by: {u.owner}\ncreated: {GENERATED_DATES[0]}\nupdated: {GENERATED_DATES[1]}\n---\n" + body
+    )
+
+
+def _check_script(u: Unit, pl: PackageList, signer: str, role: str, fp: str) -> str:
+    """scripts/integrity/check.py for `key: shipped` (2.24.0): core's frame (CHECK_TEMPLATE), block 1 of the fetch template and
+    the one verifier, both spliced from assets/text-integrity.md (one master each: written once, never hand-copied), filled
+    with the slug, the signer, the role and the fingerprint the registries pin. A frame's leading comment block (its own id) is
+    dropped, so the generated file carries no id of the template's."""
+    if not _tracked(CHECK_TEMPLATE):
+        raise Refused(f"{CHECK_TEMPLATE} is not committed in core — the check cannot travel")
+    if subprocess.run(
+        ["git", "-C", str(_repo_top(CHECK_TEMPLATE)), "diff", "--quiet", "HEAD", "--", str(CHECK_TEMPLATE)], capture_output=True
+    ).returncode:
+        raise Refused(f"{CHECK_TEMPLATE.name} has uncommitted edits in core: the script that ships is the committed one")
+    main = _committed_template(TEXT_INTEGRITY_TEMPLATE)
+    frame = re.sub(r"\A# ---\n(?:#.*\n)*?# ---\n", "", CHECK_TEMPLATE.read_text(encoding="utf-8"), count=1)
+    m1 = re.search(r"^## 1\..*?^```bash\npython3 -I - <<'EOF'\n(.*?)^EOF\n```", main, re.S | re.M)
+    if not m1 or "@@BLOCK1@@" not in frame:
+        raise Refused(f"{TEXT_INTEGRITY_TEMPLATE.name} holds no block 1 to share, or {CHECK_TEMPLATE.name} no slot for it")
+    for k, v in (
+        ("@@BLOCK1@@", m1.group(1).rstrip("\n")),
+        ("@@VERIFIER@@", text_verifier(main)),
+        ("@@SLUG@@", u.name),
+        ("@@SIGNER@@", signer),
+        ("@@ROLE@@", role),
+        ("@@FINGERPRINT@@", fp),
+    ):
+        frame = frame.replace(k, v)
+    if "@@" in frame:
+        raise Refused(f"{CHECK_TEMPLATE.name}: a placeholder the builder does not fill is left in it")
+    if SPDX_APACHE not in "\n".join(frame.splitlines()[:30]):
+        raise Refused(f"{CHECK_TEMPLATE.name}: the generated script carries no `{SPDX_APACHE}` line in its first 30")
+    bad = check_script_findings(frame)  # the second reader, on the script this build writes: a master that does more than the check is refused
+    if bad:
+        raise Refused(f"{CHECK_TEMPLATE.name}: the script it generates is not the check: it " + "; ".join(bad[:6]) + (f"; and {len(bad) - 6} more" if len(bad) > 6 else ""))
+    return (
+        f"# ---\n# id: {derived_id(u.name, CHECK_SCRIPT)}\n# title: {u.name} integrity check (generated by core's package.py)\n"
+        f"# type: script\n# tended-by: {u.owner}\n# created: {GENERATED_DATES[0]}\n# updated: {GENERATED_DATES[1]}\n# ---\n" + frame
+    )
+
+
+def derived_id(slug: str, what: str) -> str:
+    """The `id:` a generated document or script carries (2.24.0). A file the build writes into a kin's source must be sealable
+    there, and a seal needs an id of the file's own (the template's id is the template's: two documents sharing an id is worse
+    than a stale path). The id is generated, never typed: 16 characters of the sha256 of (what, slug) after core's 2026-10-30
+    timestamp, so it is the same on every run, differs per kin and per file, and `ulid.py check` accepts it."""
+    h = int.from_bytes(hashlib.sha256(f"bonsai-generated:{what}:{slug}".encode()).digest()[:10], "big")
+    alpha = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+    return "01M65XW25Z" + "".join(alpha[(h >> (5 * i)) & 31] for i in range(16))
+
+
+def _sidecar_paths(rel: str) -> tuple[str, ...]:
+    d, _, n = rel.rpartition("/")
+    return tuple((d + "/" if d else "") + s for s in _sidecar_names(n))
+
+
+def generated_files(u: Unit, pl: PackageList, signer: str | None = None, role: str = "owner") -> dict[str, bytes]:
+    """Every file the build writes into a shipped-key text-only package that is not a copy of a source file, as bytes, by path in
+    the body. 2.24.0, the gardener, 2026-10-30: *every file we bundle is in the source of the repo as well*. Core is the one master
+    of each (the templates, the marker, the row, the skeleton); `--write-generated` writes them into the body, the owner reviews,
+    re-seals and commits, and the build holds the committed bytes to these, so a copy cannot drift and nothing ships that the
+    repository does not show. Not here, on purpose: MANIFEST.json and its seal (the hash of the stamped package and the time of
+    the seal cannot exist before the build) and the packaged SKILL.md (the stamp and the translated frontmatter: its body is held
+    to the source's by hash)."""
+    signer = signer or u.owner
+    fp_of = lambda slug: next(iter(pl.fingerprints().get(slug) or {""}))  # noqa: E731
+    fp, owner_fp = fp_of(signer), fp_of(u.owner)
+    for what, v in (("slug", u.name), ("signer", signer)):
+        if not isinstance(v, str) or not PLAIN_NAME.fullmatch(v):
+            raise Refused(f"{u.name}: the {what} {v!r} is no plain name, and the check takes it into a Python string")
+    if not re.fullmatch(r"[0-9a-f]{32}", fp) or not re.fullmatch(r"[0-9a-f]{32}", owner_fp):
+        raise Refused(f"{u.name}: the list's registries do not name one fingerprint for {signer}")
+    _shipped_pin(u, pl, signer, fp, owner_fp)
+    shipped_marker = _marker(os.path.relpath(u.src.resolve(), _repo_top(u.src)), True, True)
+    files = {
+        TEXT_INTEGRITY_DOC: _text_integrity_shipped(u, pl, signer, role, fp, owner_fp).encode("utf-8"),
+        CHECK_SCRIPT: _check_script(u, pl, signer, role, fp).encode("utf-8"),
+        "agents/registry.json": shipped_marker.encode("utf-8"),
+        REGISTRY_ROW: _registry_entry_text(u, pl, True).encode("utf-8"),
+        "memory/MEMORY.md": _skeleton(u.name, "MEMORY.md", True).encode("utf-8"),
+    }
+    if "memory/working-state.md" not in (u.spec.get("initial-memory") or []):  # else it is a copy of the body's own, listed
+        files["memory/working-state.md"] = _skeleton(u.name, "working-state.md", True).encode("utf-8")
+    return files
+
+
+# What a package may hold that is not a byte-for-byte copy of a file the source tracks: named, each with its reason, and said in
+# the build's output, never silent (2.24.0).
+PROVENANCE_EXCEPTIONS = {
+    "MANIFEST.json": "the hash of every shipped byte, the stamp and the build number among them: it cannot exist before the build",
+    ".MANIFEST.json.bonsaisig": "the manifest's seal: made at the build, over the manifest",
+    "SKILL.md": "the build's stamp line and the translated frontmatter are of the build; its body is held to the source's by hash",
+    ".SKILL.md.bonsaisig": "the packaged SKILL.md is sealed afresh, since it is not the source's bytes",
+}
+
+
+def provenance_findings(u: Unit, stage: Path, strict: bool | None = None) -> list[str]:
+    """2.24.0 (the gardener, 2026-10-30: *"make sure we check that we do have all files we bundle in the build are in the source
+    code of the repo as well"*): every file on the stage is (a) a copy the builder recorded from a tracked file of the unit's own
+    source or of core (byte for byte, SOURCE_OF), or (b) written by the build and committed in the unit's source at HEAD with
+    the very same bytes (`--write-generated` writes them), or (c) one of the named PROVENANCE_EXCEPTIONS. `strict` (a text-only
+    package; any other whose list entry says `"provenance": "strict"`) refuses the rest, file by file, with the reason; otherwise
+    the files that are in none of the three are said in the build's output and the build goes on, so a package not yet held to it
+    is never silent about what it ships that its source does not hold. Returns the refusals."""
+    strict = bool(strict) or u.spec.get("provenance") == "strict"
+    srcroot, coreroot = u.src.resolve(), CORE.resolve()
+    recorded = {k: v for k, v in SOURCE_OF.items()}
+    problems, said = [], []
+    for f in sorted(stage.rglob("*")):
+        if not f.is_file():
+            continue
+        rel = f.relative_to(stage).as_posix()
+        if rel in PROVENANCE_EXCEPTIONS:
+            continue
+        frm = recorded.get(str(f.resolve()))
+        if frm is not None:
+            try:
+                ok_root = any(frm.resolve().is_relative_to(r) for r in (srcroot, coreroot)) if hasattr(Path, "is_relative_to") else True
+            except OSError:
+                ok_root = False
+            if frm.read_bytes() != f.read_bytes():
+                problems.append(f"{u.name}: {rel} differs from {frm} (the staged copy is not its source's bytes)")
+            elif strict and not ok_root and not _tracked(frm):
+                problems.append(f"{u.name}: {rel} is copied from {frm}, which is not tracked in a repository")
+            continue
+        head = _head_bytes(u.src / rel)
+        if head is None:
+            (problems if strict else said).append(
+                f"{rel} is not in {u.name}'s source tree at HEAD: the build wrote it, and a reader of the repository cannot see it "
+                f"(`package.py --write-generated`, then the owner reviews, re-seals and commits)"
+            )
+        elif head != f.read_bytes():
+            (problems if strict else said).append(
+                f"{rel} differs from the copy committed in {u.name}'s source: the committed copy is stale or edited "
+                f"(`package.py --write-generated` writes the fresh one)"
+            )
+    for rel, why in PROVENANCE_EXCEPTIONS.items():
+        if (stage / rel).is_file() and strict:
+            print(f"  ~ {u.name}: {rel} is not in the source, by name: {why}")
+    if said:
+        print(f"  ! {u.name}: {len(said)} file(s) ship that the source does not hold as shipped: " + "; ".join(said[:6]) + (" …" if len(said) > 6 else ""))
+    return [f"{u.name}: " + p if not p.startswith(u.name) else p for p in problems]
+
+
+def code_files(folder: Path) -> list[str]:
+    """The files of a folder that are code by name or by form: a code suffix, a #! line or an executable bit."""
+    out = []
+    if (folder / ".git").exists():  # a checkout: what the repository tracks, not its hooks, caches or installed modules
+        r = subprocess.run(["git", "-C", str(folder), "ls-files", "-z"], capture_output=True)
+        names = [folder / n for n in r.stdout.decode("utf-8", "replace").split("\0") if n] if r.returncode == 0 else []
+    else:
+        names = sorted(folder.rglob("*"))
+    for f in names:
+        if f.is_symlink() or not f.is_file():
+            continue
+        if f.suffix.lower() in CODE_SUFFIXES or f.stat().st_mode & 0o111 or f.read_bytes()[:2] == b"#!":
+            out.append(f.relative_to(folder).as_posix())
+    return out
+
+
+def licence_problems(folder: Path, code: list[str] | None = None, need_texts: bool = True) -> list[str]:
+    """2.24.0, the gardener's signed clearance (code Apache 2.0; lore, rites, processes, terms and methodologies CC BY-SA 4.0):
+    a folder that carries code carries LICENSE (core's Apache 2.0 text, byte for byte), every script an
+    `SPDX-License-Identifier: Apache-2.0` line before its first 30 lines are over, and, since its lore is CC BY-SA, the
+    LICENSE-CC-BY-SA-4.0 text and LICENSING.md, the map of which path is which. One definition, called by the build (the stage),
+    by the skill gate (the package) and by `--audit-licence` (any folder)."""
+    code = code_files(folder) if code is None else code
+    out = []
+    if not code and not need_texts:
+        return out
+    for name, sha in LICENCE_FILES.items():
+        p = folder / name
+        if not p.is_file():
+            out.append(f"{name} is missing: the licence text must travel with the code it covers")
+        elif hashlib.sha256(p.read_bytes()).hexdigest() != sha:
+            out.append(f"{name} is not the licence text (its bytes are not core's {name})")
+    if not (folder / LICENSING_MAP).is_file():
+        out.append(f"{LICENSING_MAP} is missing: the map of which path is under which licence")
+    for rel in code:
+        raw = (folder / rel).read_bytes()
+        if (folder / rel).suffix.lower() in (".pyc", ".dll", ".so", ".dylib", ".exe", ".jar", ".wasm"):
+            continue  # compiled: its source carries the line
+        head = "\n".join(raw.decode("utf-8", "replace").splitlines()[:30])
+        if SPDX_APACHE not in head:
+            out.append(f"{rel} carries no `{SPDX_APACHE}` line in its first 30")
+    return out
+
+
+def licence_text_problems(folder: Path) -> list[str]:
+    """2.24.1, Fuji-shin's should of 2026-10-30: a file at a package's root named like one of the two licence texts that is there
+    with other bytes than core's own. Refused in every build, held or not: the byte pin was a refusal only for a held package, so a
+    package that was not held and included a LICENSE with other bytes shipped it with one `!` line."""
+    return [
+        f"{name} is not the licence text (its bytes are not core's {name})"
+        for name, sha in LICENCE_FILES.items()
+        if (folder / name).is_file() and hashlib.sha256((folder / name).read_bytes()).hexdigest() != sha
+    ]
+
+
+def licence_held(name: str, spec: dict, text: bool = False) -> bool:
+    """Whether a package's licence is held: always for a text-only package (`text`, since it goes to a stranger) and for an entry that
+    says `"licence": "split"`. A `licence` the builder does not know (2.24.1) is refused by name, never read as not held: a typo of
+    `split` would otherwise switch the guard off in silence."""
+    v = spec.get("licence")
+    if v is not None and v != "split":
+        raise Refused(f'{name}: the list says `licence` is {v!r}; the builder knows only "split" (or no `licence` at all)')
+    return text or v == "split"
+
+
+def licence_findings(u: Unit, stage: Path, text: bool) -> list[str]:
+    """The licence rule on a stage. Held (refused) for every text-only package, since it goes to a stranger, and for any entry that
+    says `"licence": "split"`; for the rest the gaps are said in the output (a package not yet held is never silent). A licence text
+    with other bytes is refused in every build (2.24.1)."""
+    held = licence_held(u.name, u.spec, text)  # `text` here: the caller passes whether the package is held
+    wrong = licence_text_problems(stage)
+    if wrong and not held:  # a held package names it among its gaps, below
+        return [f"{u.name}: {'; '.join(wrong)}: a file that carries a licence text's name carries that text, whatever the package declares"]
+    found = licence_problems(stage, need_texts=held)
+    if not found:
+        return []
+    if held:
+        return [f"{u.name}: the licence split is not held (the gardener's signed clearance: code Apache 2.0, lore CC BY-SA 4.0): " + "; ".join(found[:8]) + (" …" if len(found) > 8 else "")]
+    print(f"  ! {u.name}: ships code with no declared licence: {len(found)} gap(s), e.g. " + "; ".join(found[:3]))
+    return []
+
+
+def licence_plugin_findings(name: str, cfg: dict, stage: Path) -> list[str]:
+    """2.24.1: a plugin is a package, and its root is where the licence texts travel for every skill inside it. The same rule as
+    licence_findings, read on the plugin's stage: the texts at its root exactly, the split held where the config declares it,
+    the gaps said where it does not."""
+    held = licence_held(name, cfg)
+    wrong = licence_text_problems(stage)
+    if wrong and not held:  # a held plugin names it among its gaps, below
+        return [f"{name}: {'; '.join(wrong)}: a file that carries a licence text's name carries that text, whatever the package declares"]
+    found = licence_problems(stage, need_texts=held)
+    if not found:
+        return []
+    if held:
+        return [f"{name}: the licence split is not held (the gardener's signed clearance: code Apache 2.0, lore CC BY-SA 4.0): " + "; ".join(found[:8]) + (" …" if len(found) > 8 else "")]
+    print(f"  ! {name}: ships code with no declared licence: {len(found)} gap(s), e.g. " + "; ".join(found[:3]))
+    return []
+
+
+TEXT_VERIFIER_FROM, TEXT_VERIFIER_TO = "# Ed25519, verify only", "\nok = verify("
+
+
+def text_verifier(page: str) -> str:
+    """The verifier as the template writes it once, in block 2: from its first comment to the line that calls it. Block 3,
+    the same check where the room refuses block 2 (2.20.0), takes it at `@@VERIFIER@@`, so the page carries one verifier
+    twice and the template keeps one master; two copies that could drift would be the house failure."""
+    a, b = page.find(TEXT_VERIFIER_FROM), page.find(TEXT_VERIFIER_TO)
+    if a < 0 or b < a:
+        raise Refused(f"{TEXT_INTEGRITY_TEMPLATE.name}: block 2 carries no verifier to copy into block 3")
+    return page[a:b]
+
+
+def core_wake_check(stage: Path, keys: str, root: Path | None, newborn: bool = False) -> str | None:
+    """A text-only package's check by CORE's verifier: it carries no verifier of its own to run, so core's
+    verify-manifest.mjs is set beside core's signer in a temp folder, as check-shintai-conformance.py sets it, and asked
+    about the package. None when it says ok (guardian-ok for a newborn's, `newborn`), else what it said."""
+    with tempfile.TemporaryDirectory(prefix="bonsai-core-wake-") as tmp:
+        shutil.copy2(VERIFY_MANIFEST, Path(tmp) / VERIFY_MANIFEST.name)
+        (Path(tmp) / "bonsai-garden-sign").symlink_to(SIGN_DIR, target_is_directory=True)
+        return _wake_check(stage, keys, root, script=Path(tmp) / VERIFY_MANIFEST.name, newborn=newborn)
+
+
+def run_page_blocks(stage: Path, name: str) -> str | None:
+    """A shipped-key package's check, run on the package that ships (Mori-shin's read, 2026-10-29: the build's own check is core's
+    verifier, never the package's own, so a check that failed at every wake could ship). Offline, so it is free to do here. Since
+    2.24.0 the check is the script, scripts/integrity/check.py: the stage is copied under the slug, as the archive unpacks, and
+    the script is run in it as a room runs it (`python3 -I scripts/integrity/check.py` from the base directory): the room's own
+    shell and python3 (this one, by a shim), a plain PATH, no PYTHON or BONSAI variable. None when it prints `1 ok` and then
+    `2 ok` and exits 0, else what was said."""
+    page = (stage / TEXT_INTEGRITY_DOC).read_text(encoding="utf-8")
+    if "python3 -I scripts/integrity/check.py" not in page or re.search(r"^```bash\n(?!python3 -I scripts/integrity/check.py\n```)", page, re.M):
+        return "the page does not say to run `python3 -I scripts/integrity/check.py` and nothing else, or still carries a code block"
+    with tempfile.TemporaryDirectory(prefix="bonsai-page-run-") as tmp:
+        pkg = Path(tmp) / name
+        shutil.copytree(stage, pkg, symlinks=True)
+        shim, home = Path(tmp) / "bin", Path(tmp) / "home"
+        shim.mkdir()
+        home.mkdir()
+        (shim / "python3").write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
+        (shim / "python3").chmod(0o755)
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "BONSAI_"))}
+        env.update(PATH=f"{shim}:/usr/bin:/bin", HOME=str(home), TMPDIR=tmp)
+        try:
+            r = subprocess.run(["bash", "-c", "python3 -I scripts/integrity/check.py"], cwd=str(pkg), env=env, capture_output=True, text=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            return "the check did not finish in 120 seconds"
+        said = (r.stdout + r.stderr).strip()
+        lines = said.splitlines()
+        if r.returncode != 0 or len(lines) != 2 or not lines[0].startswith("1 ok") or not lines[1].startswith("2 ok"):
+            return f"the check printed {said[:300]!r} (exit {r.returncode}), not `1 ok` and `2 ok`"
+    return None
 
 
 def _gate(args: list[str]) -> tuple[bool, str]:
@@ -1910,6 +3399,43 @@ def package_unit(u: Unit, out: Path, pl: PackageList, keys: str, review: bool) -
         outputs=[archive.name, f"{u.name}.skill"],
     )
     return s
+
+
+def plugin_version_findings(version: str | None, stage: Path) -> list[str]:
+    """2.24.5 (Tasai, 2026-11-03, on Fuji-shin's hold on bon-sai-team 1.5.4): the plugin's README said `v1.5.0` twice from 1.5.0 on and
+    nothing read it, because the version lock holds every kin body and never the plugin's own root. A plugin's version is plugin.json's,
+    one number. A version that a file at the plugin root presents in the plugin's own major line must be that number, by the lock's own
+    rule (check-shintai-conformance.py's token and its MAJOR line: a minor bump would launder every stale mention into another
+    document's). Read: every Markdown file directly under the root (the README), as the lock reads prose, and the top-level `version` of
+    every JSON file at the root and in `.claude-plugin/` (the manifest the builder writes is checked where it is written). A version of
+    another MAJOR line (core 2.24, a body's 3.0) is that document's own and passes; skills/, agents/ and shared/ are held by their
+    own gates. The rule is the lock's, the major number only: in a 1.x plugin a root README that names another 1.y.z (a sign 1.5.5, say) is
+    refused; name the document without a number. One finding per mention, naming file, line and value; none when the plugin names no
+    version."""
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)", version or "")
+    if m is None:
+        return []
+    want, major = ".".join(m.groups()), m.group(1)
+    found: list[str] = []
+    for f in sorted(stage.iterdir()):
+        if not (f.is_file() and f.suffix == ".md" and not f.name.startswith(".")):
+            continue
+        for n, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            for tok in GATE_MOD._VERSION_TOKEN_RE.finditer(line):
+                t3 = re.match(r"^(\d+)\.(\d+)\.(\d+)", tok.group(1))
+                if t3 and t3.group(1) == major and ".".join(t3.groups()) != want:
+                    found.append(f"{f.name}:{n} says v{tok.group(1)}")
+    for f in sorted([*stage.glob("*.json"), *(stage / ".claude-plugin").glob("*.json")]):
+        if f.name == "MANIFEST.json":
+            continue
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        v = data.get("version") if isinstance(data, dict) else None
+        if isinstance(v, str) and v != version:
+            found.append(f"{f.relative_to(stage).as_posix()} says version {v}")
+    return found
 
 
 def package_plugin(spec: dict, out: Path, pl: PackageList, keys: str, review: bool, write_units: bool = False) -> dict:
@@ -2006,6 +3532,16 @@ def package_plugin(spec: dict, out: Path, pl: PackageList, keys: str, review: bo
                 raise Refused(f"{name}: skills/{u.name}: shintai gate FAIL\n{msg}")
         _within_file_ceiling(f"{name}: skills/{u.name}", stage / "skills" / u.name)
         summaries.append(s)
+    for problem in licence_plugin_findings(name, cfg, stage):
+        raise Refused(problem)
+    # 2.24.5: the plugin's own root names no other version of its line (a README that said v1.5.0 for four releases)
+    plugin_findings = plugin_version_findings(pj.get("version"), stage)
+    if plugin_findings:
+        raise Refused(
+            f"{name}: the plugin is {pj.get('version')}, and its root says another version of its line: "
+            + "; ".join(plugin_findings)
+            + f" (the version is plugin.json's, one number: name none in a README, or the plugin's own; {cfg['plugin-json']})"
+        )
     head_root = pl.roots[cfg.get("root") or next(iter(pl.roots))]
     top = _repo_top(head_root)
     build_id = f"{pj.get('version', '0.0.0')}-{_dt.datetime.now(_dt.timezone.utc).strftime('%Y%m%dT%H%MZ')}"
@@ -2133,19 +3669,41 @@ def expand(pl: PackageList, only: set[str] | None) -> list[tuple[str, dict]]:
     return jobs
 
 
-def write_integrity_line(path: Path) -> str:
-    """Insert (or keep) INTEGRITY_LINE as the first body line of a SOURCE SKILL.md. The owner
-    reviews and re-seals; this never seals anything itself."""
+INTEGRITY_OPENING = "> **Integrity first.**"  # how every integrity line opens, the canonical two and a kin's own wording
+
+
+def write_integrity_line(path: Path, text_only: bool = False, newborn: bool = False, shipped: bool = False) -> str:
+    """Insert (or keep) INTEGRITY_LINE, or with `text_only` TEXT_INTEGRITY_LINE, or with `newborn` NEWBORN_INTEGRITY_LINE,
+    as the first body line of a SOURCE SKILL.md. Any other line standing first that opens like one (another canonical
+    line, or a kin's own wording) is replaced, never left under a second (zensai-san's SKILL.md, 2026-10-26: a
+    near-canonical line was stacked); a line that was not canonical is printed whole, for the owner to read what went.
+    The plain line written over the newborn's is the kin's first waking (AGENTS.md, Every kin). The owner reviews and
+    re-seals; this never seals."""
+    lines = {
+        "text": TEXT_INTEGRITY_LINE,
+        "shipped": TEXT_INTEGRITY_LINE_SHIPPED,
+        "newborn": NEWBORN_INTEGRITY_LINE,
+        "plain": INTEGRITY_LINE,
+    }
+    kind = ("shipped" if shipped else "text") if text_only else "newborn" if newborn else "plain"
+    line, others = lines[kind], [v for k, v in lines.items() if k != kind]
     text = path.read_text(encoding="utf-8")
     m = FM_RE.match(text)
     if not m:
         raise SystemExit(f"{path}: no frontmatter")
     body = m.group(2)
-    if body.partition("\n")[0] == INTEGRITY_LINE:
+    first, _, rest = body.partition("\n")
+    if first == line:
         return "already first"
-    new = text[: len(text) - len(body)] + INTEGRITY_LINE + "\n\n" + body.lstrip("\n")
+    if first in others:
+        body, said = rest, "replaced"
+    elif first.startswith(INTEGRITY_OPENING):
+        body, said = rest, f"replaced, and it was not the canonical line; the owner reads what went: {first}"
+    else:
+        said = "written"
+    new = text[: len(text) - len(m.group(2))] + line + "\n\n" + body.lstrip("\n")
     path.write_text(new, encoding="utf-8")
-    return "written"
+    return said
 
 
 def main() -> int:
@@ -2189,13 +3747,92 @@ def main() -> int:
         "(the plugin's unit to the byte, no second stamp)",
     )
     ap.add_argument("--write-integrity-line", nargs="+", type=Path, metavar="SKILL.md")
+    ap.add_argument(
+        "--write-generated",
+        action="store_true",
+        help='with --list and --only: write into the body\'s source every file the build generates for a shipped-key text-only '
+        "package (the check script, its page, the marker, the registry row, the memory index), so the repository shows what "
+        "ships; the owner reviews, re-seals and commits (2.24.0)",
+    )
+    ap.add_argument(
+        "--audit-licence",
+        nargs="+",
+        type=Path,
+        metavar="DIR",
+        help="read-only: hold each folder (an unpacked package, a checkout) to the licence rule and say every gap: the Apache text, "
+        "an SPDX line on every script, the CC BY-SA text and the map (2.24.0)",
+    )
+    ap.add_argument(
+        "--text-only",
+        action="store_true",
+        help='with --write-integrity-line: the line of a package that carries no code (a list entry\'s "code": "none")',
+    )
+    ap.add_argument(
+        "--key",
+        choices=("shipped",),
+        help='with --write-integrity-line --text-only: the line of a package that carries its own key (a list entry\'s '
+        '"key": "shipped"); without it, the line of a package that fetches its key',
+    )
+    ap.add_argument(
+        "--newborn",
+        action="store_true",
+        help="with --write-integrity-line: the line of a newborn's first body, held by the garden's guardian as custodian "
+        "(a list entry's \"newborn\"); the plain line written back is the kin's first waking",
+    )
     a = ap.parse_args()
     global COUNTER
     COUNTER = a.counter.resolve() if a.counter else None
 
+    if a.text_only and not a.write_integrity_line:
+        ap.error('--text-only goes with --write-integrity-line; a build reads "code": "none" from the list entry')
+    if a.key and not (a.write_integrity_line and a.text_only):
+        ap.error('--key goes with --write-integrity-line --text-only; a build reads "key" from the list entry')
+    if a.newborn and not a.write_integrity_line:
+        ap.error('--newborn goes with --write-integrity-line; a build reads "newborn" from the list entry')
+    if a.newborn and a.text_only:
+        ap.error("--newborn and --text-only name two lines; a text-only recipe names the sealing role itself")
     if a.write_integrity_line:
+        who = "the guardian re-seals as custodian" if a.newborn else "the owner re-seals"
         for p in a.write_integrity_line:
-            print(f"  {write_integrity_line(p):<14} {p}   (the owner re-seals: SKILL.md.bonsaisig)")
+            print(f"  {write_integrity_line(p, a.text_only, a.newborn, a.key == 'shipped'):<14} {p}   ({who}: SKILL.md.bonsaisig)")
+        return 0
+    if a.audit_licence:
+        bad = 0
+        for d in a.audit_licence:
+            code = code_files(d)
+            gaps = licence_problems(d, code)
+            nospdx = [r for r in code if f"no `{SPDX_APACHE}`" in "".join(g for g in gaps if g.startswith(r + " "))]
+            print(f"{d}: {len(code)} code file(s), {len(nospdx)} without an SPDX line, {len(gaps)} gap(s)")
+            for g in gaps[:12]:
+                print(f"    {g}")
+            if len(gaps) > 12:
+                print(f"    … and {len(gaps) - 12} more")
+            bad += bool(gaps)
+        return 1 if bad else 0
+    if a.write_generated:
+        if not (a.list and a.only):
+            ap.error("--write-generated needs --list and --only <name>: the generated files are the list entry's")
+        pl = PackageList(a.list)
+        wrote = []
+        for kind, spec in expand(pl, set(a.only)):
+            if kind != "body":
+                ap.error(f"--write-generated is for a body (a text-only kin); {spec.get('name')} is a {kind}")
+            u = resolve_body(pl, spec["root"], spec["slug"], spec)
+            if not (text_only(u) and key_mode(u) == "shipped"):
+                ap.error(f'{u.name}: --write-generated is for a list entry that says "code": "none" and "key": "shipped"')
+            for rel, data in generated_files(u, pl, u.owner, "owner").items():
+                dst = u.src / rel
+                state = "unchanged" if dst.is_file() and dst.read_bytes() == data else "written" if not dst.exists() else "rewritten"
+                if state == "rewritten" and rel == "memory/working-state.md":  # a body's own working state is never overwritten
+                    state = "kept"
+                    print(f"  ! {u.name}: {rel} is the body's own and differs from the empty skeleton the package ships: list it as initial-memory, or replace it by hand")
+                if state not in ("unchanged", "kept"):
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    dst.write_bytes(data)
+                wrote.append((u.name, rel, state, dst))
+        for n, rel, state, dst in wrote:
+            print(f"  {state:<10} {n}: {rel}   ({dst})")
+        print(f"{sum(s not in ('unchanged', 'kept') for _, _, s, _ in wrote)} file(s) changed in the source: the owner reviews each, re-seals it (sign-sidecar), and commits")
         return 0
     if a.list:
         if a.salts:
@@ -2264,7 +3901,7 @@ def main() -> int:
                 + (" …" if len(LEFT_OUT) > 6 else "")
             )
             LEFT_OUT.clear()
-        seal = "UNSEALED (a local build)" if pl.unsealed else f"sealed by {s['owner']} {s['sealed_by']}"
+        seal = "UNSEALED (a local build)" if pl.unsealed else f"sealed by {s.get('sealed_as', s['owner'])} {s['sealed_by']}"
         print(
             f"  {s['name']:<26} {s['build']:<30} {s['bytes']:>10,} B {s['files']:>4} files  "
             f"{seal}  from {s['source']}  gates PASS"

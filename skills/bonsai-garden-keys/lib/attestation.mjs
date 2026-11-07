@@ -4,22 +4,36 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-21
-// updated: 2026-10-21
+// updated: 2026-11-02
 // ---
 //
 // attestation.mjs — the envelope `attest` writes and `attest consent` completes, and the reader that judges it,
-// whoever made it (spec-gardeners-keys.md 0.8.0 §10 and §13; Mori-shin's rulings of 2026-10-21 on names and on the
-// shin). Offline: no key, no custody, no network. Every check returns problems, each named by its reason, and none
-// throws for a refusal.
+// whoever made it (spec-gardeners-keys.md 0.9.4 §10 and §13; Mori-shin's rulings of 2026-10-21 on names and on the
+// shin, and of 2026-10-29 and 2026-10-30 on the call home). Offline: no key, no custody, no network, and NO CLOCK:
+// the reader compares `expires` to `created` and to nothing else (A47); what a day means today is `endState`'s,
+// which takes the day as an argument. Every check returns problems, each named by its reason, and none throws for
+// a refusal.
 //
-//   signedBytes(body)                  what each of the three signs: the domain, a newline, the canonical body
+//   signedBytes(body)                  what every key of the body signs: the domain, a newline, the canonical body
+//   envelopeHash(body)                 the SHA-256 of those signed bytes: the one hash the receipt, `previous` and the
+//                                      withdrawal all name
 //   canonical(value)                   keys sorted, arrays in their order; strings, safe integers, booleans only
 //   bodyProblems(body, { parent })     shape · names-in-body · fingerprint · fp-attests · shin-order · key-reuse ·
-//                                      id-reuse · parent (Bonsai's fingerprint as the pot's registry holds it)
-//   signatureProblems(env, { need })   signature-role (a `by` outside the three, one missing or twice) · signature
-//                                      (not that role's fingerprint, or not good over the body under that role's key)
+//                                      id-reuse · parent (Bonsai's fingerprint as the pot's registry holds it) ·
+//                                      expires · sequence · release · previous (0.9.4)
+//   signatureProblems(env, { need })   signature-role (a `by` outside root, guardian, gardener and shin; a key without
+//                                      its signature, a shin signature without its entry, a key twice, the shin
+//                                      signatures out of the entries' order) · signature (not that key's fingerprint,
+//                                      or not good over the body under that key)
 //   envelopeProblems(env, opts)        the envelope's own shape, then both of the above
 //   shinOrder(entries)                 the writer's duty: `canonical` sorts keys, never an array's elements
+//   endState(expires, today)           ends · due · lapsed · none, from the day it is given (RENEWAL_DAYS lives here only)
+//   FRESH_DAYS                         the door's freshness rule, 30 (0.9.6): emitted with the reader, used by the door, and (0.10.1) by `attest send`,
+//                                      which refuses a list older than it before any request, and by `attest`, which makes the next list over an old one
+//   ageDays(created, today)            whole days from a list's `created` to a day, both YYYY-MM-DD (0.10.1); older than FRESH_DAYS is stale
+//   HOLDERS                            what a relayed key can be listed as, the closed set: gardener, shin, garden (0.9.7, his Q13)
+//   keyHolders(body)                   which of them each key of an accepted body is, by the body's own slot of it (0.9.7): the one
+//                                      function that reads the slot, emitted with the reader, called by the door's store at step 10
 //
 // What the envelope delivers is said in the spec and not repeated here: no name in its bytes, and the names still
 // testable, about 20 bits each, against the namespace and the IDs by anyone holding a list of them (§10).
@@ -33,8 +47,31 @@ import { whyBad } from '../../bonsai-garden-sign/lib/ulid-rule.mjs';
 export const FORMAT = 'bonsai-garden-attestation/1';
 /** The domain the signed bytes begin with: the format's own name, so a signature here is good nowhere else. */
 export const DOMAIN = FORMAT;
-/** Who signs, each exactly once. A shin signs nothing (§10). */
+/** The three keys that sign once each. Every shin signs too, one signature per entry, after these (§10, 0.9.4). */
 export const ROLES = Object.freeze(['root', 'guardian', 'gardener']);
+/** What `need` may name: the three, and `shin` for every shin entry's own signature. */
+export const NEEDS = Object.freeze([...ROLES, 'shin']);
+/** The renewal is due in the last this many days (§10). One constant, read by `endState` and nowhere else. */
+export const RENEWAL_DAYS = 30;
+/**
+ * How old a list may be when the origin's door takes it (§10, 0.9.6, *What a withdrawal leaves*): a list whose `created` is more than
+ * this many days before the door's UTC day is refused as `stale`, and thirty days old is the last good day. It is also the life of the
+ * one scrambled mark a withdrawal leaves (a list made today and withdrawn today leaves it for this long), and the number the privacy
+ * notice states. One constant, read here and in the door that the reader is emitted into, and (0.10.1) by `attest send`, which refuses a list
+ * older than it before any request, and by `attest`, which makes the next list rather than say *already* over one older than it (both the
+ * sender's courtesy: the door's clock is the judge); never typed a second time. The reader itself reads no clock and does not use it: the
+ * door does, with its own.
+ */
+export const FRESH_DAYS = 30;
+const HOLDER = Object.freeze({ gardener: 'gardener', shin: 'shin', garden: 'garden' });
+/**
+ * What the answer for another garden's key says it is listed as (§10, 0.9.7, *What a relayed key says of its holder*; the gardener,
+ * 2026-10-31, his Q13): `gardener`, `shin` or `garden`, the garden's own word and nobody has checked it. The closed set the door's
+ * store writes into each `key:` row, that `lookupFingerprint` judges an answer by (a `holder` outside it, or none, is the miss) and
+ * that the page reads; one set, emitted with the reader, and never typed a second time. `kind` (`sai`, `shin`, `aruji`) is the
+ * origin's own word about its own marks and is not this: a relayed answer never carries it.
+ */
+export const HOLDERS = Object.freeze(Object.values(HOLDER));
 export const R = Object.freeze({
   SHAPE: 'shape',
   NAMES: 'names-in-body',
@@ -46,16 +83,40 @@ export const R = Object.freeze({
   PARENT: 'parent',
   ROLE: 'signature-role',
   SIGNATURE: 'signature',
+  EXPIRES: 'expires',
+  SEQUENCE: 'sequence',
+  RELEASE: 'release',
+  PREVIOUS: 'previous',
 });
 
 const ENVELOPE_KEYS = ['body', 'format', 'signatures'];
-const BODY_KEYS = ['created', 'custody-tier', 'garden', 'gardener', 'guardian', 'lab-preview', 'rite', 'shin'];
+const BODY_KEYS = [
+  'created',
+  'custody-tier',
+  'garden',
+  'gardener',
+  'guardian',
+  'lab-preview',
+  'rite',
+  'shin',
+];
+/**
+ * Keys the exact-keys row lets be absent: `expires` only when the gardener chose an end date and `previous` only above
+ * sequence 1 (one form per fact, §10); `sequence` and `release` are required, and say so by their own rows (an absent one
+ * is read once, as `sequence` or `release`, never twice).
+ */
+const BODY_OPTIONAL = ['expires', 'previous', 'sequence', 'release'];
 const GARDEN_KEYS = ['id', 'namespace', 'root-fingerprint', 'root-public-key'];
+/** One of the 1,024 kanji, by the one `chars` the master and the emitted reader both have (0.10.3: the reader counted characters, and a mark is drawn from kanji). */
+let KANJI_SET = null;
+const isKanji = (c) => (KANJI_SET ??= new Set(Array.from({ length: 1024 }, (_, i) => chars([i])))).has(c);
+
 const ENTITY_KEYS = ['fingerprint', 'fp-attests', 'id', 'public-key'];
 const GUARDIAN_KEYS = [...ENTITY_KEYS, 'parent', 'picked'];
 const SIGNATURE_KEYS = ['by', 'fingerprint', 'signature'];
 const NAME_KEYS = new Set(['name', 'slug']);
 const HEX32 = /^[0-9a-f]{32}$/;
+const HEX64 = /^[0-9a-f]{64}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const NIWA = '庭';
 const SPKI = Buffer.from('302a300506032b6570032100', 'hex');
@@ -80,6 +141,58 @@ export function canonical(v) {
 
 export const signedBytes = (body) => Buffer.from(`${DOMAIN}\n${canonical(body)}`, 'utf8');
 
+/** The envelope-hash: SHA-256 of the signed bytes. Ed25519 is deterministic, so one body under one set of keys is one hash. */
+export const envelopeHash = (body) => crypto.createHash('sha256').update(signedBytes(body)).digest('hex');
+
+/** A real calendar day, `YYYY-MM-DD`: `2027-02-30` and `2027-1-1` are not (the reader's `expires` row). */
+export function isRealDay(s) {
+  if (typeof s !== 'string' || !DAY.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+}
+
+const dayNumber = (s) => {
+  const [y, m, d] = s.split('-').map(Number);
+  return Math.round(Date.UTC(y, m - 1, d) / 86400000);
+};
+
+/** The same month and day one year on (29 February goes to 1 March): the day the refusal and the walk recommend. */
+export function oneYearAfter(day) {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y + 1, m - 1, d)).toISOString().slice(0, 10);
+}
+
+/** Whole days from a list's `created` to a day, both YYYY-MM-DD: a list is stale for the door, and for the sender's courtesy, when this exceeds FRESH_DAYS (thirty days old is the last good day). */
+export function ageDays(created, today) {
+  return dayNumber(today) - dayNumber(created);
+}
+
+/**
+ * Where an end date stands on a given day (UTC), from files alone and the day it is told: `none` (no end date), `ends`
+ * (more than RENEWAL_DAYS left), `due` (RENEWAL_DAYS or fewer, down to and including the last day), `lapsed` (the day
+ * after). The reader reads no clock; this is the sender's courtesy, and the day is always an argument (A42).
+ */
+export function endState(expires, today) {
+  if (expires === undefined) return { state: 'none', days: null };
+  const days = dayNumber(expires) - dayNumber(today);
+  if (days < 0) return { state: 'lapsed', days };
+  return { state: days <= RENEWAL_DAYS ? 'due' : 'ends', days };
+}
+
+/** The body less what a renewal moves (`sequence`, `previous`, `created`, `release`): two bodies equal here are one list. */
+export function contentKey(body) {
+  const { sequence: _s, previous: _p, created: _c, release: _r, ...rest } = body;
+  return canonical(rest);
+}
+
+/** The words `attest --no-end-date` prints and `consent` shows, the spec's, byte for byte (§10, A48). */
+export const NO_END_DATE_COST =
+  'This list never ends by itself. It stands until you replace it or withdraw it. If you lose your master secret, nobody can sign to end it; you can ask bon-sai.garden to delete it. If someone steals it, they can keep it standing or replace it, and nobody can revoke it.';
+/** The limit of an end date, printed with either choice (§10, A48). */
+export const END_DATE_LIMIT =
+  'An end date does not stop a thief, who can renew it; it stops a list nobody is tending.';
+
 /** A base64 public key's fingerprint (the first 32 hex of its SHA-256), or null when it is not 32 bytes, canonically. */
 export function fingerprintOf(b64) {
   if (typeof b64 !== 'string') return null;
@@ -91,6 +204,44 @@ export function fingerprintOf(b64) {
 /** The shin entries as one body has them, whatever order garden.json lists the shin in (§10). */
 export const shinOrder = (entries) =>
   [...entries].sort((a, b) => (a.fingerprint < b.fingerprint ? -1 : a.fingerprint > b.fingerprint ? 1 : 0));
+
+/**
+ * Which of HOLDERS each key of a body is, by the slot the body puts it in (§10, 0.9.7): the `gardener` slot gives `gardener`; each
+ * entry of `shin` gives `shin`; **the guardian gives `shin` too** (every other garden's guardian is a `bonsai-shin`, and who a guardian
+ * is stays unsaid: its answer and any other shin's differ in `identity` and in the fingerprint echo and in nothing else); the root key
+ * (`garden.root-fingerprint`) gives `garden`. The answer is `{ <fingerprint>: holder }` for the `3 + shin.length` keys of the body,
+ * frozen. The slot is the garden's claim, not a finding: a garden may list a shin's key as its gardener's, and this says what the
+ * body says. Nothing is added to the envelope, so no `envelope-hash` moves.
+ *
+ * It is called on a body the reader has accepted and reads the body and nothing else: no signature, no clock, no file, no network.
+ * It never guesses: a body that lacks a slot, a fingerprint that is not 32 lowercase hex, an entry that is not an object, or one
+ * fingerprint in two slots (the reader's `key-reuse` row) throws a TypeError naming it, so that a door that skipped the reader fails
+ * where it writes and not quietly in what it says.
+ */
+export function keyHolders(body) {
+  if (!isObj(body)) throw new TypeError('keyHolders: the body is not an object');
+  const { garden, guardian, gardener, shin } = body;
+  if (!isObj(garden) || !isObj(guardian) || !isObj(gardener) || !Array.isArray(shin))
+    throw new TypeError('keyHolders: the body lacks a slot (garden, guardian, gardener, or shin as an array)');
+  const slots = [
+    ['garden.root-fingerprint', garden['root-fingerprint'], HOLDER.garden],
+    ['guardian.fingerprint', guardian.fingerprint, HOLDER.shin],
+    ['gardener.fingerprint', gardener.fingerprint, HOLDER.gardener],
+    ...shin.map((e, i) => {
+      if (!isObj(e)) throw new TypeError(`keyHolders: shin[${i}] is not an object`);
+      return [`shin[${i}].fingerprint`, e.fingerprint, HOLDER.shin];
+    }),
+  ];
+  const out = {};
+  const where = new Map();
+  for (const [at, fp, holder] of slots) {
+    if (typeof fp !== 'string' || !HEX32.test(fp)) throw new TypeError(`keyHolders: ${at} is not 32 lowercase hex`);
+    if (where.has(fp)) throw new TypeError(`keyHolders: ${where.get(fp)} and ${at} carry one fingerprint (the reader's key-reuse row refuses such a body)`);
+    where.set(fp, at);
+    out[fp] = holder;
+  }
+  return Object.freeze(out);
+}
 
 function namesIn(v, where, out) {
   if (Array.isArray(v)) for (const [i, x] of v.entries()) namesIn(x, `${where}[${i}]`, out);
@@ -112,13 +263,13 @@ export function bodyProblems(body, { parent = null } = {}) {
   }
   for (const p of namesIn(body, 'body', []))
     no(R.NAMES, `${p}: the envelope names no one; its keys say the role and the public key says who`);
-  const exactly = (o, want, where) => {
+  const exactly = (o, want, where, optional = []) => {
     for (const k of want) if (!(k in o)) no(R.SHAPE, `${where} lacks ${k}`);
     for (const k of Object.keys(o))
-      if (!want.includes(k) && !NAME_KEYS.has(k))
+      if (!want.includes(k) && !optional.includes(k) && !NAME_KEYS.has(k))
         no(R.SHAPE, `${where} carries ${k}, which the envelope does not have`);
   };
-  exactly(body, BODY_KEYS, 'the body');
+  exactly(body, BODY_KEYS, 'the body', BODY_OPTIONAL);
 
   const keys = []; // [where, public-key, fingerprint]: one key in two places lets one signature stand for both
   const ids = []; // [where, id]
@@ -126,8 +277,9 @@ export function bodyProblems(body, { parent = null } = {}) {
   if (!isObj(g)) no(R.SHAPE, 'garden is not an object');
   else {
     exactly(g, GARDEN_KEYS, 'garden');
-    if (typeof g.id !== 'string' || whyBad(g.id)) no(R.SHAPE, 'garden.id is not a ULID');
-    if (typeof g.namespace !== 'string' || [...g.namespace].length !== 3 || !g.namespace.endsWith(NIWA))
+    // the ULID's own time rule asks the clock whether the id is from the future; the reader reads none (A47), so it is not asked
+    if (typeof g.id !== 'string' || whyBad(g.id, Infinity)) no(R.SHAPE, 'garden.id is not a ULID');
+    if (typeof g.namespace !== 'string' || [...g.namespace].length !== 3 || !g.namespace.endsWith(NIWA) || ![...g.namespace].every(isKanji))
       no(R.SHAPE, `garden.namespace is not three kanji ending in ${NIWA}`);
     const fp = fingerprintOf(g['root-public-key']);
     if (!fp) no(R.SHAPE, 'garden.root-public-key is not 32 bytes of base64');
@@ -144,7 +296,7 @@ export function bodyProblems(body, { parent = null } = {}) {
       return;
     }
     exactly(e, want, where);
-    const idOk = typeof e.id === 'string' && [...e.id].length === 4;
+    const idOk = typeof e.id === 'string' && [...e.id].length === 4 && [...e.id].every(isKanji);
     if (!idOk) no(R.SHAPE, `${where}.id is not four kanji`);
     const fp = fingerprintOf(e['public-key']);
     if (!fp) no(R.SHAPE, `${where}.public-key is not 32 bytes of base64`);
@@ -195,6 +347,25 @@ export function bodyProblems(body, { parent = null } = {}) {
   if (body.rite !== 'bunshin') no(R.SHAPE, 'rite is not bunshin');
   if (typeof body.created !== 'string' || !DAY.test(body.created)) no(R.SHAPE, 'created is not YYYY-MM-DD');
 
+  // 0.9.4: the four fields the call home adds (§10). `expires` and `previous` are keys that are absent, never null.
+  if ('expires' in body) {
+    if (!isRealDay(body.expires))
+      no(R.EXPIRES, `expires is ${JSON.stringify(body.expires)}, not a real YYYY-MM-DD day (no end date is the key absent)`);
+    else if (isRealDay(body.created) && !(body.expires > body.created))
+      no(R.EXPIRES, `expires ${body.expires} is not after created ${body.created}`);
+  }
+  const seq = body.sequence;
+  const seqOk = Number.isSafeInteger(seq) && seq >= 1;
+  if (!seqOk) no(R.SEQUENCE, `sequence is ${JSON.stringify(seq)}, not a safe integer of at least 1`);
+  const rel = body.release;
+  if (typeof rel !== 'string' || rel.length < 1 || rel.length > 64 || /\s/.test(rel))
+    no(R.RELEASE, 'release is not a non-empty string of at most 64 characters with no whitespace');
+  if ('previous' in body) {
+    if (typeof body.previous !== 'string' || !HEX64.test(body.previous))
+      no(R.PREVIOUS, 'previous is not 64 lowercase hex');
+    else if (seqOk && seq === 1) no(R.PREVIOUS, 'previous is present at sequence 1: a first envelope replaces none');
+  } else if (seqOk && seq > 1) no(R.PREVIOUS, `previous is absent at sequence ${seq}: it names the envelope this one replaces`);
+
   const twice = (pairs, reason, what) => {
     const seen = new Map();
     for (const [where, v] of pairs) {
@@ -229,8 +400,11 @@ function keyHolds(b64, bytes, sig) {
   }
 }
 
-/** Each signature checked alone, with its role's key in the body. `need`: the roles that must have signed. */
-export function signatureProblems(env, { need = ROLES } = {}) {
+/**
+ * Each signature checked alone, with its key's own entry in the body. `need`: who must have signed: any of `root`,
+ * `guardian`, `gardener`, and `shin` (every shin entry, in the entries' order). Default: all four, `3 + shin.length`.
+ */
+export function signatureProblems(env, { need = NEEDS } = {}) {
   const out = [];
   const no = (reason, detail) => out.push({ reason, detail });
   const body = env?.body;
@@ -245,12 +419,19 @@ export function signatureProblems(env, { need = ROLES } = {}) {
   } catch (e) {
     no(R.SIGNATURE, `the body has no canonical form (${e.message}); no signature can hold over it`);
   }
+  const entries = Array.isArray(body?.shin) ? body.shin : [];
   const of = {
     root: () => [body?.garden?.['root-public-key'], body?.garden?.['root-fingerprint']],
     guardian: () => [body?.guardian?.['public-key'], body?.guardian?.fingerprint],
     gardener: () => [body?.gardener?.['public-key'], body?.gardener?.fingerprint],
   };
+  const check = (who, key, fp, s) => {
+    if (s.fingerprint !== fp) no(R.SIGNATURE, `the ${who}'s signature names ${s.fingerprint}, not the ${who}'s fingerprint in the body`);
+    else if (bytes && !keyHolds(key, bytes, s.signature))
+      no(R.SIGNATURE, `the ${who}'s signature does not hold over this body under the ${who}'s key`);
+  };
   const seen = new Set();
+  let shins = 0; // how many `shin` signatures so far: the next one is the entry at this index
   sigs.forEach((s, i) => {
     const where = `signatures[${i}]`;
     if (!isObj(s)) {
@@ -259,11 +440,25 @@ export function signatureProblems(env, { need = ROLES } = {}) {
     }
     for (const k of SIGNATURE_KEYS) if (!(k in s)) no(R.SHAPE, `${where} lacks ${k}`);
     for (const k of Object.keys(s)) if (!SIGNATURE_KEYS.includes(k)) no(R.SHAPE, `${where} carries ${k}`);
+    if (s.by === 'shin') {
+      const at = shins++;
+      const entry = entries[at];
+      if (!isObj(entry)) {
+        no(R.ROLE, `${where} is a shin signature with no shin entry to hold it (the body lists ${entries.length})`);
+        return;
+      }
+      if (s.fingerprint !== entry.fingerprint) {
+        const other = entries.findIndex((e) => isObj(e) && e.fingerprint === s.fingerprint);
+        if (other >= 0)
+          no(R.ROLE, `${where} is shin[${other}]'s signature where shin[${at}]'s belongs: the shin sign in the entries' order, each once`);
+        else no(R.SIGNATURE, `the shin[${at}]'s signature names ${s.fingerprint}, not the shin's fingerprint in the body`);
+        return;
+      }
+      check(`shin[${at}]`, entry['public-key'], entry.fingerprint, s);
+      return;
+    }
     if (!ROLES.includes(s.by)) {
-      no(
-        R.ROLE,
-        `${where} is by ${JSON.stringify(s.by)}: only the root, the guardian and the gardener sign; a shin signs nothing`,
-      );
+      no(R.ROLE, `${where} is by ${JSON.stringify(s.by)}: only the root, the guardian, the gardener and each shin sign`);
       return;
     }
     if (seen.has(s.by)) {
@@ -272,17 +467,18 @@ export function signatureProblems(env, { need = ROLES } = {}) {
     }
     seen.add(s.by);
     const [key, fp] = of[s.by]();
-    if (s.fingerprint !== fp)
-      no(R.SIGNATURE, `the ${s.by}'s signature names ${s.fingerprint}, not the ${s.by}'s fingerprint in the body`);
-    else if (bytes && !keyHolds(key, bytes, s.signature))
-      no(R.SIGNATURE, `the ${s.by}'s signature does not hold over this body under the ${s.by}'s key`);
+    check(s.by, key, fp, s);
   });
-  for (const r of need) if (!seen.has(r)) no(R.ROLE, `no signature by the ${r}`);
+  for (const r of need) {
+    if (r === 'shin') {
+      if (shins < entries.length) no(R.ROLE, `no signature by shin[${shins}]${entries.length - shins > 1 ? ` and ${entries.length - shins - 1} more` : ''}: every key in the body signs`);
+    } else if (!seen.has(r)) no(R.ROLE, `no signature by the ${r}`);
+  }
   return out;
 }
 
 /** The whole envelope: its own shape, the body's table, and each signature. */
-export function envelopeProblems(env, { parent = null, need = ROLES } = {}) {
+export function envelopeProblems(env, { parent = null, need = NEEDS } = {}) {
   if (!isObj(env)) return [{ reason: R.SHAPE, detail: 'the envelope is not an object' }];
   const out = [];
   for (const k of ENVELOPE_KEYS) if (!(k in env)) out.push({ reason: R.SHAPE, detail: `the envelope lacks ${k}` });

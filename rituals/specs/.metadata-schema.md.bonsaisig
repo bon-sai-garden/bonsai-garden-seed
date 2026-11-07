@@ -1,12 +1,12 @@
 {
   "format": "bonsaisig/2",
   "id": "01KRNG72ZKXZNPZB8YJQHGKHBN",
-  "signer": "hissai",
-  "role": "owner",
-  "fingerprint": "0180124cf4244a4c07ab8380d722f3af",
-  "timestamp": "2026-10-24T13:39:36Z",
+  "signer": "baisai",
+  "role": "custodian",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-10-29T10:31:46Z",
   "algorithm": "ed25519+blake2b512",
   "target": "rituals/specs/metadata-schema.md",
-  "file-hash": "b44446966c54a6fc71eac393629603e1b1d05f9a802d488a092e575f1f8bc3f23ae066c5ecc1ab1960f050910e3224d9f311f99600dfed890d51eb7b896846eb",
-  "signature": "5yr4zBIxZigHFlo6C5wFS1O7yay8WEHCtpHijd4Y097sgZ9i8GPzqMv7MM3gbbch6Y9BrhQ5bVSc3kjHH/HVBw=="
+  "file-hash": "a33f50bd9c5b8123159f1ca977ab08ef871363e25544db03f2515142a26283fe03875f3a150121f93bf13c11d19bd665d32a8230d05815c11b49200e00fcc4fe",
+  "signature": "cMwlJTXJQzRWGP83+sQnWX37QL6fISMT5rf7zH4OnuiQ2h43KCZpEvj7RN7ILJg7wmra7cDyCxIG+WLS26+SAA=="
 }

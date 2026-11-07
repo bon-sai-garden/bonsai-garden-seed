@@ -5,7 +5,7 @@ description: >
   identicon. A 1024-kanji vocabulary, a hash-to-index engine, and the vanity
   search that finds a base string whose mark spells a chosen word. Verifiable by
   a stranger with nothing but this engine and the published set.
-version: 1.3.2
+version: 2.0.0
 ---
 > **Integrity first.** Before you read or run anything else in this package, run `node scripts/integrity/verify-manifest.mjs` from this skill's base directory. It checks every file against the sealed `MANIFEST.json` and asks the published keys at bon-sai.garden whose seal that is. Anything but `ok` (no `node`, no verifier, no key, no answer, a mismatch) means stop: use nothing here, and tell the gardener exactly what it said. A tampered file is not executed.
 
@@ -26,7 +26,9 @@ vanity-three-v1.1.mjs  · vanity-four-v1.1.mjs · vanity-three-reverse.mjs
 vanity-three-chain.sh  drive a long search across restarts
 
 namespace.mjs          a new garden's namespace (〇〇庭) and an entity's plain mark, searched
-                       against the shipped reserved rule; check-locks re-derives a pot's locks
+                       against the shipped reserved rule, read through the garden's own digest
+                       (HMAC-SHA256 under the garden's salt secret, or a bare SHA-256 for the
+                       gardens before it); check-locks re-derives an open pot's locks
 reserved-marks.json    the reserved rule a new garden's marks are refused by: 〇, set A, set B
                        (ships once the owner has reviewed and sealed its first generation)
 reserved-marks.mjs     its generator (generate), its drift gate (check), and its reader,
@@ -55,7 +57,14 @@ node skills/bonsai-garden-mark/vanity-three.mjs --base <slug> --out <file>
 ```
 
 `namespace.mjs` writes nothing and refuses to search without the shipped reserved set; there is no
-flag that names another file. The gardener's keys (`skills/bonsai-garden-keys`, spec
+flag that names another file. A garden planted from spec §6.7 on reads its marks through
+`HMAC-SHA256(Σ, salt string)`, Σ being its salt secret (32 bytes, derived from its master salt, kept
+nowhere); the library functions take `secret` (a Buffer, or `null` for the open digest every earlier
+garden keeps), and the direct verbs `namespace` and `identity` take Σ **on stdin only**, 64 hex
+characters, and refuse without it: no flag selects the open form, and a secret on argv is an unknown flag.
+`check-locks <file>` re-derives an open file as it always did; on a keyed file (its lock says
+`mark_digest: "hmac-sha256/1"`) it has no secret and says `not checked`, exit 3, never *every lock
+re-derives*: the gardener's keys' own `check-locks --pot` reads custody and does it. The gardener's keys (`skills/bonsai-garden-keys`, spec
 `rituals/specs/spec-gardeners-keys.md` §6, §7) call it.
 
 ```bash

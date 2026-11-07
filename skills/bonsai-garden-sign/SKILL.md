@@ -5,7 +5,7 @@ description: >
   private key ever touching disk. HKDF-SHA256 (info "ed25519-agent-key") → Ed25519, with OS-native custody
   (macOS Keychain, Linux Secret Service, Windows DPAPI) behind one interface.
   The signing half of the garden's identity layer — mechanism only, no roster.
-version: 1.1.1
+version: 1.5.5
 ---
 > **Integrity first.** Before you read or run anything else in this package, run `node scripts/integrity/verify-manifest.mjs` from this skill's base directory. It checks every file against the sealed `MANIFEST.json` and asks the published keys at bon-sai.garden whose seal that is. Anything but `ok` (no `node`, no verifier, no key, no answer, a mismatch) means stop: use nothing here, and tell the gardener exactly what it said. A tampered file is not executed.
 
@@ -16,7 +16,8 @@ version: 1.1.1
 **Why it is in core.** It is a *capability*, not an instance — any garden needs to sign, and nothing here names an agent, reads a registry, or knows a roster. `bin/sign.mjs` says so of itself: *"Deliberately does NOT read any registry or locked-salts file on its own."* The salts and keys that make it **our** garden's signatures live in pot. See `LAYERS.md` → *capability vs. instance*.
 
 ```
-lib/derive-key.mjs       master salt + agent id  →  Ed25519 keypair (HKDF-SHA256)
+lib/derive-key.mjs       master salt + agent id  →  Ed25519 keypair (HKDF-SHA256);
+                         master salt + garden id →  the garden's salt secret (deriveSaltSecret, spec-gardeners-keys 6.7)
 lib/custody-provider.mjs one interface over the three OS key stores
 lib/key-provider.mjs     resolve which key to use, without a registry
 custody/macos-keychain.mjs
@@ -54,9 +55,16 @@ node bin/sign.mjs seal           --agent-salt <salt> --file <doc.md>    --as <sl
 node bin/sign.mjs verify         --file <doc.md>    [--keys published|garden]
 node bin/sign.mjs sign-sidecar   --agent-salt <salt> --file <any-file>  --as <slug>
 node bin/sign.mjs verify-sidecar --file <any-file>  [--keys published|garden]
+node bin/sign.mjs verify-sidecar --file <any-file>  --keys pot --pot <dir> [--expect-fp <fp32> | --pins <file>]
 ```
 
 **Whose keys a verdict trusts** (`references/trust-anchor.md`). By default, the published keys: the seal goes to `https://bon-sai.garden/verify`, and the answer is believed only when the workshop verifier key has signed it. If the site cannot be reached, the verdict is `keys-unreachable`, which is a FAIL. There is no offline pass and no fallback. `--keys garden` reads the signer's key from a garden checkout instead. It is for host tooling that holds the source the site is built from, and it has to be named.
+
+**The call home's receipt, and one question about one root** (`lib/published-keys.mjs`, used by `bonsai-garden-keys`). `adjudicateReceipt` believes a receipt only when it is in the expected format, `ok: true`, signed under the pinned verifier key and for the envelope that was sent; a check given no format, or no envelope to check against (a 64-hex hash, a 32-hex root, a `sequence` that is a count when one is named), believes nothing (`receipt-unchecked`). `lookupFingerprint` posts a fingerprint and nothing else, and only a 32-lowercase-hex one (`bad-fingerprint` otherwise, nothing posted); it believes a relayed or lapsed answer only when the same key has signed it and it echoes the fingerprint asked. An answer that carries `until`, `expires` or `created`, any key of `relayed` beyond `root`, `namespace`, `custody`, `lab-preview` and `holder` (the garden's ULID, `garden`, is not one of them: it is the planting day), a day or an epoch by shape (the verifier's issue time and the asker's echo aside), or a `lapsed` that is not `true`, is the miss; so is one whose `relayed.holder` is absent, not a string or none of the three words `HOLDERS` holds (`gardener`, `shin`, `garden`: what the garden lists the key as, its own word and unchecked, never guessed), one with a `kind` beside `relayed` (the origin's frames are for its own kin), one with a `holder` outside `relayed`, and a lapsed one that carries `relayed`; a stray key is drawn as the miss and never dropped, so that a build which put one back fails where it is used; `HOLDERS` and `keyHolders(body)`, the one function that reads which slot of an accepted body a key is in, are core's and are emitted with the reader (`lib/attestation-reader.mjs`), so the origin's store and this reader type the set once; `ok: true` beside `lapsed: true` is malformed. The call home's address, `PUBLISHED_ATTEST_URL`, sits beside the verify address and is moved by no flag, file or variable; `lookupFingerprint` takes its address as an argument with the pinned constant as its default, the one seam a later reading elsewhere needs.
+
+**A package's own list of keys, under the gardener's pin** (`--keys bundle --bundle <package dir>`, `lib/bundle-keys.mjs`; spec-gardeners-keys §11, B10-66). A package of a planted garden carries that garden's latest key list as `identity/garden-attestation.json`; this takes the KEY from it and the TRUST from the gardener's pin, `~/.bonsai-garden/pins/<garden-id>.json` (runbook 7k), in his home and never in the package or the pot, the slug the seal claims choosing which pin is expected. In order: the reader whole and every signature (`lib/attestation-reader.mjs`, the emission of `bonsai-garden-keys`' one reader, `node skills/bonsai-garden-keys/lib/emit-reader.mjs --check` holds it to its master), the seal's key in the body, the pin, the seal under that key. The refusals are `[no-bundle]`, `[envelope-refused]` (the row's name), `[bundle-key-absent]`, `[bundle-untrusted]` (no pin; a body that says `lab-preview: true` is no pin here) and `[pin-mismatch]`; a custodian manifest is refused naming the pot route. No network, no clock. Its yes is `garden-ok`, never `ok` and never `pot-ok`; `verify-manifest.mjs --keys bundle` in a package says the same.
+
+**A pot vouching for its own files** (`--keys pot --pot <dir>`). The pot is named, never inferred from where the file sits, and a registry vouching for its own files is internal consistency, not identity: so it is trusted only as a declared rehearsal (`"lab-preview": true` in its `garden.json`) or under the gardener's pin, kept in his home and never in the pot. `--expect-fp <fp32>` pins one signer; `--pins <file>` (`{"pins": {slug: fp32}}`) pins each signer by their own fingerprint, for a body sealed by more than one hand. Once a pin file is given, a rehearsal declaration is no pin for a signer the file does not name. Its yes is `pot-ok`, never `ok`, so no caller that matches `^ok` takes it for the published verdict. Node only: the Python twin takes `--expect-fp`, not `--pins`.
 
 **`verify-sidecar` is the one that earns its keep.** It is the only thing in the garden that detects a *stale detached seal* — a file edited after its `.bonsaisig` was written. It is what found the garden's stale seals, which were then repaired. Run it before trusting any `.bonsaisig`, including this skill's own.
 

@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M6QZE75S4K2KK4GH31M6RSAM",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-11-06T09:08:33Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "tools/test-skill-frontmatter-rules.py",
+  "file-hash": "6bb66952cc1987d191916d118402ca0d384327e7231ec361b217f19fe3b87535210dd7e076c1f43c56d1c5a8e2a6130410d7b63c467715ca5c88a8c0cfe5e1b1",
+  "signature": "5uJOmWdKcYwOmS6LOWYl0s/TJZhlm8VJO34Wkdk+Y+3y4UqqmauiVjwoiuZE5nyMSc7pO0eQnwaTFdG9Pw/qAw=="
+}

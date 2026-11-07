@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M63KEFDJM6G3M90FKW7VBWYZ",
+  "signer": "baisai",
+  "role": "custodian",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-10-29T10:31:46Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-core-plugin/scripts/fixtures/wycheproof/ed25519_test.json",
+  "file-hash": "98993d9a75ea945d5ea8469ff4ec47d5b44f388e43793f12e789ad77cde55114ca533c4c3edeac39826dbb29cc1a9ae501ed4fe20e38d92feb003f71e5545aa9",
+  "signature": "pLE3R+jv2zkgAhc0h+SB2TXSbjzqerJQNOxNABPdfiId5iw2F00V40MISyDESFSyaGyWUEAgHf75GrgYI1YACQ=="
+}

@@ -1,0 +1,286 @@
+{
+  "about": "What the open (SHA-256) mark searches gave before the garden-secret form of spec-gardeners-keys 6.7: recorded from the code as it stood, with gen-open-fixture.mjs, over the suites planted rule (A 900 to 932, B 1 3 5 10 322 582, wildcard 0). K2, K3, K8 and K12 hold the keyed build to it: a garden planted before 6.7 must come out byte for byte. Names and slugs are throwaway.",
+  "namespace": {
+    "name": "marta",
+    "salt": "marta#427",
+    "indices": [
+      125,
+      888,
+      322
+    ],
+    "kanji": "図企庭",
+    "nonce": 427
+  },
+  "guardian_draw": {
+    "slug": "bonsai-shin",
+    "garden": "marta",
+    "nsFirstTwo": [
+      125,
+      888
+    ],
+    "five": [
+      {
+        "n": 1,
+        "salt": "bonsai-shin@marta-id#0",
+        "nonce": 0,
+        "indices": [
+          76,
+          379,
+          190,
+          887
+        ],
+        "pair": [
+          76,
+          379
+        ],
+        "kanji": "今福野鐘"
+      },
+      {
+        "n": 2,
+        "salt": "bonsai-shin@marta-id#1",
+        "nonce": 1,
+        "indices": [
+          109,
+          1021,
+          420,
+          625
+        ],
+        "pair": [
+          109,
+          1021
+        ],
+        "kanji": "西芽希財"
+      },
+      {
+        "n": 3,
+        "salt": "bonsai-shin@marta-id#2",
+        "nonce": 2,
+        "indices": [
+          21,
+          560,
+          977,
+          1018
+        ],
+        "pair": [
+          21,
+          560
+        ],
+        "kanji": "水静欧人"
+      },
+      {
+        "n": 4,
+        "salt": "bonsai-shin@marta-id#3",
+        "nonce": 3,
+        "indices": [
+          434,
+          697,
+          715,
+          548
+        ],
+        "pair": [
+          434,
+          697
+        ],
+        "kanji": "衛総宇照"
+      },
+      {
+        "n": 5,
+        "salt": "bonsai-shin@marta-id#4",
+        "nonce": 4,
+        "indices": [
+          489,
+          118,
+          282,
+          832
+        ],
+        "pair": [
+          489,
+          118
+        ],
+        "kanji": "倉角屋裏"
+      }
+    ]
+  },
+  "identity": {
+    "slug": "ana",
+    "garden": "marta",
+    "pair": [
+      89,
+      822
+    ],
+    "search_salt": "ana@marta-id#5",
+    "search_nonce": 5,
+    "attempt_one": {
+      "n": 1,
+      "salt": "ana@marta-id#5",
+      "nonce": 5,
+      "indices": [
+        89,
+        822,
+        153,
+        553
+      ],
+      "pair": [
+        89,
+        822
+      ],
+      "kanji": "古源後管"
+    }
+  },
+  "vectors": [
+    {
+      "salt": "bonsai-id#1099329241688",
+      "indices": [
+        10,
+        1,
+        237
+      ],
+      "indices4": [
+        10,
+        1,
+        237,
+        296
+      ]
+    },
+    {
+      "salt": "bonsai-garden-strategic-context#2788",
+      "indices": [
+        584,
+        582,
+        413
+      ],
+      "indices4": [
+        584,
+        582,
+        413,
+        515
+      ]
+    },
+    {
+      "salt": "bonsai-garden-tokens#920001",
+      "indices": [
+        549,
+        582,
+        593
+      ],
+      "indices4": [
+        549,
+        582,
+        593,
+        522
+      ]
+    },
+    {
+      "salt": "marta#0",
+      "indices": [
+        193,
+        362,
+        26
+      ],
+      "indices4": [
+        193,
+        362,
+        26,
+        873
+      ]
+    },
+    {
+      "salt": "ana@marta-id#17",
+      "indices": [
+        35,
+        649,
+        644
+      ],
+      "indices4": [
+        35,
+        649,
+        644,
+        193
+      ]
+    },
+    {
+      "salt": "bonsai-shin@marta-id#123456",
+      "indices": [
+        97,
+        306,
+        438
+      ],
+      "indices4": [
+        97,
+        306,
+        438,
+        389
+      ]
+    },
+    {
+      "salt": "hana-no-niwa#99",
+      "indices": [
+        664,
+        859,
+        977
+      ],
+      "indices4": [
+        664,
+        859,
+        977,
+        586
+      ]
+    }
+  ],
+  "locks": {
+    "schema_version": 2,
+    "schema_label": "a garden pot's locks (spec-gardeners-keys §6, §7)",
+    "set_file": "kanji-1024-v1.2.json",
+    "agents": {
+      "ana": {
+        "identity_salt": "ana@marta-id#5",
+        "identity_locked_at": "2026-10-01T00:00:01.000Z",
+        "identity_pair": [
+          89,
+          822
+        ],
+        "identity_kanji": "古源",
+        "identity_kanji_full": "古源後管",
+        "picked": "default",
+        "identity_tier": "plain",
+        "signing_salt": "ana@marta-sign#1",
+        "signing_locked_at": "2026-10-01T00:00:02.000Z",
+        "fp_attests": 2,
+        "namespace": "図企庭"
+      },
+      "bonsai-shin": {
+        "identity_salt": "bonsai-shin@marta-id#0",
+        "identity_locked_at": "2026-10-01T00:00:01.000Z",
+        "identity_pair": [
+          76,
+          379
+        ],
+        "identity_kanji": "今福",
+        "identity_kanji_full": "今福野鐘",
+        "picked": "default",
+        "identity_tier": "plain",
+        "signing_salt": "bonsai-shin@marta-sign#1",
+        "signing_locked_at": "2026-10-01T00:00:02.000Z",
+        "fp_attests": 2,
+        "namespace": "図企庭"
+      }
+    },
+    "_garden": {
+      "name": "marta",
+      "garden": "01FIXTUREOPENGARDEN00000000",
+      "salt": "marta#427",
+      "indices": [
+        125,
+        888,
+        322
+      ],
+      "kanji": "図企庭",
+      "locked_at": "2026-10-01T00:00:00.000Z"
+    }
+  },
+  "check_locks": {
+    "problems": [],
+    "stdout": "every lock re-derives from its salt\n",
+    "status": 0
+  }
+}

@@ -5,7 +5,7 @@
  * type: script
  * tended-by: mori-shin
  * created: 2026-09-13
- * updated: 2026-10-21
+ * updated: 2026-10-31
  * ---
  * `type: script` is a placeholder — no such type exists yet in
  * rituals/specs/metadata-schema.md's controlled vocabulary. Baisai (2026-09-13
@@ -48,6 +48,10 @@
  * scope. `createPrivateKeyFromSeed` is exported so `key-provider.mjs` can
  * derive a seed, build the private key, use it, and zero the seed buffer
  * itself in a `finally` block.
+ *
+ * deriveSaltSecret (2026-10-31, spec-gardeners-keys 6.7) is the one export that is not a key: a garden's own secret for its
+ * marks, with the same discipline and its own info string. deriveKey() and everything built on it are unchanged, byte for
+ * byte: the origin and every garden planted before 6.7 derive what they always derived.
  */
 
 import crypto from 'node:crypto';
@@ -65,11 +69,11 @@ const PKCS8_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex');
  * Derive Ed25519 private key seed from master salt and agent salt
  *
  * @param {string} masterSaltHex - 32-byte master salt (hex-encoded)
- * @param {string} agentSalt - Agent identifier, e.g., "bonsai-sign#587893"
+ * @param {string} agentSalt - Agent identifier, e.g., "example-sign#123456"
  * @returns {Buffer} 32-byte seed for Ed25519 private key
  *
  * @example
- * const seed = deriveKey('abc123...', 'bonsai-sign#587893');
+ * const seed = deriveKey('abc123...', 'example-sign#123456');
  * const privKey = createPrivateKeyFromSeed(seed);
  */
 export function deriveKey(masterSaltHex, agentSalt) {
@@ -95,6 +99,61 @@ export function deriveKey(masterSaltHex, agentSalt) {
     return t1; // 32 bytes
   } catch (err) {
     throw new Error(`Key derivation failed: ${err.message}`);
+  }
+}
+
+/**
+ * Derive a garden's salt secret Sigma (spec-gardeners-keys 6.7): 32 bytes of key material, a function of the master salt
+ * and of this garden alone, derived each time it is needed and kept nowhere (no file, no custody item, no log, no cache).
+ *
+ * The two-step form deriveKey() uses, with its own input and its own info:
+ *   extract  prk   = HMAC-SHA256(key = master salt, message = "garden-salt-secret@" + gardenUlid)
+ *   expand   Sigma = HMAC-SHA256(key = prk,         message = "bonsai-garden-salt-secret/1" || 0x01)
+ * The info string is what keeps Sigma apart from every key deriveKey() gives (its info is "ed25519-agent-key") and from the
+ * root key's seed ("garden-root@<ulid>"): the same master salt, three separate outputs. The "/1" is the form's version, the
+ * way "hmac-sha256/1" is the lock's: a later form is a new info string, never a changed derivation under this one.
+ *
+ * Hygiene, the discipline of derivePublicKey() above: the pseudo-random key (prk) and the master-salt bytes are zeroed in a
+ * `finally`. The result is the one HMAC output this function does not zero: the caller owns it and zeroes it in its own
+ * `finally`. The garden's ULID is used exactly as given (the string is the input, byte for byte): it is not trimmed,
+ * upper-cased or checked against the ULID alphabet here, so the same garden gives the same Sigma on every host only when the
+ * caller reads the id from the garden's own record and passes it unchanged.
+ *
+ * @param {string} masterSaltHex - 32-byte master salt (hex-encoded, 64 characters)
+ * @param {string} gardenUlid - the garden's ULID, as written in its garden.json
+ * @returns {Buffer} a fresh 32-byte Buffer: the salt secret
+ */
+export function deriveSaltSecret(masterSaltHex, gardenUlid) {
+  let masterSalt;
+  let prk;
+  try {
+    if (typeof masterSaltHex !== 'string') {
+      throw new Error('Master salt must be a hex string');
+    }
+    if (typeof gardenUlid !== 'string' || gardenUlid.length === 0) {
+      throw new Error('A garden ULID (a non-empty string) is required');
+    }
+    masterSalt = Buffer.from(masterSaltHex, 'hex');
+    if (masterSalt.length !== 32) {
+      throw new Error(`Master salt must be 32 bytes; got ${masterSalt.length}`);
+    }
+
+    const ikm = Buffer.from(`garden-salt-secret@${gardenUlid}`, 'utf8');
+    const info = Buffer.from('bonsai-garden-salt-secret/1', 'utf8');
+
+    // HKDF-SHA256: Extract phase
+    prk = crypto.createHmac('sha256', masterSalt).update(ikm).digest();
+
+    // HKDF-SHA256: Expand phase (one block: counter 1)
+    return crypto
+      .createHmac('sha256', prk)
+      .update(Buffer.concat([info, Buffer.from([0x01])]))
+      .digest(); // 32 bytes
+  } catch (err) {
+    throw new Error(`Salt secret derivation failed: ${err.message}`);
+  } finally {
+    if (prk) prk.fill(0);
+    if (masterSalt) masterSalt.fill(0);
   }
 }
 
@@ -223,6 +282,7 @@ export function verifySignature(publicKeyHex, data, signature) {
 
 export default {
   deriveKey,
+  deriveSaltSecret,
   createPrivateKeyFromSeed,
   derivePublicKey,
   signData,

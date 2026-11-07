@@ -5,9 +5,9 @@ description: "The walk as ten full pages, one per stage from the gate to calling
 type: spec-draft
 tended-by: bonsai
 created: 2026-10-06
-updated: 2026-10-24
+updated: 2026-11-07
 status: draft
-version: 0.6.2
+version: 0.7.4
 tags: [garden-walk, mockups, stage-pages, bonsai, public-site, eisai]
 related:
   - "[[agents/bonsai/assets/gardener-about-me-template]]"
@@ -33,7 +33,7 @@ Asked by Bonsai, 2026-10-06, for the Aruji: the new walk as full pages, one per 
 | `05-the-tools.html` | 5 | The runtime; commands the gardener runs. Honest "not ready yet" notice. |
 | `06-home-and-keys.html` | 6 | A home, detect-before-mint, the key stays on their machine, the garden's name (third character always 庭), the mark search. |
 | `07-signing.html` | 7 | Standing refusals read back, the two promises sealed at the same moment. |
-| `08-calling-home.html` | after | What goes home (public fingerprints) and what never does; "Walk well." |
+| `08-calling-home.html` | after | The call home, the last act: what goes home and what never does, the one yes, how long the note stands, one note signed by every key, opening the garden, my last act and the hand-over; "Walk well." |
 
 ## The rules, and where each one lives in the pages
 
@@ -95,6 +95,26 @@ Bonsai's dry walk of 2026-10-06 (the Aruji speaking for a friend, stages 1 to 4,
 - **A witness has what you take and what you leave.** Each witness came with a *leave*: what from this person the walker does not want. A **tension that stays** is kept on the sketch, held, not resolved. *Witnesses* now comes with its plain meaning first on step 4.
 - **The turn says what happens when what follows is not built:** the walk stops, the yes is recorded and waits.
 - **A gloss under a quotation** (`.gloss`): words stay in the language they were written in (the rule in the intake), and still can be followed.
+
+## The call home, to the 0.9.4-rc build (0.7.0)
+
+Rewritten on 2026-10-30 to the gardener's rulings of 10-29 and 10-30 (his seven; backlog B10-60) and to the exact lines Baisai's P1 and P2 print, from a real run of the tool. Page 08 had said, since 0.6, that the call home *is not built yet: today it sends nothing*. It is built, and the page now says what it does, in the order the planting runs it.
+
+- **One yes**, in plain words, with the gardener's own words in a field (as the turn's): what is sent (keys and four-character IDs, no names), that bon-sai.garden keeps a copy and tells a stranger who holds a key's fingerprint that it is the garden's own word, passed on and not checked (P3's words, third pass), that his yes is his consent, how to withdraw, what withdrawing does (the origin deletes what it holds, and keeps a scrambled mark at most 30 days), **what it does not do** (unsend a copy anyone else holds), and what a no does (nothing is sent; the signed note stays on his machine). Nothing about a choice of where, or whether to publish: B is out.
+- **The duration, optional.** I suggest one year, shown as a day, and each choice's cost is a line. A gardener who picks none hears the tool's own sentences, byte for byte (read from `lib/attestation.mjs` and found in the built page by a check run on 2026-10-30); the thief sentence is said whichever he picks. **No stranger is shown the day** (his ruling of 10-30: `/verify` is binary): the page says so, and says the note itself holds the day, so nobody reads the silence as secrecy.
+- **The master password,** on page 06 (the key's card and the backup's) and again at the end-date step on page 08, in the spec's sentence: *whoever holds it speaks for every kin of your garden, signs their seals, their key lists and their withdrawals, and nobody can revoke it.* Page 06 said what losing it costs; it now says what theft costs.
+- **One note, signed by every key in it** (not three times): the root, the guardian, the gardener by his own hand, and each companion. **Bonsai-shin signs it, and I only send it, as my last act,** after the guardian has answered, and then I hand the garden to them. Once the gardener has signed, the note is fixed: if a fact it is made from changes before the send, the tool refuses and he signs again.
+- **Renewal and leaving** in two lines under the last act: the guardian offers a renewal in the last 30 days, allowed on any day, nothing renews by itself, and a renewal makes its seal stale until his next commit.
+- **The pin's second use** is one sentence at *One check, first*: it is also what lets a packaged kin wake on this computer. It was out of the page on 2026-10-31 (it ran ahead of P5) and is back since the evening of that day: P5, the package and the pin, has landed.
+- **What is still ahead of the build,** said to the reader of this file: the guardian's own renewal offer is owed in the guardian's body; the real door's answers are P3's. The page's footer, *a preview, nothing you type leaves this page*, still stands.
+
+*Order on the page, and why.* The note is made and signed while the keys are made, before 7h's seal (runbook 6.9), and sent last (8.5). Page 08 comes after the two promises, as it always has, and says so in its third paragraph rather than leave a gardener to think the signature comes after the seal.
+
+**Second pass, 2026-10-31** (Mori-shin's read of this page, and the gardener's *less is more*). The yes is asked *before you sign, and before anything is sent*, since the tool makes three of the four signatures before he is asked. The never-card says *your private keys*, since the note carries the public ones. The promise that a no sends nothing is said as mine, *I send nothing without it*; the tool keeps no record of a no. *Here is all of it* and the sentence about a list of gardens are gone. The pin's second use is out, as above. *Relays it* waited for P3's words.
+
+**Third pass, 2026-10-31, evening** (P3's words, keyed marks, P5). *Page 06:* a new garden's name and IDs are drawn with a secret that comes from the master password, so nobody can find the name by trying names; a new planting under the same letters draws other characters and keeps the pairs; drawing the five takes the passphrase at his own terminal and a few seconds; the backup restores that secret with the password, so there is nothing else to keep. *Page 08:* *relays it* is P3's *the garden's own word, passed on, and not checked*; leaving is P3's *withdrawn, then deleted* (the old *stays in its record, marked withdrawn* is gone); the list of what goes home says which note this is and whether he picked the guardian's ID or took the one offered; the pin's second use is back. *Since built* (the fourth pass, below): the origin's deletion and the thirty days. A names sentence is not owed: for a garden planted from now on, the page says the positive in one line, on page 06.
+
+**Fourth pass, 2026-11-01** (the tool and the site as they stood that day; the gardener's Q15 and Q18). *Page 08:* the host's recovery-history sentence is out of *What leaving does not do*, with one pointer to the privacy notice (his Q15); *on any day* is out of the two places that promised it of a sent note, since a note not sent within 30 days is now made again, said once under *If you say no*. The tool's consent line and `withdraw`'s prompt now say what the page says. **No word on a garden planted before custom salts** (his Q18): every garden planted from now on is keyed, and no page said an older garden can send. **Still ahead:** the guardian's renewal offer, owed in the guardian's body, and the deploy commit, which is his: nothing is live, and the page does not ship, before then.
 
 ## From a planting on a new gardener's own Mac (0.6.2)
 

@@ -4,7 +4,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-06
-// updated: 2026-10-23
+// updated: 2026-11-01
 // ---
 //
 // test-keys-mutants.mjs — a guard is not trusted until it has been watched to fail.
@@ -13,7 +13,7 @@
 // guard with one exact text replacement (or a few, where the refusal is held twice, in depth), and
 // run the cases of test-keys.mjs that plant its condition against the broken copy (or, for the rows
 // that need the whole arc under a release manifest, test-release-record.mjs against it, and for the call
-// home's envelope, test-attestation.mjs). The mutant is
+// home's envelope, test-attestation.mjs, and for its sending, test-send.mjs). The mutant is
 // KILLED when every named case FAILS. A mutant that survives is a guard nobody would miss: the
 // harness fails. A replacement that does not match exactly once is a harness error, never a pass.
 //
@@ -715,8 +715,8 @@ const MUTANTS = [
     [
       [
         K,
-        '  const ex = await reservedRule(ctx, rec);\n  if (guardian) {',
-        "  const ex = await loadReservedSet({ origin: { ask: async () => ({ status: 'signature-vouched' }) }, record: rec });\n  if (guardian) {",
+        '  const ex = await reservedRule(ctx, rec);\n',
+        "  const ex = await loadReservedSet({ origin: { ask: async () => ({ status: 'signature-vouched' }) }, record: rec });\n",
       ],
     ],
     ['identity-halts-when-the-origin-cannot-be-reached'],
@@ -982,50 +982,44 @@ const ATTEST_MUTANTS = [
     [
       [
         AT,
-        '      if (!want.includes(k) && !NAME_KEYS.has(k))\n        no(R.SHAPE,',
+        '      if (!want.includes(k) && !optional.includes(k) && !NAME_KEYS.has(k))\n        no(R.SHAPE,',
         '      if (false)\n        no(R.SHAPE,',
       ],
     ],
     ['the-shin-table-each-row-fails-by-its-name'],
   ],
   [
-    'envelope-takes-a-shin-signature',
-    [
-      [
-        AT,
-        '    if (!ROLES.includes(s.by)) {\n      no(\n        R.ROLE,',
-        "    if (!ROLES.includes(s.by) && s.by !== 'shin') {\n      no(\n        R.ROLE,",
-      ],
-    ],
-    ['a-signature-by-shin-or-a-role-twice-or-missing-is-signature-role'],
+    'envelope-takes-a-signature-by-another-role',
+    [[AT, '    if (!ROLES.includes(s.by)) {\n      no(R.ROLE,', '    if (false) {\n      no(R.ROLE,']],
+    ['a-signature-by-another-role-or-a-role-twice-or-missing-is-signature-role'],
   ],
   [
     'envelope-takes-a-role-twice',
     [[AT, '    if (seen.has(s.by)) {', '    if (false) {']],
-    ['a-signature-by-shin-or-a-role-twice-or-missing-is-signature-role'],
+    ['a-signature-by-another-role-or-a-role-twice-or-missing-is-signature-role'],
   ],
   [
     'envelope-takes-a-role-missing',
     [
       [
         AT,
-        '  for (const r of need) if (!seen.has(r)) no(R.ROLE,',
-        '  for (const r of []) if (!seen.has(r)) no(R.ROLE,',
+        "  for (const r of need) {\n    if (r === 'shin') {",
+        "  for (const r of []) {\n    if (r === 'shin') {",
       ],
     ],
     [
-      'a-signature-by-shin-or-a-role-twice-or-missing-is-signature-role',
+      'a-signature-by-another-role-or-a-role-twice-or-missing-is-signature-role',
       'each-signature-removed-altered-or-by-the-wrong-key-fails-alone',
     ],
   ],
   [
     'envelope-signatures-unverified',
     [[AT, '    else if (bytes && !keyHolds(key, bytes, s.signature))', '    else if (false)']],
-    ['each-signature-removed-altered-or-by-the-wrong-key-fails-alone', 'a-body-changed-after-signing-fails-all-three'],
+    ['each-signature-removed-altered-or-by-the-wrong-key-fails-alone', 'a-body-changed-after-signing-fails-every-key'],
   ],
   [
     'envelope-signature-fingerprint-unchecked',
-    [[AT, '    if (s.fingerprint !== fp)\n      no(R.SIGNATURE,', '    if (false)\n      no(R.SIGNATURE,']],
+    [[AT, '    if (s.fingerprint !== fp) no(R.SIGNATURE,', '    if (false) no(R.SIGNATURE,']],
     ['each-signature-removed-altered-or-by-the-wrong-key-fails-alone'],
   ],
   [
@@ -1054,22 +1048,22 @@ const ATTEST_MUTANTS = [
     [
       [
         K,
-        "    sig('guardian', locks.agents[GUARDIAN].signing_salt, body.guardian.fingerprint),\n  ];",
-        "    sig('guardian', locks.agents[GUARDIAN].signing_salt, body.guardian.fingerprint),\n    sig('gardener', locks.agents[g.gardener].signing_salt, body.gardener.fingerprint),\n  ];",
+        "    sig('guardian', locks.agents[GUARDIAN].signing_salt, body.guardian.fingerprint),\n    ...body.shin.map",
+        "    sig('guardian', locks.agents[GUARDIAN].signing_salt, body.guardian.fingerprint),\n    sig('gardener', locks.agents[g.gardener].signing_salt, body.gardener.fingerprint),\n    ...body.shin.map",
       ],
     ],
-    ['attest-writes-the-envelope-with-two-signatures-and-sends-nothing'],
+    ['A6-A7-attest-writes-sequence-1-signs-the-root-the-guardian-and-every-shin-never-the-gardener-and-sends-nothing'],
   ],
   [
     'attest-sends',
     [
       [
         K,
-        "  if (!was || fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text);\n",
-        "  if (!was || fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text);\n  await ctx.transport.send([file]);\n",
+        '  fs.writeFileSync(file, text);\n  const total = 3 + body.shin.length;',
+        "  fs.writeFileSync(file, text);\n  await sendEnvelope(fs.readFileSync(file), { envelopeSha256: envelopeHash(body), rootFingerprint: body.garden['root-fingerprint'], sequence: body.sequence }, ctx.callHome);\n  const total = 3 + body.shin.length;",
       ],
     ],
-    ['attest-writes-the-envelope-with-two-signatures-and-sends-nothing'],
+    ['A6-A7-attest-writes-sequence-1-signs-the-root-the-guardian-and-every-shin-never-the-gardener-and-sends-nothing'],
   ],
   [
     'attest-writes-what-its-reader-refuses',
@@ -1101,13 +1095,594 @@ const ATTEST_MUTANTS = [
   ],
   [
     'consent-without-a-terminal',
-    [[K, '  if (!term.interactive)\n    throw refuse(', '  if (false)\n    throw refuse(']],
+    [[K, '  if (!term.interactive)\n    throw refuse(\n      "attest consent is', '  if (false)\n    throw refuse(\n      "attest consent is']],
     ['consent-refuses-without-a-terminal'],
   ],
   [
     'consent-takes-any-pair',
     [[K, "    if (typed !== [...body.guardian.id].slice(0, 2).join(''))", '    if (false)']],
     ['consent-refuses-a-pair-that-is-not-the-guardians'],
+  ],
+];
+
+// The call home, 0.9.4 (spec §10 and §13: A1 to A12, A38 to A42, A47): each guard of the four fields, every shin's
+// signature, the end date, the renewal, the one POST and the receipt, broken on purpose. P1's rows are
+// test-attestation.mjs's; P2's are test-send.mjs's, against the core SEND_TEST_SRC_CORE names.
+const CH = 'bonsai-garden-keys/lib/call-home.mjs';
+const PK = 'bonsai-garden-sign/lib/published-keys.mjs';
+const ROW = {
+  A1: 'A1-sequence-absent-zero-fractional-or-a-string-is-sequence',
+  A2: 'A2-release-absent-empty-spaced-or-65-characters-is-release',
+  A3: 'A3-previous-present-at-1-absent-at-2-63-hex-or-upper-case-is-previous',
+  A4: 'A4-a-shin-entry-without-its-signature-a-signature-without-its-entry-a-key-twice-or-out-of-order-is-signature-role',
+  A5: 'A5-a-shin-signature-made-under-another-key-is-signature',
+  A38: 'A38-expires-not-a-real-day-or-not-after-created-is-expires-absent-is-no-row-and-no-maximum',
+  A47: 'A47-the-reader-reads-no-clock',
+  A67: 'A6-A7-attest-writes-sequence-1-signs-the-root-the-guardian-and-every-shin-never-the-gardener-and-sends-nothing',
+  ALREADY: 'A6-attest-over-an-unchanged-body-is-already-and-writes-nothing-and-asks-custody-nothing',
+  A39: 'A39-the-end-date-is-a-choice-neither-both-or-a-past-day-is-refused',
+  A40: 'A40-a-renewal-is-the-next-envelope-and-the-same-choice-again-is-already',
+  A40C: 'A40-consent-shows-the-old-end-date-and-the-new-and-which-way-it-moved',
+  A42: 'A42-status-says-the-end-date-from-files-alone-ends-due-lapsed-or-none',
+  A7C: 'A7-consent-signs-on-the-guardians-pair-in-the-files-order-and-sends-nothing',
+  TOUCH: 'attest-asks-custody-once-whatever-the-shin-count-and-consent-once',
+  TAMPER: 'an-envelope-on-file-that-does-not-read-is-not-followed-and-one-from-before-0-9-4-is-made-afresh',
+  S8A: 'A8-send-refuses-fewer-than-3-plus-shin-signatures-naming-attest-or-consent',
+  S8B: 'A8-send-refuses-a-body-the-reader-refuses-and-one-the-pots-files-no-longer-make',
+  S9: 'A9-send-posts-the-files-bytes-and-nothing-beside-them-to-the-pinned-address-moved-by-nothing',
+  S10A: 'A10-a-receipt-unsigned-under-another-key-without-format-or-for-another-envelope-is-not-believed-and-not-written',
+  S10B: 'A10-a-404-a-timeout-and-a-refused-connection-each-say-not-sent-name-attest-send-and-leave-the-envelope-as-it-was',
+  S41: 'A41-send-refuses-a-list-lapsed-by-the-senders-day-naming-attest-until-and-sends-one-ending-today',
+  S54A: 'A54-send-refuses-a-list-made-more-than-thirty-days-ago-before-any-request-naming-attest-and-sends-one-made-thirty-days-ago',
+  S54B: 'A54-attest-over-an-unchanged-body-whose-list-is-older-than-thirty-days-writes-the-next-one-and-at-thirty-days-says-already',
+  RED: 'the-transport-follows-no-redirect-a-301-302-307-or-308-is-refused-and-the-bytes-never-reach-another-host',
+  KAN: 'the-reader-checks-four-kanji-not-four-characters-in-an-id-and-three-in-a-namespace',
+  S67A: 'A67-the-pots-the-sending-rows-use-are-keyed-and-a-keyed-pot-sends',
+  S67B: 'A67-an-open-pot-is-refused-in-the-words-of-section-10-with-no-request-no-receipt-no-change-and-no-read-of-custody',
+  S67C: 'A67-every-state-that-is-not-exactly-keyed-refuses-says-the-lock-does-not-say-and-names-no-value-of-the-file',
+  S67D: 'A67-the-tool-reads-the-lock-of-the-pot-it-is-given-and-not-the-working-directorys',
+  S67E: 'A67-consent-over-an-open-pot-says-send-will-refuse-and-still-signs-status-says-not-sent-with-the-reason-attest-and-withdraw-work',
+  S11B: 'A11-status-prints-the-sent-line-from-the-receipt-and-one-question-naming-the-root-and-takes-no-date-from-the-answer',
+  S11C: 'A11-status-says-the-receipt-on-file-is-for-an-earlier-list-or-is-not-believed',
+  S12: 'A12-withdraw-signs-only-as-the-root-names-the-envelopes-hash-and-refuses-a-headless-run',
+  SNOKEY: 'a-send-needs-no-key-and-no-touch-and-no-network-but-the-door',
+  L1: 'the-lookups-address-is-an-argument-and-its-default-is-the-pinned-constant-moved-by-nothing',
+  L3: 'an-answer-with-a-date-or-a-lapsed-that-is-not-true-is-the-miss-and-a-lapsed-true-is-its-own',
+  L4: 'the-receipts-adjudicator-believes-one-signed-for-this-envelope-and-no-other',
+  L2: 'a-relayed-key-is-believed-under-the-verifier-key-for-the-root-asked-and-nothing-else',
+  LHEX: 'a-fingerprint-that-is-not-32-lowercase-hex-is-refused-before-anything-is-posted',
+  RU: 'a-receipt-check-given-no-format-or-no-expected-envelope-believes-nothing',
+};
+const SEND_NEW = 'const { file, env, body, parent, same } = envelopeForUse(ctx, \'attest send\');';
+const CALL_HOME_MUTANTS = [
+  // ── P1, the envelope's reader ──
+  ['reader-takes-any-sequence', [[AT, '  if (!seqOk) no(R.SEQUENCE,', '  if (false) no(R.SEQUENCE,']], [ROW.A1], 'attestation'],
+  [
+    'reader-takes-any-release',
+    [[AT, "  if (typeof rel !== 'string' || rel.length < 1 || rel.length > 64 || /\\s/.test(rel))\n    no(R.RELEASE,", '  if (false)\n    no(R.RELEASE,']],
+    [ROW.A2],
+    'attestation',
+  ],
+  [
+    'reader-takes-previous-at-1',
+    [[AT, '    else if (seqOk && seq === 1) no(R.PREVIOUS,', '    else if (false) no(R.PREVIOUS,']],
+    [ROW.A3],
+    'attestation',
+  ],
+  [
+    'reader-takes-previous-absent-above-1',
+    [[AT, '  } else if (seqOk && seq > 1) no(R.PREVIOUS,', '  } else if (false) no(R.PREVIOUS,']],
+    [ROW.A3],
+    'attestation',
+  ],
+  [
+    'reader-lets-a-shin-signature-be-missing',
+    [[AT, '      if (shins < entries.length) no(', '      if (false) no(']],
+    [ROW.A4],
+    'attestation',
+  ],
+  [
+    'reader-lets-the-shin-signatures-sign-out-of-order',
+    [[AT, '        if (other >= 0)\n          no(R.ROLE,', '        if (false)\n          no(R.ROLE,']],
+    [ROW.A4],
+    'attestation',
+  ],
+  [
+    'reader-takes-a-shin-signature-with-no-entry',
+    [[AT, '      if (!isObj(entry)) {\n        no(R.ROLE,', '      if (false) {\n        no(R.ROLE,']],
+    [ROW.A4],
+    'attestation',
+  ],
+  [
+    'reader-does-not-check-a-shin-signature',
+    [[AT, "      check(`shin[${at}]`, entry['public-key'], entry.fingerprint, s);", '      void 0;']],
+    [ROW.A5],
+    'attestation',
+  ],
+  ['reader-takes-any-end-date', [[AT, "  if ('expires' in body) {", '  if (false) {']], [ROW.A38], 'attestation'],
+  [
+    'reader-takes-an-end-date-not-after-created',
+    [[AT, '    else if (isRealDay(body.created) && !(body.expires > body.created))', '    else if (false)']],
+    [ROW.A38],
+    'attestation',
+  ],
+  [
+    'reader-caps-the-end-date',
+    [
+      [
+        AT,
+        '    else if (isRealDay(body.created) && !(body.expires > body.created))',
+        "    else if (isRealDay(body.created) && (!(body.expires > body.created) || body.expires > '2027-11-30'))",
+      ],
+    ],
+    [ROW.A38],
+    'attestation',
+  ],
+  ['reader-reads-the-clock', [[AT, 'whyBad(g.id, Infinity)', 'whyBad(g.id)']], [ROW.A47], 'attestation'],
+  // ── P1, the end date at home ──
+  ['status-due-one-day-late', [[AT, 'days <= RENEWAL_DAYS', 'days < RENEWAL_DAYS']], [ROW.A42], 'attestation'],
+  ['status-lapses-on-the-last-day', [[AT, '  if (days < 0) return', '  if (days <= 0) return']], [ROW.A42], 'attestation'],
+  [
+    'status-hides-the-renewal',
+    [[K, "${e.state === 'due' ? ' · renewal due' : ''}", '']],
+    [ROW.A42],
+    'attestation',
+  ],
+  [
+    'the-cost-of-none-drifts-from-the-spec',
+    [[AT, "'This list never ends by itself.", "'This list rarely ends by itself."]],
+    [ROW.A39, ROW.A40C],
+    'attestation',
+  ],
+  [
+    'attest-hides-the-cost-of-none',
+    [[K, '  if (!body.expires) console.log(NO_END_DATE_COST);', '']],
+    [ROW.A39],
+    'attestation',
+  ],
+  ['attest-hides-the-limit', [[K, '  console.log(END_DATE_LIMIT);', '']], [ROW.A39], 'attestation'],
+  ['consent-hides-the-cost-of-none', [[K, '    if (!body.expires) term.say(NO_END_DATE_COST);', '']], [ROW.A40C], 'attestation'],
+  // ── P1, attest ──
+  [
+    'attest-defaults-the-end-date',
+    [[K, '  if ((until === undefined && !none) || (until !== undefined && none))', '  if (false)']],
+    [ROW.A39],
+    'attestation',
+  ],
+  ['attest-takes-a-day-not-after-today', [[K, '    if (!(until > today))', '    if (false)']], [ROW.A39], 'attestation'],
+  [
+    'attest-rewrites-an-unchanged-list',
+    [[K, '  const same = chained && contentKey(was.body) === contentKey(probe.body) && !stale;', '  const same = false;']],
+    [ROW.ALREADY],
+    'attestation',
+  ],
+  [
+    'already-compares-the-day',
+    [[AT, 'const { sequence: _s, previous: _p, created: _c, release: _r, ...rest } = body;', 'const { sequence: _s, previous: _p, release: _r, ...rest } = body;']],
+    [ROW.ALREADY],
+    'attestation',
+  ],
+  [
+    'already-ignores-the-end-date',
+    [[AT, '  return canonical(rest);', '  const { expires: _e, ...r2 } = rest;\n  return canonical(r2);']],
+    [ROW.A40],
+    'attestation',
+  ],
+  [
+    'attest-chains-to-nothing',
+    [[K, 'previous: envelopeHash(was.body), release, ...choice }', "previous: '0'.repeat(64), release, ...choice }"]],
+    [ROW.A40],
+    'attestation',
+  ],
+  [
+    'attest-writes-null-for-no-end-date',
+    [[K, '    ...(over.expires !== undefined ? { expires: over.expires } : {}),\n    sequence: over.sequence,', '    expires: over.expires ?? null,\n    sequence: over.sequence,']],
+    [ROW.A67],
+    'attestation',
+  ],
+  [
+    'attest-skips-the-shin-signatures',
+    [[K, "    ...body.shin.map((e) => sig('shin', saltOf.get(e.fingerprint), e.fingerprint)),\n  ];", '  ];']],
+    [ROW.A67],
+    'attestation',
+  ],
+  [
+    'attest-reads-custody-per-shin',
+    [[K, '  const { hex } = await readMaster(ctx, g); // ONE read of custody for the whole set: every key below derives from it in memory', '  const { hex } = await readMaster(ctx, g); // ONE read of custody for the whole set: every key below derives from it in memory\n  for (const _e of body.shin) await readMaster(ctx, g);']],
+    [ROW.TOUCH],
+    'attestation',
+  ],
+  [
+    'attest-follows-an-envelope-no-reader-takes',
+    [[K, '    if (wp.length)\n      throw refuse(\n        `the envelope on file does not read', '    if (false)\n      throw refuse(\n        `the envelope on file does not read']],
+    [ROW.TAMPER],
+    'attestation',
+  ],
+  [
+    'consent-sends',
+    [[K, '  console.log(`not sent: consent sends nothing; attest send --pot ${ctx.pot} is the one sender`);', "  await sendEnvelope(fs.readFileSync(file), { envelopeSha256: envelopeHash(body), rootFingerprint: body.garden['root-fingerprint'], sequence: body.sequence }, ctx.callHome);\n  console.log(`not sent: consent sends nothing; attest send --pot ${ctx.pot} is the one sender`);"]],
+    [ROW.A7C],
+    'attestation',
+  ],
+  [
+    'consent-puts-his-signature-last',
+    [[K, '    env.signatures.splice(2, 0, {', '    env.signatures.splice(env.signatures.length, 0, {']],
+    [ROW.A7C],
+    'attestation',
+  ],
+  // ── P2, sending ──
+  [
+    'send-takes-fewer-signatures',
+    [[K, '  if (env.signatures.length < want) {', '  if (false) {']],
+    [ROW.S8A],
+    'send',
+  ],
+  [
+    'send-skips-the-reader',
+    [[K, '  if (shape.length)\n    throw refuse(`${shape[0].reason}: ${shape[0].detail}; not sent.', '  if (false)\n    throw refuse(`${shape[0].reason}: ${shape[0].detail}; not sent.']],
+    [ROW.S8B],
+    'send',
+  ],
+  [
+    'send-skips-the-pots-files',
+    [[K, "  if (!same) throw refuse(`${file} is not the body this garden's files make; not sent.", "  if (false) throw refuse(`${file} is not the body this garden's files make; not sent."]],
+    [ROW.S8B],
+    'send',
+  ],
+  [
+    'send-takes-a-lapsed-list',
+    [[K, '  if (env.body.expires !== undefined && env.body.expires < ctx.today())', '  if (false)']],
+    [ROW.S41],
+    'send',
+  ],
+  [
+    'send-refuses-only-an-open-lock',
+    [
+      [K, 'const says = lockSays(ctx.pot);\n  if (!says.keyed) throw refuse(lockNote(says));', 'const says = lockSays(ctx.pot);\n  if (says.open) throw refuse(lockNote(says));'],
+    ],
+    [ROW.S67C],
+    'send',
+  ],
+  [
+    'send-reads-the-working-directorys-lock',
+    [
+      [K, 'const says = lockSays(ctx.pot);\n  if (!says.keyed) throw refuse(lockNote(says));', 'const says = lockSays(process.cwd());\n  if (!says.keyed) throw refuse(lockNote(says));'],
+    ],
+    [ROW.S67D],
+    'send',
+  ],
+  [
+    'send-sends-and-then-reports-the-refusal',
+    [
+      [K, 'async function cmdAttestSend(ctx) {\n  await refuseUnlessKeyed(ctx);\n', 'async function cmdAttestSend(ctx) {\n'],
+      [K, '  if (!r.ok) throw halt(`not sent: ${r.why}. Nothing was changed here; run attest send again when you wish`);\n', '  await refuseUnlessKeyed(ctx);\n  if (!r.ok) throw halt(`not sent: ${r.why}. Nothing was changed here; run attest send again when you wish`);\n'],
+    ],
+    [ROW.S67B],
+    'send',
+  ],
+  [
+    'send-judges-by-the-envelope-and-not-the-lock',
+    [
+      [K, 'const says = lockSays(ctx.pot);\n  if (!says.keyed) throw refuse(lockNote(says));', 'const says = { keyed: !!readJson(P.attestation(ctx.pot)) };\n  if (!says.keyed) throw refuse(lockNote(says));'],
+    ],
+    [ROW.S67B, ROW.S67C],
+    'send',
+  ],
+  [
+    'send-asks-the-origin-whether-it-takes-the-garden',
+    [
+      [K, 'const says = lockSays(ctx.pot);\n  if (!says.keyed) throw refuse(lockNote(says));', "const says = lockSays(ctx.pot);\n  lookupFingerprint({ fingerprint: '0'.repeat(32), fetchImpl: ctx.callHome.fetchImpl, pinnedKey: ctx.callHome.pinnedKey });\n  if (!says.keyed) throw refuse(lockNote(says));"],
+    ],
+    [ROW.S67B],
+    'send',
+  ],
+  [
+    'send-reads-custody-to-decide',
+    [
+      [K, 'const says = lockSays(ctx.pot);\n  if (!says.keyed) throw refuse(lockNote(says));', "const says = lockSays(ctx.pot);\n  await readMaster(ctx, garden(ctx));\n  if (!says.keyed) throw refuse(lockNote(says));"],
+    ],
+    [ROW.S67B],
+    'send',
+  ],
+  [
+    'withdraw-refuses-an-open-garden-too',
+    [
+      [K, 'async function cmdAttestWithdraw(ctx) {\n  const term = ctx.terminal;\n', 'async function cmdAttestWithdraw(ctx) {\n  await refuseUnlessKeyed(ctx);\n  const term = ctx.terminal;\n'],
+    ],
+    [ROW.S67E],
+    'send',
+  ],
+  [
+    'consent-refuses-an-open-garden',
+    [
+      [K, 'async function cmdAttestConsent(ctx) {\n  const term = ctx.terminal;\n', 'async function cmdAttestConsent(ctx) {\n  await refuseUnlessKeyed(ctx);\n  const term = ctx.terminal;\n'],
+    ],
+    [ROW.S67E],
+    'send',
+  ],
+  [
+    'attest-refuses-to-write-for-an-open-garden',
+    [
+      [K, '  // the end date is his choice and has no default: a silent default would be a decision made for him (§10)\n  const today = ctx.today();', '  await refuseUnlessKeyed(ctx);\n  // the end date is his choice and has no default: a silent default would be a decision made for him (§10)\n  const today = ctx.today();'],
+    ],
+    [ROW.S67E],
+    'send',
+  ],
+  [
+    'the-refusal-prints-a-value-of-the-lock',
+    [
+      [K, '(${says.why}), and the tool does not send what it cannot tell. Nothing was sent', '(${says.why}: ${says.value}), and the tool does not send what it cannot tell. Nothing was sent'],
+    ],
+    [ROW.S67C],
+    'send',
+  ],
+  [
+    'the-words-differ-between-a-seat-and-a-bare-shell',
+    [
+      [K, 'const says = lockSays(ctx.pot);\n  if (!says.keyed) throw refuse(lockNote(says));', "const says = lockSays(ctx.pot);\n  if (!says.keyed) throw refuse(ctx.terminal.interactive ? lockNote(says).replace('Not sent:', 'Not sent -') : lockNote(says));"],
+    ],
+    [ROW.S67B],
+    'send',
+  ],
+  [
+    'transport-follows-a-redirect',
+    [[CH, "      redirect: 'error',\n      signal: AbortSignal.timeout(timeoutMs)", "      redirect: 'follow',\n      signal: AbortSignal.timeout(timeoutMs)"]],
+    [ROW.RED],
+    'send',
+  ],
+  [
+    'lookup-follows-a-redirect',
+    [['bonsai-garden-sign/lib/published-keys.mjs', "      redirect: 'error', // never followed (the P7 read, should 1): one address, moved by nothing\n", "      redirect: 'follow',\n"]],
+    [ROW.RED],
+    'send',
+  ],
+  [
+    'reader-counts-an-id-and-not-its-kanji',
+    [['bonsai-garden-keys/lib/attestation.mjs', '[...e.id].length === 4 && [...e.id].every(isKanji);', '[...e.id].length === 4;']],
+    [ROW.KAN],
+    'attestation',
+  ],
+  [
+    'reader-counts-a-namespace-and-not-its-kanji',
+    [['bonsai-garden-keys/lib/attestation.mjs', ' || ![...g.namespace].every(isKanji))', ')']],
+    [ROW.KAN],
+    'attestation',
+  ],
+  [
+    'send-takes-a-stale-list',
+    [[K, '  if (age > FRESH_DAYS)\n    throw refuse(', '  if (false)\n    throw refuse(']],
+    [ROW.S54A],
+    'send',
+  ],
+  [
+    'send-counts-thirty-days-as-stale',
+    [[K, '  if (age > FRESH_DAYS)\n    throw refuse(', '  if (age >= FRESH_DAYS)\n    throw refuse(']],
+    [ROW.S54A],
+    'send',
+  ],
+  [
+    'send-counts-from-another-day-than-the-senders',
+    [[K, 'const age = ageDays(env.body.created, ctx.today());', "const age = ageDays(env.body.created, env.body.created);"]],
+    [ROW.S54A],
+    'send',
+  ],
+  [
+    'attest-says-already-over-a-list-too-old-to-send',
+    [[K, 'const stale = chained && ageDays(was.body.created, today) > FRESH_DAYS;', 'const stale = false;']],
+    [ROW.S54B],
+    'send',
+  ],
+  [
+    'attest-renews-at-thirty-days',
+    [[K, 'ageDays(was.body.created, today) > FRESH_DAYS;\n  const same', 'ageDays(was.body.created, today) >= FRESH_DAYS;\n  const same']],
+    [ROW.S54B],
+    'send',
+  ],
+  [
+    'attest-renews-a-list-that-is-not-too-old',
+    [[K, 'ageDays(was.body.created, today) > FRESH_DAYS;\n  const same', 'ageDays(was.body.created, today) > 0;\n  const same']],
+    [ROW.S54B],
+    'send',
+  ],
+  [
+    'send-refuses-the-last-day',
+    [[K, 'env.body.expires < ctx.today())', 'env.body.expires <= ctx.today())']],
+    [ROW.S41],
+    'send',
+  ],
+  [
+    'send-adds-a-header',
+    [[CH, "      headers: { 'Content-Type': 'application/json' },", "      headers: { 'Content-Type': 'application/json', 'X-Garden': 'x' },"]],
+    [ROW.S9],
+    'send',
+  ],
+  [
+    'send-adds-bytes',
+    [[CH, '      body: bytes,\n', "      body: Buffer.concat([bytes, Buffer.from('\\n')]),\n"]],
+    [ROW.S9],
+    'send',
+  ],
+  [
+    'send-address-from-the-environment',
+    [[CH, '  return post(PUBLISHED_ATTEST_URL, bytes, expect,', '  return post(process.env.BONSAI_ATTEST_URL || PUBLISHED_ATTEST_URL, bytes, expect,']],
+    [ROW.S9, ROW.L1],
+    'send',
+  ],
+  [
+    'send-retries',
+    [[CH, '  const r = await httpPost(url, bytes, { fetchImpl });', '  let r = await httpPost(url, bytes, { fetchImpl });\n  if (!r.ok) r = await httpPost(url, bytes, { fetchImpl });']],
+    [ROW.S10B],
+    'send',
+  ],
+  [
+    'receipt-signature-unchecked',
+    [[PK, '  if (!(await answerSigHolds(r, pinnedKey)))', '  if (false)']],
+    [ROW.S10A, ROW.L4],
+    'send',
+  ],
+  [
+    'receipt-for-another-envelope',
+    [[PK, '    r.envelope_sha256 !== expect?.envelopeSha256 ||', '    false ||']],
+    [ROW.S10A, ROW.L4],
+    'send',
+  ],
+  ['receipt-without-format', [[PK, '  if (r.format !== format) return no(', '  if (false) return no(']], [ROW.S10A, ROW.L4], 'send'],
+  ['receipt-not-ok', [[PK, "  if (r.ok !== true) return no('receipt-refused'", "  if (false) return no('receipt-refused'"]], [ROW.L4], 'send'],
+  [
+    'status-believes-any-receipt',
+    [[K, "  if (!adj.ok)\n    return [\n      'sent',", "  if (false)\n    return [\n      'sent',"]],
+    [ROW.S11C],
+    'send',
+  ],
+  [
+    'lookup-reads-a-date-from-the-answer',
+    [[PK, "  if (dated(a) || dated(rel) || extra || hasDay(a) || ('lapsed' in a && a.lapsed !== true)) return { status: 'miss' };", "  if (false) return { status: 'miss' };"]],
+    [ROW.L3, ROW.S11B],
+    'send',
+  ],
+  [
+    'lookup-created-is-no-date',
+    [[PK, "const DATE_KEYS = ['until', 'expires', 'created', 'garden'];", "const DATE_KEYS = ['until', 'expires', 'garden'];"]],
+    [ROW.L3],
+    'send',
+  ],
+  [
+    'lookup-takes-any-key-in-relayed',
+    [[PK, "  const extra = rel && typeof rel === 'object' && Object.keys(rel).some((k) => !RELAYED_KEYS.has(k));", '  const extra = false;']],
+    [ROW.L3],
+    'send',
+  ],
+  [
+    'lookup-reads-no-day-by-shape',
+    [[PK, "|| extra || hasDay(a) ||", "|| extra ||"]],
+    [ROW.L3],
+    'send',
+  ],
+  [
+    'lookup-shape-rule-reads-the-issue-time',
+    [[PK, "const NOT_ABOUT_THE_LIST = new Set(['verified_at', 'timestamp', 'response_sig']);", "const NOT_ABOUT_THE_LIST = new Set(['response_sig']);"]],
+    [ROW.L3],
+    'send',
+  ],
+  [
+    'lookup-takes-ok-beside-lapsed',
+    [[PK, "  if (a.ok === true && a.lapsed === true)\n    return { status: 'answer-malformed',", "  if (false)\n    return { status: 'answer-malformed',"]],
+    [ROW.L3],
+    'send',
+  ],
+  [
+    'lookup-skips-the-echo',
+    [[PK, '  if (a.fingerprint !== fingerprint)\n    return', '  if (false)\n    return']],
+    [ROW.L2, ROW.L3, ROW.S11B],
+    'send',
+  ],
+  [
+    'lookup-echo-unchecked-on-a-relayed-answer',
+    [[PK, '  if (a.fingerprint !== fingerprint)\n    return', '  if (a.lapsed === true && a.fingerprint !== fingerprint)\n    return']],
+    [ROW.L2],
+    'send',
+  ],
+  [
+    'lookup-echo-unchecked-on-a-lapsed-answer',
+    [[PK, '  if (a.fingerprint !== fingerprint)\n    return', '  if (a.lapsed !== true && a.fingerprint !== fingerprint)\n    return']],
+    [ROW.L3],
+    'send',
+  ],
+  [
+    'lookup-posts-any-fingerprint',
+    [[PK, "  if (typeof fingerprint !== 'string' || !HEX32.test(fingerprint))\n    return { status: 'bad-fingerprint'", "  if (false)\n    return { status: 'bad-fingerprint'"]],
+    [ROW.LHEX],
+    'send',
+  ],
+  [
+    'lookup-hex-takes-upper-case',
+    [[PK, "  if (typeof fingerprint !== 'string' || !HEX32.test(fingerprint))", "  if (typeof fingerprint !== 'string' || !/^[0-9a-fA-F]{32}$/.test(fingerprint))"]],
+    [ROW.LHEX],
+    'send',
+  ],
+  [
+    'lookup-hex-unanchored',
+    [[PK, "  if (typeof fingerprint !== 'string' || !HEX32.test(fingerprint))", "  if (typeof fingerprint !== 'string' || !/^[0-9a-f]{32}/.test(fingerprint))"]],
+    [ROW.LHEX],
+    'send',
+  ],
+  [
+    'lookup-hex-takes-a-non-string',
+    [[PK, "  if (typeof fingerprint !== 'string' || !HEX32.test(fingerprint))", '  if (!HEX32.test(fingerprint))']],
+    [ROW.LHEX],
+    'send',
+  ],
+  [
+    'receipt-checked-against-no-format',
+    [[PK, "  if (typeof format !== 'string' || !format)\n    return no('receipt-unchecked'", "  if (false)\n    return no('receipt-unchecked'"]],
+    [ROW.RU],
+    'send',
+  ],
+  [
+    'receipt-checked-against-no-envelope',
+    [[PK, "  if (\n    !expect ||\n    typeof expect !== 'object' ||", "  if (\n    false ||\n    typeof expect !== 'object' ||"]],
+    [ROW.RU],
+    'send',
+  ],
+  [
+    'receipt-takes-any-expected-hash',
+    [[PK, '    !HEX64.test(expect.envelopeSha256) ||', '    false ||']],
+    [ROW.RU],
+    'send',
+  ],
+  [
+    'receipt-takes-any-expected-root',
+    [[PK, '    !HEX32.test(expect.rootFingerprint) ||', '    false ||']],
+    [ROW.RU],
+    'send',
+  ],
+  [
+    'receipt-takes-a-blank-sequence',
+    [[PK, "    ('sequence' in expect && !(Number.isSafeInteger(expect.sequence) && expect.sequence >= 1))", '    false']],
+    [ROW.RU],
+    'send',
+  ],
+  [
+    'lookup-asks-more-than-the-root',
+    [[PK, '      body: JSON.stringify({ fingerprint }),', "      body: JSON.stringify({ fingerprint, card: 'x' }),"]],
+    [ROW.L1, ROW.S11B],
+    'send',
+  ],
+  [
+    'lookup-ignores-its-address-argument',
+    [[PK, "    resp = await fetchImpl(url, {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify({ fingerprint }),", "    resp = await fetchImpl(PUBLISHED_VERIFY_URL, {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify({ fingerprint }),"]],
+    [ROW.L1],
+    'send',
+  ],
+  [
+    'lookup-default-from-the-environment',
+    [[PK, '  url = PUBLISHED_VERIFY_URL,\n}) {\n  if (typeof fingerprint', '  url = process.env.BONSAI_VERIFY_URL || PUBLISHED_VERIFY_URL,\n}) {\n  if (typeof fingerprint']],
+    [ROW.L1],
+    'send',
+  ],
+  [
+    'withdraw-without-a-terminal',
+    [[K, '  if (!term.interactive)\n    throw refuse(\n      "attest withdraw is', '  if (false)\n    throw refuse(\n      "attest withdraw is']],
+    [ROW.S12],
+    'send',
+  ],
+  [
+    'withdraw-signs-as-the-guardian',
+    [[K, "      signature: signData(hex, rootSalt(g.garden), bytes).toString('base64'),", "      signature: signData(hex, readLocks(ctx.pot).agents[GUARDIAN].signing_salt, bytes).toString('base64'),"]],
+    [ROW.S12],
+    'send',
+  ],
+  [
+    'withdraw-names-no-hash',
+    [[K, '    envelope_sha256: envelopeHash(env.body),\n    created: ctx.today(),', "    envelope_sha256: 'e'.repeat(64),\n    created: ctx.today(),"]],
+    [ROW.S12],
+    'send',
+  ],
+  [
+    'send-reads-custody',
+    [[K, `  ${SEND_NEW}`, `  const { g, file, env, body, parent, same } = envelopeForUse(ctx, 'attest send');\n  await readMaster(ctx, g);`]],
+    [ROW.SNOKEY],
+    'send',
   ],
 ];
 
@@ -1119,6 +1694,7 @@ for (const [name, edits, cases, suite = 'keys'] of [
   ...MUTANTS,
   ...RELEASE_MUTANTS.map((m) => [...m, 'release-record']),
   ...ATTEST_MUTANTS.map((m) => [...m, 'attestation']),
+  ...CALL_HOME_MUTANTS,
 ]) {
   if (only && !only.includes(name)) continue;
   ran++;
@@ -1176,11 +1752,17 @@ for (const [name, edits, cases, suite = 'keys'] of [
             encoding: 'utf8',
             timeout: 900000,
           })
-        : spawnSync(process.execPath, [path.join(HERE, 'test-attestation.mjs'), '--only', cases.join(',')], {
-            env: { ...process.env, ATTEST_TEST_SRC_CORE: dir, KEYS_TEST_TMP: TMP },
-            encoding: 'utf8',
-            timeout: 900000,
-          });
+        : suite === 'send'
+          ? spawnSync(process.execPath, [path.join(HERE, 'test-send.mjs'), '--only', cases.join(',')], {
+              env: { ...process.env, SEND_TEST_SRC_CORE: dir, KEYS_TEST_TMP: TMP },
+              encoding: 'utf8',
+              timeout: 900000,
+            })
+          : spawnSync(process.execPath, [path.join(HERE, 'test-attestation.mjs'), '--only', cases.join(',')], {
+              env: { ...process.env, ATTEST_TEST_SRC_CORE: dir, KEYS_TEST_TMP: TMP },
+              encoding: 'utf8',
+              timeout: 900000,
+            });
   const out = r.stdout || '';
   const red = cases.filter((c) => new RegExp(`^FAIL  ${c}\\b`, 'm').test(out));
   if (r.status !== 0 && red.length === cases.length) {

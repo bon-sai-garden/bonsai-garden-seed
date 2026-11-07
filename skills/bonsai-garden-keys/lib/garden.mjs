@@ -4,7 +4,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-06
-// updated: 2026-10-21
+// updated: 2026-10-30
 // ---
 //
 // garden.mjs — the pot side of spec-gardeners-keys.md §5, §7, §8: garden.json, pot.json,
@@ -108,6 +108,10 @@ export const P = {
   registry: (pot) => path.join(pot, 'agents', 'registry.json'),
   idDir: (pot, slug) => path.join(pot, 'agents', slug, 'identity'),
   attestation: (pot) => path.join(pot, 'garden-attestation.json'), // bonsai-garden-attestation/1 (spec §10)
+  // beside the envelope (0.9.4): what the origin answered, the list a renewal replaced, and the root's note that leaves
+  receipt: (pot) => path.join(pot, 'garden-attestation.receipt.json'),
+  previous: (pot) => path.join(pot, 'garden-attestation.previous.json'),
+  withdrawal: (pot) => path.join(pot, 'garden-attestation.withdrawal.json'),
   retiredAttestation: (pot) => path.join(pot, 'garden-attestation.yaml'), // 0.2.0's form, read by status only
 };
 

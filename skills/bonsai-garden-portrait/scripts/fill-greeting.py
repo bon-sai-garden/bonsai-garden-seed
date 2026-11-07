@@ -5,7 +5,7 @@
 # type: script
 # tended-by: tasai
 # created: 2026-09-24
-# updated: 2026-10-25
+# updated: 2026-10-31
 # ---
 """fill-greeting.py — render templates/greeting-v6-compact.html for one kin, every value from a file or a flag.
 
@@ -43,6 +43,33 @@ One check is not a flag: the full fingerprint. --sealed-file names the kin's own
 package's MANIFEST.json, or the body's SKILL.md), and the filler runs core's verifier on it against the published
 keys and compares all 32 hex with the registry's (EARNED_ONLY, below). --fullfp pass is refused; without
 --sealed-file the check is missing, and the card says so out loud.
+
+One state is neither pass nor fail: HELD (the gardener, 2026-10-25, through Tasai: one plain line until the owner
+re-seal; Mori-shin's read of 2026-10-26, B). A newborn's body is sealed by the garden's guardian as custodian, never in
+the kin's name, until the kin re-seals it as owner at their first waking (AGENTS.md, Every kin). Where the roster at
+hand (--garden) says the kin is forming and names one row typed guardian, and the seal is that guardian's as
+custodian under the guardian's own full fingerprint, the full fingerprint is `held`: not amber, not a fail, one plain
+line in the gardener's words, the guardian's name from the roster's row and never typed ("My body is held by Bonsai
+as custodian until I re-seal it as owner."). Any other custodian seal stays a fail, said; a typed --fullfp held is
+refused like a typed pass. An installed package's own row names no guardian, so a body with no garden on the host
+is never held, only failed.
+
+The pot route (Mori-shin's ruling of 2026-10-11; her read of 2026-10-26, A; built 2026-10-27): a kin whose body is
+checked against a NAMED pot on this host passes `--keys pot --pot <dir>` and the gardener's pin, `--expect-fp <fp32>`
+for one signer or `--pins <file>` (his pin file, ~/.bonsai-garden/pins/<garden-id>.json, never in the pot) for a body
+sealed by more than one hand. The flags go to the verifier as sign.mjs takes them, with its refusals before any file
+is read (pot_flags), and never --keys garden: that is host tooling's, not a greeting's. The pot's yes is `pot-ok`,
+never `ok`, and it is read by name: an `ok` under --keys pot fails, a `pot-ok` under the published keys fails. The
+seal's fields are judged as under the published keys, the key source being the first line's `keys: pot <dir>` (the
+pot answer has no `key:` line); a forming kin's guardian seal under the pot is held exactly as at home, the roster
+being the garden --garden names (at home, the pot itself).
+
+The bundle route (spec-gardeners-keys §11, B10-66; 0.9.4): a packaged kin whose own garden's list of keys travels in the package
+(identity/garden-attestation.json) passes `--keys bundle --bundle <package dir>`; the key is that list's and the trust is the
+gardener's pin in his home (~/.bonsai-garden/pins/<garden-id>.json), so nothing on the command line names it. Its yes is
+`garden-ok`, never `ok` and never `pot-ok`, read by name, and it is a HELD kind of yes: not amber, not a fail, one plain line,
+*My keys are my garden's own list, pinned by my gardener; nobody outside has checked it.* It is earned here and never
+typed: a --fullfp garden-ok is refused like a typed pass.
 
     python3 fill-greeting.py --garden <the garden root> --slug tasai \
       --subtitle "South · operations" --version 3.0.2 --build 3.0.2.1-20260923T0750Z \
@@ -116,6 +143,17 @@ NOT_ASKED = "not-asked"
 STATES = ("pass", "fail", "missing", NOT_ASKED)
 MAY_BE_NOT_ASKED = {"alive"}
 UNTIL_HANDSHAKE = {"alive"}  # the checks that take only NOT_ASKED until the handshake exists
+# HELD: the full fingerprint of a newborn's body, sealed by the roster's guardian as custodian until the kin re-seals as
+# owner (the gardener, 2026-10-25). Only the full fingerprint can hold it, and only the filler's own check can set it
+# (EARNED_ONLY): it is drawn plain, never amber, and the card carries one line in the gardener's words (held_line).
+HELD = "held"
+# GARDEN_OK: the full fingerprint of a package that woke from its own garden's key list under the gardener's pin (`--keys bundle`,
+# spec-gardeners-keys §11). Held in the same way as HELD, and for the same reason: the yes carries a debt, and one plain line
+# names it. Only the filler's own check can set it (EARNED_ONLY), and a --fullfp garden-ok is refused like a typed pass.
+GARDEN_OK = "garden-ok"
+GARDEN_OK_LINE = "My keys are my garden's own list, pinned by my gardener; nobody outside has checked it."  # the gardener chose it, 2026-10-31
+FULLFP_STATES = STATES + (HELD, GARDEN_OK)  # what --fullfp may be told, held among them so the refusal names it
+HELD_LINE = "My body is held by {guardian} as custodian until I re-seal it as owner."  # the gardener's words, 2026-10-27
 
 
 # The full fingerprint is EARNED here, never typed (the gardener, 2026-10-24: "we need a strict check that is binding
@@ -128,11 +166,44 @@ UNTIL_HANDSHAKE = {"alive"}  # the checks that take only NOT_ASKED until the han
 # seat's private memory until this day, so it was done when remembered and claimed when not.
 EARNED_ONLY = {"fullfp"}  # checks whose pass only the filler itself can set
 PUBLISHED_KEY = "published https://bon-sai.garden/verify"  # sign.mjs's `key:` line for the published key source
+KEY_SOURCES = ("published", "pot", "bundle")  # what --keys may name here: never garden (host tooling's, not a greeting's)
 SIGN_CLI = (
     HERE / "integrity" / "bonsai-garden-sign" / "bin" / "sign.mjs",  # the portrait package alone: its own scripts/integrity/
     HERE.parents[1] / "bonsai-garden-sign" / "bin" / "sign.mjs",  # in core: skills/bonsai-garden-sign
     HERE.parents[2] / "integrity" / "bonsai-garden-sign" / "bin" / "sign.mjs",  # in a package: scripts/integrity/
 )
+
+
+def pot_flags(keys: str = "published", pot: str = "", expect_fp=None, pins: str = "", bundle: str = "") -> list:
+    """The verifier's key-source flags, checked before any file is read, in sign.mjs's own words (one rule across the
+    verifiers): the published keys by default; the pot route `--keys pot --pot <dir>`, the pot NAMED, under the gardener's
+    pin (`--expect-fp <fp32>` for one signer, `--pins <file>` for a body sealed by more than one hand) or a declared
+    rehearsal; the bundle route `--keys bundle --bundle <package dir>`, the package NAMED and the pin the gardener's, read from his
+    home (it takes none of the pot's flags). ValueError, one line, for a combination the verifier would refuse. Shared with
+    text-card.py."""
+    if keys not in KEY_SOURCES:
+        raise ValueError(f"--keys takes published (the default), pot or bundle, not {keys!r}: the garden keys are host tooling's, never a greeting's")
+    if keys == "bundle" and not bundle:
+        raise ValueError("--keys bundle needs --bundle <package dir>: the package is named, never inferred from where the body sits")
+    if bundle and keys != "bundle":
+        raise ValueError("--bundle <dir> needs --keys bundle: verifying against a package's own list is a switch you throw on purpose")
+    if keys == "bundle" and (pot or expect_fp is not None or pins):
+        raise ValueError("--keys bundle takes no --pot, --expect-fp or --pins: the key is the package's own list, and the pin is the gardener's, read from his home")
+    if keys == "pot" and not pot:
+        raise ValueError("--keys pot needs --pot <dir>: the pot is named, never inferred from where the body sits")
+    if pot and keys != "pot":
+        raise ValueError("--pot <dir> needs --keys pot: verifying against a pot is a switch you throw on purpose")
+    if expect_fp is not None and keys != "pot":
+        raise ValueError("--expect-fp pins a signer inside a pot: it needs --keys pot --pot <dir>")
+    if expect_fp is not None and not re.fullmatch(r"[0-9a-f]{32}", expect_fp):
+        raise ValueError("--expect-fp is the signer's 32-hex fingerprint")
+    if pins and (keys != "pot" or expect_fp is not None):
+        raise ValueError("--pins needs --keys pot --pot <dir>, and takes the place of --expect-fp (not both)")
+    if keys == "bundle":
+        return ["--keys", "bundle", "--bundle", bundle]
+    if keys != "pot":
+        return []
+    return ["--keys", "pot", "--pot", pot] + (["--expect-fp", expect_fp] if expect_fp is not None else []) + (["--pins", pins] if pins else [])
 
 
 def default_state(check: str) -> str:
@@ -148,32 +219,100 @@ def check_states(states: dict, earned: frozenset = frozenset()) -> None:
             raise ValueError(f"--{k} {NOT_ASKED}: only {', '.join(sorted(MAY_BE_NOT_ASKED))} may be not asked; {k} runs")
         if k in UNTIL_HANDSHAKE and v != NOT_ASKED:
             raise ValueError(f"--{k} {v}: refused until the handshake exists; {k} is not asked yet (leave it out)")
-        if k in EARNED_ONLY and v == "pass" and k not in earned:
+        if v == HELD and k != "fullfp":
+            raise ValueError(f"--{k} {HELD}: only the full fingerprint can be held (a newborn's body, by its guardian)")
+        if v == GARDEN_OK and k != "fullfp":
+            raise ValueError(f"--{k} {GARDEN_OK}: only the full fingerprint can read garden-ok (a package checked against its own garden's list)")
+        if k in EARNED_ONLY and v in ("pass", HELD, GARDEN_OK) and k not in earned:
             raise ValueError(
-                f"--{k} pass: a pass is earned, never typed; give --sealed-file <the kin's own sealed file> "
+                f"--{k} {v}: a {v} is earned, never typed; give --sealed-file <the kin's own sealed file> "
                 "and the filler runs the check"
             )
 
 
-def fullfp_verdict(rc: int, out: str, slug: str, fingerprint: str) -> tuple:
+def _guardian(rows, slug: str) -> tuple:
+    """(the guardian as (slug, fingerprint, name) or None, why not): the roster's one row typed guardian, for a kin the
+    roster says is forming. The roster at hand is the check (Mori-shin, 2026-10-26: the word is printed only where the
+    guardianship was checked); nothing here is typed."""
+    rows = [r for r in (rows or []) if isinstance(r, dict)]
+    me = next((r for r in rows if r.get("slug") == slug), None)
+    if me is None:
+        return None, f"the roster does not name {slug}"
+    if me.get("status") != "forming":
+        return None, f"the roster says {slug} is {me.get('status') or 'of no status'}, not forming"
+    guardians = [r for r in rows if r.get("type") == "guardian" and r.get("slug") and r.get("slug") != slug]
+    if len(guardians) != 1:
+        return None, (f"the roster has {len(guardians)} rows typed guardian, not one" if guardians else "the roster names no row typed guardian")
+    g = guardians[0]
+    if not g.get("fingerprint"):
+        return None, f"the roster's guardian ({g['slug']}) has no fingerprint"
+    return (g["slug"], g["fingerprint"], g.get("name") or g["slug"]), ""
+
+
+def guardian_of(rows, slug: str):
+    """(slug, fingerprint, name) of the roster's one guardian, for a kin the roster says is forming; else None. An
+    installed package's own row (identity/registry-entry.json) names no guardian, so a body with no garden on the host
+    is never held, only failed."""
+    return _guardian(rows, slug)[0]
+
+
+def held_line(states: dict, guardian_name: str) -> str:
+    """The one plain line a held kin's card carries, in the gardener's words with the guardian's registry name; "" when
+    the full fingerprint is not held. A garden-ok full fingerprint carries its own plain line (GARDEN_OK_LINE), the same kind of
+    yes with a debt. Shared with text-card.py (one master)."""
+    if states.get("fullfp") == GARDEN_OK:
+        return GARDEN_OK_LINE
+    return HELD_LINE.format(guardian=guardian_name) if states.get("fullfp") == HELD and guardian_name else ""
+
+
+def fullfp_verdict(rc: int, out: str, slug: str, fingerprint: str, guardian=None, no_guardian: str = "", keys: str = "published", pot: str = "", bundle: str = "") -> tuple:
     """(state, what it said) of the full-fingerprint check, judged from `sign.mjs verify-sidecar`'s own answer. Pure,
-    so the tests feed it answers. pass only when the verifier said ok and the seal is the kin's own, as owner,
-    vouched for by the published keys, under the registry's full fingerprint; anything else fails, with the
-    verifier's words or the field that differs."""
+    so the tests feed it answers. pass only when the verifier said its yes for the key source asked, by name (`ok` under
+    the published keys, `pot-ok` under --keys pot, never the other and never a prefix), and the seal is the kin's own, as
+    owner, under the registry's full fingerprint, vouched for by that source (the `key:` line under the published keys;
+    the first line's `keys: pot <dir>` under a pot, where no `key:` line is printed). HELD when the seal is instead the
+    roster's guardian's, as custodian, under the guardian's own registry fingerprint (`guardian`: (slug, fingerprint,
+    name) from guardian_of, given only for a forming kin with one guardian at hand). Anything else fails, with the
+    verifier's words or the field that differs; a custodian seal that could not be held says why (`no_guardian`: the
+    roster's reason, when no guardian stood)."""
     lines = [ln.strip() for ln in (out or "").splitlines() if ln.strip()]
-    if rc != 0 or not lines or not re.match(r"ok\s", lines[0] + " "):
+    want = {"pot": "pot-ok", "bundle": GARDEN_OK}.get(keys, "ok")
+    got = (lines[0].split() or [""])[0] if lines else ""
+    if rc != 0 or not lines or got != want:
+        if rc == 0 and got == "ok" and keys == "pot":
+            return "fail", f"the verifier answered ok under --keys pot, and a pot's only yes is pot-ok: {' '.join(lines[0].split())}"
+        if rc == 0 and got == "pot-ok" and keys != "pot":
+            return "fail", f"the verifier answered pot-ok, a pot's yes, under the published keys: {' '.join(lines[0].split())}"
+        if rc == 0 and got in ("ok", "pot-ok", GARDEN_OK) and got != want:
+            return "fail", f"the verifier answered {got} under --keys {keys}, and the only yes there is {want}: {' '.join(lines[0].split())}"
         why = next((ln.split(":", 1)[1].strip() for ln in lines[1:] if ln.startswith("why:")), "")
         said = (lines[0] if lines else f"the verifier answered nothing (exit {rc})") + (f" — {why}" if why else "")
         return "fail", " ".join(said.split())
+    if keys == "pot" and "keys: pot " not in lines[0]:
+        return "fail", f"the verifier's yes names no pot: {' '.join(lines[0].split())}"
+    if keys == "bundle" and "keys: bundle " not in lines[0]:
+        return "fail", f"the verifier's yes names no package's own list: {' '.join(lines[0].split())}"
     fields = {}
     for ln in lines[1:]:
         key, sep, val = ln.partition(":")
         if sep and key.strip() not in fields:
             fields[key.strip()] = val.strip()
-    for key, want in (("signer", slug), ("sealed as", f"owner: {slug}"), ("key", PUBLISHED_KEY), ("fingerprint", fingerprint)):
-        if fields.get(key) != want:
-            return "fail", f"the seal's {key} is {fields.get(key) or 'not named'}, not {want}"
-    return "pass", ""
+    source = () if keys in ("pot", "bundle") else (("key", PUBLISHED_KEY),)  # under a pot or a bundle the source was read from the first line
+    owner = (("signer", slug), ("sealed as", f"owner: {slug}"), *source, ("fingerprint", fingerprint))
+    if all(fields.get(k) == w for k, w in owner):
+        return (GARDEN_OK if keys == "bundle" else "pass"), ""  # a package's own list is a held yes: its debt is named on its own line
+    if guardian and fields.get("signer") == guardian[0]:
+        # the guardian's hand: held only as custodian, under the key source asked, under his own full fingerprint
+        held = (("sealed as", f"custodian: {guardian[0]}"), *source, ("fingerprint", guardian[1]))
+        if all(fields.get(k) == w for k, w in held):
+            return HELD, ""
+        key, want = next((k, w) for k, w in held if fields.get(k) != w)
+        return "fail", f"the seal is the guardian's ({guardian[0]}), not held: its {key} is {fields.get(key) or 'not named'}, not {want}"
+    key, want = next((k, w) for k, w in owner if fields.get(k) != w)
+    said = f"the seal's {key} is {fields.get(key) or 'not named'}, not {want}"
+    if fields.get("sealed as", "").startswith("custodian:") and no_guardian:
+        said += f", and it is not held: {no_guardian}"
+    return "fail", said
 
 
 def body_problem(f: Path, slug: str) -> str:
@@ -200,12 +339,26 @@ def body_problem(f: Path, slug: str) -> str:
     return f"the sealed file is {f.name}, not the body of {slug} (a SKILL.md, a bunshin's agent.md, or a MANIFEST.json)"
 
 
-def check_full_fingerprint(sealed_file: str, slug: str, fingerprint: str, run=subprocess.run) -> tuple:
+def check_full_fingerprint(
+    sealed_file: str,
+    slug: str,
+    fingerprint: str,
+    run=subprocess.run,
+    guardian=None,
+    no_guardian: str = "",
+    keys: str = "published",
+    pot: str = "",
+    expect_fp=None,
+    pins: str = "",
+    bundle: str = "",
+) -> tuple:
     """Run core's verifier on the sealed body file against the published keys (the verifier's default; never --keys
-    garden) and judge the answer (fullfp_verdict). A path holding a control character is refused before anything runs:
-    the verifier's first line prints the path, and a newline in the path could supply the fields read below. A file
-    that is no body has failed (body_problem). A check that could not start (no verifier beside this filler, no node,
-    no such file) is missing, with why; a verifier that does not answer in time has failed."""
+    garden), or against a named pot (`keys` pot, with `pot` and his pin, `expect_fp` or `pins`, as pot_flags passes
+    them), and judge the answer (fullfp_verdict; `guardian` and `no_guardian` as there). A path holding a control
+    character is refused before anything runs: the verifier's first line prints the path, and a newline in the path
+    could supply the fields read below. A file that is no body has failed (body_problem). A check that could not start
+    (no verifier beside this filler, no node, no such file) is missing, with why; a verifier that does not answer in
+    time has failed."""
     if any(ord(c) < 0x20 or ord(c) == 0x7F for c in str(sealed_file)):
         return "fail", "the sealed file's path holds a control character; refused before the verifier runs"
     cli = next((p for p in SIGN_CLI if p.is_file()), None)
@@ -221,25 +374,43 @@ def check_full_fingerprint(sealed_file: str, slug: str, fingerprint: str, run=su
     if not_body:
         return "fail", not_body
     try:
-        r = run([node, str(cli), "verify-sidecar", "--file", str(f.resolve())], capture_output=True, text=True, timeout=120)
+        argv = [node, str(cli), "verify-sidecar", "--file", str(f.resolve()), *pot_flags(keys, pot, expect_fp, pins, bundle)]
+        r = run(argv, capture_output=True, text=True, timeout=120)
     except subprocess.TimeoutExpired:
         return "fail", "the verifier did not answer in 120 s"
     except OSError as e:
         return "missing", f"the verifier could not start ({e})"
-    return fullfp_verdict(r.returncode, f"{r.stdout}\n{r.stderr}", slug, fingerprint)
+    return fullfp_verdict(r.returncode, f"{r.stdout}\n{r.stderr}", slug, fingerprint, guardian, no_guardian, keys, pot, bundle)
 
 
-def resolve_fullfp(given, sealed_file: str, slug: str, fingerprint: str, run=subprocess.run) -> tuple:
+def resolve_fullfp(
+    given,
+    sealed_file: str,
+    slug: str,
+    fingerprint: str,
+    run=subprocess.run,
+    rows=None,
+    keys: str = "published",
+    pot: str = "",
+    expect_fp=None,
+    pins: str = "",
+    bundle: str = "",
+) -> tuple:
     """(state, what it said or None, the checks earned here) for --fullfp and --sealed-file; shared with text-card.py.
-    Without a sealed file the caller's word stands (check_states refuses its pass); with one the filler runs the check,
-    and a --fullfp beside it is refused, so the card has one source. None for what it said: the caller's --said stands."""
+    Without a sealed file the caller's word stands (check_states refuses its pass and its held); with one the filler
+    runs the check, and a --fullfp beside it is refused, so the card has one source. `rows`: the roster at hand, read
+    for the kin's guardian (a held body); none, a custodian seal can only fail. `keys`, `pot`, `expect_fp`, `pins`: the
+    key source, as pot_flags takes them (refused here in the verifier's words). None for what it said: the caller's
+    --said stands."""
+    pot_flags(keys, pot, expect_fp, pins, bundle)  # the verifier's refusals, before any file is read
     if not sealed_file:
         return given or default_state("fullfp"), None, frozenset()
     if given is not None:
         raise ValueError("--fullfp with --sealed-file: the filler runs the check on the sealed file; leave --fullfp out")
     if not fingerprint:
         raise ValueError(f"no fingerprint for {slug} in the registry entry to compare the seal with")
-    state, said = check_full_fingerprint(sealed_file, slug, fingerprint, run)
+    guardian, no_guardian = _guardian(rows, slug) if rows is not None else (None, "no roster at hand names a guardian")
+    state, said = check_full_fingerprint(sealed_file, slug, fingerprint, run, guardian, no_guardian, keys, pot, expect_fp, pins, bundle)
     return state, said, frozenset({"fullfp"})
 
 
@@ -274,7 +445,9 @@ def loud_items(states: dict, said: dict, mcp: str = "", mcp_state: str = "ok", s
     items = []
     for k, label in CHECK_LABELS.items():
         state = states.get(k, default_state(k))
-        if state not in ("pass", NOT_ASKED):  # not asked is silent: a check that does not exist yet
+        # not asked is silent: a check that does not exist yet. held is not loud either: it is said on its own plain
+        # line (held_line), never in amber (the gardener, 2026-10-25)
+        if state not in ("pass", NOT_ASKED, HELD, GARDEN_OK):
             items.append(f"{label} {'failed' if state == 'fail' else 'could not run'}" + (f": {said[k]}" if said.get(k) else ""))
     if mcp_state == "warn" or re.search(r"\bSTALE\b", mcp or ""):
         items.append(f"mcp: {mcp}")
@@ -304,7 +477,9 @@ def find_face(gardens: list, slug: str):
 
 
 def find_body(gardens: list, slug: str):
-    """(registry entry, body dir) — the first root naming the kin whose body holds a portrait.
+    """(registry entry, body dir, the roster the entry came from) — the first root naming the kin whose body holds a
+    portrait. The roster is read for the kin's guardian (a held body, guardian_of): a garden's agents/registry.json;
+    for an installed package, the package's own row alone, which names no guardian.
 
     A root may also be an INSTALLED PACKAGE (W, 2026-10-16): its agents/registry.json is the package marker, an
     empty roster on purpose, and the kin's own row travels at identity/registry-entry.json, written by package.py
@@ -322,7 +497,7 @@ def find_body(gardens: list, slug: str):
             raise Refused(f"{rp} is unreadable: {e}") from e
         agents = agents if isinstance(agents, list) else list(agents.values())
         reg = next((x for x in agents if x.get("slug") == slug), None)
-        body = None
+        body, rows = None, agents
         if reg:
             body = g / (reg.get("path") or f"agents/{slug}")
         elif (g / PACKAGE_ROW).is_file():
@@ -341,7 +516,7 @@ def find_body(gardens: list, slug: str):
             continue
         reg0 = reg0 or reg
         if (body / "assets" / "portrait-thumb.b64.meta").is_file():
-            return reg, body
+            return reg, body, rows
         tried.append(f"{body} (no assets/portrait-thumb.b64.meta)")
     if reg0 is None:
         raise Refused(f"{slug} is in no registry: " + "; ".join(tried))
@@ -370,12 +545,26 @@ def main():
     ap.add_argument("--build", default="")
     for a in ("integrity", "identity", "files", "alive"):
         ap.add_argument("--" + a, choices=STATES, default=default_state(a))
-    ap.add_argument("--fullfp", choices=STATES, default=None, help="fail or missing on the caller's word; a pass is earned by --sealed-file")
+    ap.add_argument("--fullfp", choices=FULLFP_STATES, default=None, help="fail or missing on the caller's word; a pass, held or garden-ok is earned by --sealed-file")
     ap.add_argument(
         "--sealed-file",
         default="",
         help="the kin's own sealed file (an installed package's MANIFEST.json, or the body's SKILL.md): the filler runs "
         "core's verifier on it against the published keys and compares the full fingerprint with the registry's",
+    )
+    ap.add_argument(
+        "--keys",
+        default="published",
+        help="where the verifier's keys come from: published (the default), pot, the pot route (--pot, and the gardener's pin), or bundle (--bundle: the package's own garden list, under the gardener's pin in his home)",
+    )
+    ap.add_argument("--bundle", default="", metavar="DIR", help="with --keys bundle: the NAMED package whose own garden list is the key source, never inferred")
+    ap.add_argument("--pot", default="", metavar="DIR", help="with --keys pot: the NAMED pot the body is checked against, never inferred")
+    ap.add_argument("--expect-fp", dest="expect_fp", default=None, metavar="FP32", help="with --keys pot --pot: the gardener's pin for one signer")
+    ap.add_argument(
+        "--pins",
+        default="",
+        metavar="FILE",
+        help="with --keys pot --pot, in place of --expect-fp: the gardener's pin file ({\"pins\": {slug: fp32}}), each seal pinned by its own signer",
     )
     ap.add_argument("--mcp-state", choices=("ok", "warn"), default="ok")
     ap.add_argument("--skill-state", choices=("ok", "warn"), default="ok")
@@ -390,20 +579,24 @@ def main():
         "--full", action="store_true", help="the animated v6 card (about 12 KB) instead of the compact one (about 3 KB)"
     )
     a = ap.parse_args()
-    try:  # the caller's words first, before any file is read: a typed fullfp pass stops here
+    try:  # the caller's words first, before any file is read: a typed fullfp pass stops here, and so does a key source
         check_states(
             {"integrity": a.integrity, "identity": a.identity, "files": a.files, "alive": a.alive, "fullfp": a.fullfp or default_state("fullfp")}
         )
+        pot_flags(a.keys, a.pot, a.expect_fp, a.pins, a.bundle)  # the verifier's own refusals, in its words
     except ValueError as e:
         raise Refused(str(e)) from e
 
-    reg, body = find_body([Path(x).expanduser() for x in a.garden], a.slug)
+    reg, body, rows = find_body([Path(x).expanduser() for x in a.garden], a.slug)
     assets = body / "assets"
     fp, kanji = reg.get("fingerprint"), reg.get("kanji")
     if not fp or not kanji:
         raise Refused(f"no fingerprint or kanji for {a.slug} in the registry entry")
+    guardian = guardian_of(rows, a.slug)  # the roster's one guardian, for a forming kin; else None, and nothing is held
     try:
-        a.fullfp, fullfp_said, earned = resolve_fullfp(a.fullfp, a.sealed_file, a.slug, fp)
+        a.fullfp, fullfp_said, earned = resolve_fullfp(
+            a.fullfp, a.sealed_file, a.slug, fp, rows=rows, keys=a.keys, pot=a.pot, expect_fp=a.expect_fp, pins=a.pins, bundle=a.bundle
+        )
     except ValueError as e:
         raise Refused(str(e)) from e
     chars = list(reg.get("kanji-chars") or kanji)
@@ -474,6 +667,18 @@ def main():
             "all checks passed; full fingerprint compared"
             + (f"; fingerprint attests {attested}{of}" if name_only else ""),
         )
+    elif checks["fullfp"] == GARDEN_OK and all(v in ("pass", NOT_ASKED, GARDEN_OK) for v in checks.values()):
+        state, title = (
+            "held",
+            "checked against its own garden's list of keys, under the gardener's pin; nobody outside has checked that list; "
+            "every other check that ran passed",
+        )
+    elif checks["fullfp"] == HELD and all(v in ("pass", NOT_ASKED, HELD) for v in checks.values()):
+        state, title = (
+            "held",
+            f"held by {guardian[2] if guardian else 'the guardian'} as custodian until {reg.get('name') or a.slug} "
+            "re-seals the body as owner; every other check that ran passed",
+        )
     elif "fail" in checks.values():
         state = "failed"
         title = " · ".join(f"{names[k]}: {v}" for k, v in checks.items())
@@ -518,6 +723,11 @@ def main():
         if loud
         else ""
     )
+    # a held body: one plain line in the gardener's words, in the loud line's place (under it when one is loud), never
+    # amber: the pass carries a debt, and the line names it until the kin re-seals as owner (the gardener, 2026-10-25)
+    held = held_line(checks, guardian[2] if guardian else "")
+    if held:
+        loud_html += f'<div style="padding:0 2px;font-size:12px;color:var(--text-secondary)">{esc(held)}</div>'
     v = {
         "ID": f"p-{a.slug}",
         "NAME": reg["name"],
@@ -576,9 +786,15 @@ def main():
     print(
         f"wrote {a.out} · {len(t.encode())} bytes · trust {state} · fingerprint spells {spelled}"
         + (f" (attests {n} of {len(chars)}; {name_only} name-only)" if name_only else "")
-        + (f" · full fingerprint {a.fullfp}, from the verifier on {a.sealed_file}" if a.sealed_file else "")
+        + (
+            f" · full fingerprint {a.fullfp}, from the verifier on {a.sealed_file}"
+            + (f" · keys pot {a.pot} ({'pinned' if (a.expect_fp or a.pins) else 'no pin'})" if a.keys == "pot" else "")
+            if a.sealed_file
+            else ""
+        )
         + ("" if a.full else f" · face {face_url or face_from}")
         + ("" if a.full else (f" · LOUD: {' · '.join(loud)}" if loud else " · silent: every check that ran passed" + ("; alive not asked" if a.alive == NOT_ASKED else "")))
+        + (f" · held: {held}" if held else "")
     )
 
 

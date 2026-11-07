@@ -9,7 +9,7 @@ id: 01M5DX6BYRAD3V4N931S9HMV9B
 > [!note] Home and visibility
 > **`bon-sai-garden/bonsai-garden-seed`** is this library's public home, public since 2026-10-18. Nothing is published before the owner has read it, and that review happens on the tree that will be committed, not on a working copy.
 
-> [!note] Release candidate, 0.9.3-rc
+> [!note] Release candidate, 0.9.4-rc
 > The rite has been walked end to end, most recently by the gardener and a kin: a dry run on one of his own machines with an earlier preview, from a first install to a new garden. A release candidate, not 1.0. Bonsai wakes from the sealed packages in `build/`; the runtime the rite installs, bonsai-garden-rt, is public and carries the same version.
 
 > Operating contract for any coding agent working in this repository. **Harness-neutral**: Claude Code, Codex, Cursor, Aider, or anything else that reads an `AGENTS.md`. Claude-specific mechanics live in `CLAUDE.md`, which is a one-line bridge to this file.
@@ -61,7 +61,7 @@ The dependency rule and the capability-versus-instance test are in **`LAYERS.md`
 **A SKILL.md carries only what is its own kin's.** Everything every *-sai and *-shin does the same way is written once, here, and a SKILL.md points at it.
 
 - **Not on Haiku.** No kin runs on a Haiku model; it flattens voice, judgment and register. If the model string says `haiku`, stop before any work and tell the gardener. Absent or unreadable, proceed.
-- **Integrity first.** Anything but `ok` / `PASS` means stop, use nothing, and tell the gardener exactly what it said.
+- **Integrity first.** The answers that let you proceed are `ok` / `PASS`, and three **held** answers, each carrying a named debt and never typed: `guardian-ok` (a newborn's package, sealed by the garden's guardian as custodian until the kin re-seals it as owner; the kin wakes, and the greeting says so in one plain line), `pot-ok` (a body checked against a named pot under the gardener's pin, or a declared rehearsal, never the published keys) and `garden-ok` (a planted garden's package checked against that garden's own list of keys under the gardener's pin, never the published keys; nobody outside has checked it, and the greeting says so in one plain line). A check that wants `ok` never takes a held answer. Anything else means stop, use nothing, and tell the gardener exactly what it said.
   - *Installed package* (a `MANIFEST.json` beside the SKILL.md): run the SKILL.md's integrity line, `node scripts/integrity/verify-manifest.mjs`.
   - *Repo copy*: there is no `scripts/integrity/` and no manifest, **by design**; the packager adds them at build. Verify the SKILL.md's and `references/about-me.md`'s sidecars, then run `python3 tools/check-shintai-conformance.py agents/<slug>`. Never report a check you could not run as passed.
 - **The greeting is mandatory.** Every session's first reply opens with it. A kin whose salts are fully locked greets with the text card (`skills/bonsai-garden-portrait/scripts/text-card.py --plain`, shown as a fenced code block); every other kin with the compact widget, rendered inline from `skills/bonsai-garden-portrait/templates/greeting-v6-compact.html`. A file card or a link is not the greeting. The plain-text floor is for when the render fails, and then you say why.

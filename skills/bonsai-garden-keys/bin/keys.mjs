@@ -5,7 +5,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-06
-// updated: 2026-10-23
+// updated: 2026-10-31
 // ---
 //
 // keys.mjs — spec-gardeners-keys.md §2: detect, id, mint, recover, namespace, identity, derive,
@@ -55,17 +55,37 @@ import {
   UNKNOWN_PRONOUNS,
 } from '../lib/garden.mjs';
 import { searchSigning, describeEstimate } from '../lib/search-signing.mjs';
-import { transport } from '../lib/call-home.mjs';
+import { sendEnvelope, sendWithdrawal } from '../lib/call-home.mjs';
+import { WORKSHOP_VERIFY_PK, adjudicateReceipt, lookupFingerprint } from '../../bonsai-garden-sign/lib/published-keys.mjs';
 import {
   FORMAT as ATTESTATION,
   signedBytes,
   canonical,
   bodyProblems,
   envelopeProblems,
+  envelopeHash,
   shinOrder,
+  isRealDay,
+  oneYearAfter,
+  endState,
+  ageDays,
+  FRESH_DAYS,
+  contentKey,
+  NO_END_DATE_COST,
+  END_DATE_LIMIT,
 } from '../lib/attestation.mjs';
 import { fileURLToPath } from 'node:url';
-import { searchNamespace, chars, attempts, GUARDIAN } from '../../bonsai-garden-mark/namespace.mjs';
+import {
+  searchNamespace,
+  chars,
+  attempts,
+  GUARDIAN,
+  lockForm,
+  checkLocks,
+  markRate,
+  MARK_DIGEST_KEYED,
+} from '../../bonsai-garden-mark/namespace.mjs';
+import { realDeriveSaltSecret } from '../lib/salt-secret.mjs';
 import { loadReservedSet, checkoutOf, SHIPPED } from '../../bonsai-garden-mark/reserved-marks.mjs';
 import { releaseOf } from '../../bonsai-garden-mark/release-manifest.mjs';
 import { makeOrigin, countProblem } from '../../bonsai-garden-mark/origin.mjs';
@@ -90,6 +110,8 @@ import {
 import { plantHomes } from '../lib/homes.mjs';
 import { resolvePair, pairLine, ruleFinding, takenFinding, pairFindings, PairError } from '../lib/pair.mjs';
 
+const WITHDRAWAL_FORMAT = 'bonsai-garden-withdrawal/1';
+
 class Exit extends Error {
   constructor(code, msg) {
     super(msg);
@@ -102,7 +124,7 @@ const usage = (m) => new Exit(64, m);
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
 const NAME_RE = /^[a-z][a-z0-9-]{1,30}$/;
-const BOOL = new Set(['lab-preview', 'passphrase-stdin', 'check', 'candidates', 'all', 'upgrade', 'renew']);
+const BOOL = new Set(['lab-preview', 'passphrase-stdin', 'check', 'candidates', 'all', 'upgrade', 'renew', 'no-end-date']);
 const KNOWN = new Set([
   'pot',
   'backends',
@@ -131,6 +153,8 @@ const KNOWN = new Set([
   'for',
   'renew',
   'pair-index',
+  'until',
+  'no-end-date',
 ]);
 
 const USAGE = `keys.mjs — the gardener's keys (spec-gardeners-keys.md), verbs in the arc's order:
@@ -148,6 +172,9 @@ const USAGE = `keys.mjs — the gardener's keys (spec-gardeners-keys.md), verbs 
                                                     (kanji-1024-v1.2.json), plain ASCII; either form is echoed back,
                                                     kanji and numbers, before anything is locked
   identity bonsai-shin --pot <dir> --candidates | --pick <1-5>     the guardian's ID is drawn, never chosen (no --pair)
+  check-locks --pot <dir>                           every mark in the pot's locks re-derived from its salt; a keyed pot (a garden planted
+                                                    with its own secret) reads custody once for it, an open pot reads none (exit 1: an
+                                                    entry disagrees, named)
   check-pair (--pair 〇〇 | --pair-index <a>,<b>) [--pot <dir>]
                                                     free or not, and why in plain words (which kanji is in which set):
                                                     the shipped reserved rule, 盆 first, and with --pot the pairs this
@@ -156,8 +183,15 @@ const USAGE = `keys.mjs — the gardener's keys (spec-gardeners-keys.md), verbs 
   derive   --all --pot <dir>                        the root and every locked entity, custody opened once
   seed     --pot <dir> --bonsai-entry <file>         the pot's agents/registry.json, in order, once the origin vouches
   verify   --keys pot --pot <dir> --file <path>     a seal against the pot's own registry
-  attest   --pot <dir>                              the call home: one envelope, no names, signed by the root and the guardian
-  attest   consent --pot <dir>                      the gardener's own signature, at his own terminal, after he types the pair back
+  attest   --pot <dir> (--until <YYYY-MM-DD> | --no-end-date)
+                                                    the call home: one envelope, no names, signed by the root, the guardian and every
+                                                    shin; the end date is your choice and has no default (one year is recommended).
+                                                    The same verb renews: sequence one above, previous the hash it replaces
+  attest   consent --pot <dir>                      the gardener's own signature, at his own terminal, after he types the pair back;
+                                                    sends nothing
+  attest   send --pot <dir>                         the one sender: the file's exact bytes to bon-sai.garden, no key, no touch,
+                                                    one attempt; the signed receipt is kept beside the envelope
+  attest   withdraw --pot <dir>                     the root's own note that this garden leaves bon-sai.garden (a terminal of his own)
   status   --pot <dir>                              where the arc stands, from the pot's files alone
   custody  status --pot <dir>                       the same table as detect
   seal-staged --pot <dir> --as <slug> -- <path> ... seal THESE staged files with <slug>'s key from this garden's salt
@@ -289,6 +323,16 @@ function context(f, deps = {}) {
   const pot = path.resolve(f.pot);
   const pp = passphrases(!!f['passphrase-stdin']);
   const all = backends({ env: process.env, keychain: f.keychain || null, opVault: f['op-vault'], passphrase: pp });
+  // a caller in process (the suites) is told of every read of the master from custody: the one count a touch is (the file
+  // fallback keeps its passphrase for the process, so a count of passphrases would not see a second read)
+  if (deps.custodyTap)
+    for (const b of Object.values(all)) {
+      const get = b.get.bind(b);
+      b.get = async (garden) => {
+        deps.custodyTap(b.name, garden);
+        return get(garden);
+      };
+    }
   const names = f.backends ? f.backends.split(',').filter(Boolean) : offered();
   for (const n of names)
     if (!all[n]) throw usage(`unknown custody backend ${n} (known: ${Object.keys(all).join(', ')})`);
@@ -299,10 +343,14 @@ function context(f, deps = {}) {
     all,
     names,
     origin: deps.origin || makeOrigin(),
-    // attest consent's terminal and the call home's transport: another one only from a caller in process (the
-    // suites), never from a flag, a file or the environment, as for the origin
+    // attest consent's terminal, the day, and the call home's fetch and verifier key: another one only from a caller in
+    // process (the suites), never from a flag, a file or the environment, as for the origin
     terminal: deps.terminal || realTerminal(),
-    transport: deps.transport || transport(),
+    today: deps.today || today,
+    callHome: { fetchImpl: deps.fetchImpl || fetch, pinnedKey: deps.pinnedKey || WORKSHOP_VERIFY_PK },
+    // the salt secret's derivation (spec 6.7): derive-key.mjs's, or a refusal that says why. Another one only from a caller
+    // in process (the suites, a stand-in that is NOT the derivation), never from a flag, a file or the environment.
+    deriveSaltSecret: deps.deriveSaltSecret || realDeriveSaltSecret,
   };
 }
 
@@ -450,6 +498,92 @@ async function readMaster(ctx, g) {
     throw halt(`custody (${d.holder}) holds a salt whose root is not this garden's root; stopping`);
   }
   return { hex, holder: d.holder, tier: d.tier };
+}
+
+/**
+ * §6.7: the garden's salt secret Σ, 32 bytes, derived from the master salt just read (never stored, never printed, never
+ * cached: the caller zeroes it in `finally`). A derivation that cannot answer, or answers another shape, halts (3): nothing is
+ * searched and nothing is written without it.
+ */
+const sigmaOf = (ctx, g, hex) => {
+  let s;
+  try {
+    s = ctx.deriveSaltSecret(hex, g.garden);
+  } catch (e) {
+    throw halt(`the garden's salt secret cannot be derived: ${String(e.message).replace(/[0-9a-fA-F]{32,}/g, '<redacted>')}`);
+  }
+  if (!Buffer.isBuffer(s) || s.length !== 32) throw halt("the garden's salt secret is not 32 bytes; stopping");
+  return s;
+};
+
+/**
+ * The form a pot's locks are in (§6.7, one form per garden): 'keyed' (mark_digest once at the top), 'open' (locks from
+ * before §6.7, which stay open, and so does every entity added to them), or 'new' (nothing locked yet: a garden planted from
+ * now on is keyed, and the first lock it writes sets the form; no flag selects it). A form that is wrong is refused, named.
+ */
+function potForm(locks) {
+  let form;
+  try {
+    form = lockForm(locks);
+  } catch (e) {
+    if (e.code === 'LOCK_FORM') throw refuse(`locked-salts.json: ${e.message}; nothing written`);
+    throw e;
+  }
+  if (form === 'keyed') return 'keyed';
+  return locks._garden || Object.keys(locks.agents || {}).length ? 'open' : 'new';
+}
+
+/**
+ * Spec §10, *An open garden does not send* (0.9.8, his Q18: *"Q18: no"*): `attest send` sends ONLY when the pot's own
+ * `locked-salts.json` says `mark_digest: "hmac-sha256/1"` at the top. One rule, **send only when the lock says keyed**,
+ * never *refuse only when it says open*, so a lock the tool cannot read lets nothing through. It reads files alone: no
+ * custody, no network, no clock, no key, no question asked of the origin, and it is the pot named by `--pot`, never the
+ * working directory's. The door cannot tell (K10): this is the tool's guarantee and nothing at the door enforces it.
+ * `value` is what the file said, kept for the decision and never printed.
+ */
+function lockSays(pot) {
+  let text;
+  try {
+    text = fs.readFileSync(P.locks(pot), 'utf8');
+  } catch (e) {
+    return { keyed: false, why: e?.code === 'ENOENT' ? 'there is no lock file' : 'the lock file cannot be read' };
+  }
+  let doc;
+  try {
+    doc = JSON.parse(text);
+  } catch {
+    return { keyed: false, why: 'the lock file is not JSON' };
+  }
+  const plain = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
+  if (!plain(doc) || !plain(doc.agents)) return { keyed: false, why: 'the lock file is not a lock' };
+  let form;
+  try {
+    form = lockForm(doc);
+  } catch (e) {
+    if (e.code !== 'LOCK_FORM') throw e;
+    return {
+      keyed: false,
+      value: doc.mark_digest ?? null,
+      why: /mixed file/.test(e.message)
+        ? 'the lock mixes keyed and open entities'
+        : /mark_digest/.test(e.message)
+          ? 'its mark_digest is not a form this tool knows'
+          : 'the lock file is not in a form this tool knows',
+    };
+  }
+  return form === 'keyed' ? { keyed: true, value: doc.mark_digest } : { keyed: false, open: true, value: null };
+}
+
+/** The tool's own words, byte for byte, from a seat and from a bare shell (§10). The first is the spec's; the second says the lock does not say. */
+const OPEN_GARDEN_WORDS =
+  'Not sent: this garden was planted before custom salts, so a list of guessed names could be tested against its namespace and its kanji. bon-sai.garden takes key lists only from gardens planted with their own salt secret. Nothing was sent and nothing here was changed; your garden works at home as it did.';
+const lockNote = (says) =>
+  says.open
+    ? OPEN_GARDEN_WORDS
+    : `Not sent: this garden's lock does not say how its marks were made (${says.why}), and the tool does not send what it cannot tell. Nothing was sent and nothing here was changed.`;
+async function refuseUnlessKeyed(ctx) {
+  const says = lockSays(ctx.pot);
+  if (!says.keyed) throw refuse(lockNote(says));
 }
 
 /** §3.4: the floor, and the one flag. The flag is read from argv only, never env or a file. */
@@ -733,6 +867,15 @@ async function cmdRecover(ctx, sub) {
 }
 
 async function cmdNamespace(ctx) {
+  const held = { sigma: null };
+  try {
+    await namespaceVerb(ctx, held);
+  } finally {
+    held.sigma?.fill(0); // §6.7: Σ lives for this verb, in this process, and no longer
+  }
+}
+
+async function namespaceVerb(ctx, held) {
   const g = garden(ctx);
   needRoot(g);
   if (!g['recovery-drilled'])
@@ -741,17 +884,27 @@ async function cmdNamespace(ctx) {
     );
   if (g.namespace)
     throw refuse(`this garden already carries a namespace, ${g.namespace.kanji}; a namespace is searched once`);
+  // §6.7: a garden planted now is keyed, and custody is read BEFORE anything is searched: custody that does not answer
+  // halts (3) here, with nothing searched and nothing written. A pot whose locks are open stays open.
+  const keyed = potForm(readLocks(ctx.pot)) !== 'open';
+  let master = null;
+  if (keyed) {
+    master = await readMaster(ctx, g);
+    held.sigma = sigmaOf(ctx, g, master.hex);
+  }
   const ex = await reservedRule(ctx);
-  const r = searchNamespace({ name: g.name, exclude: ex });
+  const r = searchNamespace({ name: g.name, exclude: ex, secret: held.sigma });
   if (!r) throw halt('no namespace within the search bound');
-  const { hex } = await readMaster(ctx, g);
+  const { hex } = master || (await readMaster(ctx, g));
   const at = new Date().toISOString();
   g.namespace = { kanji: r.kanji, indices: r.indices, salt: r.salt, locked_at: at };
   // spec §6.4 point 5: the one answer for the set, recorded under the root's seal for the rest of the arc
   if (ex.release) g.release = ex.release;
   else delete g.release;
   writeJson(P.garden(ctx.pot), g);
-  const locks = readLocks(ctx.pot);
+  const read = readLocks(ctx.pot);
+  // the first lock a garden writes sets its form (§6.7), at the top of the file, once
+  const locks = keyed ? { mark_digest: MARK_DIGEST_KEYED, ...read } : read;
   locks._garden = { name: g.name, garden: g.garden, salt: r.salt, indices: r.indices, kanji: r.kanji, locked_at: at };
   writeJson(P.locks(ctx.pot), locks);
   const pj = readJson(P.pot(ctx.pot)) || { garden: g.garden };
@@ -759,12 +912,25 @@ async function cmdNamespace(ctx) {
   writeJson(P.pot(ctx.pot), pj);
   for (const p of [P.garden(ctx.pot), P.locks(ctx.pot), P.pot(ctx.pot)]) sealRoot(hex, g, p);
   console.log(`namespace: ${r.kanji}   ${r.salt}   ${JSON.stringify(r.indices)}`);
+  if (keyed)
+    console.log(
+      `marks: keyed (${MARK_DIGEST_KEYED}): this garden's number and its kin's kanji are drawn with a secret that comes from your master password, never written down and never sent`,
+    );
   console.log(
     `reserved set: believed through ${ex.via}${ex.release ? '; the answer is recorded in garden.json for the arc' : ''}`,
   );
 }
 
 async function cmdIdentity(ctx, slug) {
+  const held = { sigma: null };
+  try {
+    await identityVerb(ctx, slug, held);
+  } finally {
+    held.sigma?.fill(0); // §6.7: Σ lives for this verb, in this process, and no longer
+  }
+}
+
+async function identityVerb(ctx, slug, held) {
   if (!slug) throw usage('identity <slug> --pot <dir> --pair 〇〇');
   if (!SLUG_RE.test(slug))
     throw refuse(
@@ -804,7 +970,28 @@ async function cmdIdentity(ctx, slug) {
     if (why)
       throw refuse(`garden.json's release record is not under the root's seal: ${why}. A finding; nothing written`);
   }
+  // §6.7: in a keyed garden custody is read ONCE, here, in every form (--candidates included), before the origin is asked
+  // or anything is drawn; nothing of what was read is printed. A garden whose locks are open is as it was.
+  const locks = readLocks(ctx.pot);
+  const keyed = potForm(locks) === 'keyed';
+  let master = null;
+  if (keyed) {
+    master = await readMaster(ctx, g);
+    held.sigma = sigmaOf(ctx, g, master.hex);
+  } else {
+    console.log(
+      "marks: this garden's locks are open (planted before a garden's own secret): its entities are open too, one form per garden",
+    );
+  }
   const ex = await reservedRule(ctx, rec);
+  // point 5 (i), for every form of a keyed garden: a record taken in place of the question holds under the key custody gives
+  if (keyed && rec && !ex.asked) {
+    const why = rootSealProblem(P.garden(ctx.pot), g, keyOf(master.hex, rootSalt(g.garden)).raw);
+    if (why)
+      throw refuse(
+        `garden.json's release record is not under the root key custody gives: ${why}. A finding; nothing written`,
+      );
+  }
   if (guardian) {
     if (ctx.f.pair !== undefined || ctx.f['pair-index'] !== undefined)
       throw refuse(
@@ -817,14 +1004,23 @@ async function cmdIdentity(ctx, slug) {
     const why = ruleFinding(pair, ex)?.words;
     if (why) throw refuse(`${chars(pair)}: ${why}; choose another`);
   }
-  const locks = readLocks(ctx.pot);
   if (locks.agents[slug])
     throw refuse(
       `${slug} is already locked in this garden (${locks.agents[slug].identity_kanji}); a lock is never searched twice`,
     );
   const taken = pair ? takenFinding(pair, locks) : null;
   if (taken) throw refuse(`${chars(pair)}: ${taken.words}; choose another`);
-  // spec §7.3 and §7.1: five attempts, public and deterministic (no key, no custody); the gardener picks one
+  // spec §7.3 and §7.1: five attempts, deterministic; the gardener picks one. In a keyed garden the digest they are read
+  // through is the garden's own (§6.7), so the same garden draws the same five and no other does. R2: the estimate covers
+  // the draw as well as the signing search, said before it starts, from a measure of this host.
+  if (held.sigma && pair) {
+    // on stderr: the five printed on stdout are the same every time (--candidates twice, and after a restore), and a
+    // measured estimate is not
+    const secs = Math.max(1, Math.round((5 * 2 ** 20) / markRate(held.sigma)));
+    console.error(
+      `draw: five attempts for ${chars(pair)}, about ${secs} s on this machine (a keyed mark costs about twice an open one); the signing search follows`,
+    );
+  }
   const five = attempts({
     slug,
     garden: g.name,
@@ -833,6 +1029,7 @@ async function cmdIdentity(ctx, slug) {
     count: 5,
     taken: Object.values(locks.agents).map((e) => e.identity_pair),
     nsFirstTwo: guardian ? g.namespace.indices.slice(0, 2) : null,
+    secret: held.sigma,
   });
   if (five.length < 5) throw halt('fewer than five attempts within the search bound');
   if (ctx.f.candidates) {
@@ -847,9 +1044,9 @@ async function cmdIdentity(ctx, slug) {
   }
   const id = pick ? five[pick - 1] : five[0];
   pair = id.pair;
-  const { hex } = await readMaster(ctx, g);
+  const { hex } = master || (await readMaster(ctx, g));
   // point 5 (i): a record taken in place of the question holds under the key custody gives, or nothing is locked
-  if (rec && !ex.asked) {
+  if (!master && rec && !ex.asked) {
     const why = rootSealProblem(P.garden(ctx.pot), g, keyOf(hex, rootSalt(g.garden)).raw);
     if (why)
       throw refuse(
@@ -894,6 +1091,41 @@ async function cmdIdentity(ctx, slug) {
     `${slug}: ${id.kanji} (${pick ? `attempt ${pick}` : 'the first, picked: default'})   identity ${id.salt}   signing ${sg.salt}   fingerprint ${sg.fingerprint} (attests ${n})`,
   );
   console.log('mark: a plain mark, two chosen kanji; unrendered here (rendering is optional, spec Open)');
+}
+
+/**
+ * §6.7: every mark in a pot's locked-salts.json re-derived from its own salt, the way the mark skill's `check-locks <file>`
+ * does for an open file. A keyed pot needs the garden's secret, so THIS verb reads custody once and derives it (the mark
+ * skill's own has none, and says "not checked" for a keyed file, exit 3); an open pot needs no custody and reads none. The
+ * reserved rule is not asked: nothing here searches, and it is offline. Exit 0 every lock re-derives · 1 an entry disagrees,
+ * named · 2 refused (no locks, a form that is wrong) · 3 custody does not answer.
+ */
+async function cmdCheckLocks(ctx) {
+  const g = garden(ctx);
+  if (!fs.existsSync(P.locks(ctx.pot))) throw refuse(`no locked-salts.json in ${ctx.pot}: nothing to check`);
+  const locks = readLocks(ctx.pot);
+  const form = potForm(locks);
+  let secret = null;
+  try {
+    if (form === 'keyed') {
+      needRoot(g);
+      const master = await readMaster(ctx, g);
+      secret = sigmaOf(ctx, g, master.hex);
+    }
+    const problems = checkLocks(locks, { secret });
+    for (const x of problems) console.log(`  ✗ ${x}`);
+    if (problems.length) {
+      console.log(`FAIL — ${problems.length} lock(s) disagree with their salts`);
+      throw new Exit(1, null);
+    }
+    console.log(
+      form === 'keyed'
+        ? `every lock re-derives (keyed marks, ${MARK_DIGEST_KEYED}, from this garden's own secret)`
+        : 'every lock re-derives from its salt',
+    );
+  } finally {
+    secret?.fill(0);
+  }
 }
 
 /**
@@ -1219,13 +1451,19 @@ async function cmdVerify(ctx) {
 
 /**
  * Spec §10: the body this garden's files make, and the salt behind each key it names. No name and no slug goes in:
- * the keys of the body say the role, the public key says who. `created` is kept from an envelope already written.
+ * the keys of the body say the role, the public key says who. `over` is what the files do not hold: the day, the
+ * sequence, the release, `previous` from the second envelope on, and `expires` when he chose one (absent is none).
  */
-function attestationBody(ctx, g, reg, locks, created = null) {
+function bonsaiOf(reg) {
   const bonsai = (reg.agents || []).find((a) => a.slug === 'bonsai');
   if (!bonsai?.fingerprint)
     throw refuse("the registry holds no fingerprint for Bonsai, the guardian's parent: run seed first");
-  const salts = [[g.name, rootSalt(g.garden), g['root-public-key']]];
+  return bonsai.fingerprint;
+}
+
+function attestationBody(ctx, g, reg, locks, over) {
+  const parent = bonsaiOf(reg);
+  const salts = [[g.name, rootSalt(g.garden), g['root-public-key'], g['root-fingerprint']]];
   const entity = (slug) => {
     const l = locks.agents[slug];
     if (!l?.identity_kanji_full || !l.signing_salt)
@@ -1233,12 +1471,12 @@ function attestationBody(ctx, g, reg, locks, created = null) {
     const on = keyOnFile(ctx.pot, slug);
     if (!on) throw refuse(`no key on file for ${slug}: run derive ${slug} first`);
     const b64 = on.raw.toString('base64');
-    salts.push([slug, l.signing_salt, b64]);
+    salts.push([slug, l.signing_salt, b64, on.fingerprint]);
     return { id: l.identity_kanji_full, fingerprint: on.fingerprint, 'public-key': b64, 'fp-attests': l.fp_attests };
   };
   const guardian = {
     ...entity(GUARDIAN),
-    parent: bonsai.fingerprint,
+    parent,
     picked: locks.agents[GUARDIAN].picked === 'default' ? 'default' : 'gardener',
   };
   const body = {
@@ -1254,10 +1492,26 @@ function attestationBody(ctx, g, reg, locks, created = null) {
     'custody-tier': g['custody-tier'],
     'lab-preview': g['lab-preview'] === true,
     rite: 'bunshin',
-    created: created || today(),
+    created: over.created,
+    ...(over.expires !== undefined ? { expires: over.expires } : {}),
+    sequence: over.sequence,
+    release: over.release,
+    ...(over.previous !== undefined ? { previous: over.previous } : {}),
   };
-  return { body, salts, parent: bonsai.fingerprint };
+  return { body, salts, parent };
 }
+
+/** What a body's own fields give back to `attestationBody`: so consent and send ask whether the files still make THIS body. */
+const overOf = (b) => ({
+  created: b.created,
+  sequence: b.sequence,
+  release: b.release,
+  ...(b.expires !== undefined ? { expires: b.expires } : {}),
+  ...(b.previous !== undefined ? { previous: b.previous } : {}),
+});
+
+/** The core release that writes the envelope: the sealed manifest's version, or `unreleased` for a checkout that is none. */
+const coreRelease = () => releaseOf(checkoutOf(SHIPPED)) || 'unreleased';
 
 /** The envelope on file, or null; a file that is not JSON is refused, never overwritten. */
 function envelopeOnFile(file) {
@@ -1275,11 +1529,35 @@ const sameBody = (a, b) => {
     return false;
   }
 };
+/** An envelope from before 0.9.4: no `sequence`. Nothing could send it, so it is made again, not replaced on a chain. */
+const beforeSequence = (env) => !!env && typeof env.body === 'object' && env.body !== null && !('sequence' in env.body);
+const NEEDS_OF_ATTEST = ['root', 'guardian', 'shin'];
+
+const endText = (body) => (body.expires ? `ends ${body.expires}` : 'no end date');
 
 async function cmdAttest(ctx, sub) {
   if (sub === 'consent') return cmdAttestConsent(ctx);
+  if (sub === 'send') return cmdAttestSend(ctx);
+  if (sub === 'withdraw') return cmdAttestWithdraw(ctx);
   if (sub)
-    throw usage(`attest --pot <dir>, then attest consent --pot <dir> at the gardener's own terminal; not ${sub}`);
+    throw usage(
+      `attest --pot <dir> (--until <YYYY-MM-DD> | --no-end-date), then attest consent, attest send, attest withdraw, each --pot <dir>; not ${sub}`,
+    );
+  // the end date is his choice and has no default: a silent default would be a decision made for him (§10)
+  const today = ctx.today();
+  const oneYear = oneYearAfter(today);
+  const until = ctx.f.until;
+  const none = ctx.f['no-end-date'] === true;
+  if ((until === undefined && !none) || (until !== undefined && none))
+    throw refuse(
+      `the end date is yours to choose, and there is no default: give --until <YYYY-MM-DD> (one year from today is ${oneYear}, the day I recommend) or --no-end-date, one of the two and not both; nothing written`,
+    );
+  if (until !== undefined) {
+    if (!isRealDay(until))
+      throw refuse(`--until ${JSON.stringify(until)} is not a real day, YYYY-MM-DD; one year from today is ${oneYear}; nothing written`);
+    if (!(until > today))
+      throw refuse(`--until ${until} is not after today (${today}); one year from today is ${oneYear}; nothing written`);
+  }
   const g = garden(ctx);
   needRoot(g);
   const reg = readJson(P.registry(ctx.pot));
@@ -1291,59 +1569,83 @@ async function cmdAttest(ctx, sub) {
   const file = P.attestation(ctx.pot);
   const was = envelopeOnFile(file);
   const locks = readLocks(ctx.pot);
-  const { body, salts, parent } = attestationBody(ctx, g, reg, locks, was?.body?.created);
+  const parent = bonsaiOf(reg);
+  const chained = !!was && !beforeSequence(was); // the pot's last envelope, which this one follows
+  if (chained) {
+    const wp = envelopeProblems(was, { parent, need: NEEDS_OF_ATTEST });
+    if (wp.length)
+      throw refuse(
+        `the envelope on file does not read (${[...new Set(wp.map((x) => x.reason))].join(', ')}: ${wp[0].detail}); this one follows it by its hash, so it will not follow what no reader takes. Move ${file} aside and run attest again to make it afresh; nothing written`,
+      );
+  }
+  const release = coreRelease();
+  const choice = until !== undefined ? { expires: until } : {};
+  const probe = attestationBody(ctx, g, reg, locks, { created: today, sequence: 1, release, ...choice });
+  // an envelope older than FRESH_DAYS is not unchanged (A6, A54): the door takes no list that old, so "already" would leave him
+  // a list nobody can send; the same choices make the next one, sequence one above, `previous`, `created` today
+  const stale = chained && ageDays(was.body.created, today) > FRESH_DAYS;
+  const same = chained && contentKey(was.body) === contentKey(probe.body) && !stale;
+  if (same) {
+    // nothing changed: this list is already the one on file, and nothing is read from custody or written
+    console.log(`already: nothing changed; the envelope on file stands (sequence ${was.body.sequence}, ${endText(was.body)}); nothing written`);
+    return;
+  }
+  const over = chained
+    ? { created: today, sequence: was.body.sequence + 1, previous: envelopeHash(was.body), release, ...choice }
+    : { created: today, sequence: 1, release, ...choice };
+  const { body, salts } = attestationBody(ctx, g, reg, locks, over);
   // attest writes no body its reader would refuse, so a refusal by the reader names a body another tool made
   const bp = bodyProblems(body, { parent });
   if (bp.length) throw refuse(`${[...new Set(bp.map((x) => x.reason))].join(', ')}: ${bp[0].detail}; nothing written`);
-  if (was && !sameBody(was.body, body))
-    throw refuse(
-      `${file} already exists with other content, a body this garden's files no longer make; nothing written`,
-    );
-  const { hex } = await readMaster(ctx, g);
+  const { hex } = await readMaster(ctx, g); // ONE read of custody for the whole set: every key below derives from it in memory
   for (const [slug, salt, b64] of salts)
     if (keyOf(hex, salt).b64 !== b64)
       throw refuse(`the key on file for ${slug} does not derive from this garden's salt; nothing signed`);
   const bytes = signedBytes(body);
+  const saltOf = new Map(salts.map(([, salt, , fp]) => [fp, salt]));
   const sig = (by, salt, fingerprint) => ({
     by,
     fingerprint,
     signature: signData(hex, salt, bytes).toString('base64'),
   });
+  // the root, the guardian and every shin, in the entries' order; his is `attest consent`'s alone and never made here
   const signatures = [
     sig('root', rootSalt(g.garden), body.garden['root-fingerprint']),
     sig('guardian', locks.agents[GUARDIAN].signing_salt, body.guardian.fingerprint),
+    ...body.shin.map((e) => sig('shin', saltOf.get(e.fingerprint), e.fingerprint)),
   ];
-  // his signature is kept when it is already there and holds over this body; it is never made here
-  const his = Array.isArray(was?.signatures) ? was.signatures.find((s) => s?.by === 'gardener') : null;
-  if (his && !envelopeProblems({ format: ATTESTATION, body, signatures: [...signatures, his] }, { parent }).length)
-    signatures.push(his);
   const text = jsonText({ format: ATTESTATION, body, signatures });
-  const late = publicMaterialProblems({ g, reg, doc: text, hex });
+  // `previous` is the SHA-256 of a public envelope, 64 hex by its nature (as the release record's sha256 is): the one value
+  // of the document that is not scanned for the shape of a master salt. It is computed from the envelope on file, never read
+  // from anywhere a salt could be.
+  const late = publicMaterialProblems({ g, reg, doc: text.replace(/("previous":\s*")[0-9a-f]{64}"/, '$1"'), hex });
   if (late.length) throw refuse(`${late[0].why}; nothing written`);
-  if (!was || fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text);
-  console.log(`attestation: ${file}  ${ATTESTATION}: no names; signed by the root and the guardian`);
+  if (chained) fs.writeFileSync(P.previous(ctx.pot), fs.readFileSync(file, 'utf8')); // what consent shows the old end date from
+  fs.writeFileSync(file, text);
+  const total = 3 + body.shin.length;
+  console.log(
+    `attestation: ${file}  ${ATTESTATION}: no names; sequence ${body.sequence}; signed by the root, the guardian and ${body.shin.length} shin (${signatures.length} of ${total})`,
+  );
+  if (chained)
+    console.log(
+      `renewed: ${body.expires ? `now ends ${body.expires}` : 'now has no end date'} (was ${endText(was.body)}); sequence ${body.sequence} replaces ${body.previous.slice(0, 8)}`,
+    );
+  if (stale && contentKey(was.body) === contentKey(body))
+    console.log(
+      `made afresh: the list on file was made on ${was.body.created}, ${ageDays(was.body.created, today)} days ago, and bon-sai.garden takes none older than ${FRESH_DAYS} days; this one says the same and is made today`,
+    );
+  console.log(`end date: ${body.expires ? `the list stands until ${body.expires}, UTC` : 'none'}`);
+  if (!body.expires) console.log(NO_END_DATE_COST);
+  console.log(END_DATE_LIMIT);
   console.log(`custody-tier: ${g['custody-tier']}${g['lab-preview'] ? '  (LAB PREVIEW)' : ''}`);
   console.log(
-    signatures.length === 3
-      ? 'the gardener has signed it: all three signatures'
-      : `awaiting the gardener: attest consent --pot ${ctx.pot}, at a terminal of his own; nothing is signed in his name here`,
+    `awaiting the gardener: attest consent --pot ${ctx.pot}, at a terminal of his own; nothing is signed in his name here`,
   );
-  console.log(
-    'not sent: attest sends nothing; attest consent offers the envelope once it carries all three signatures',
-  );
+  console.log('not sent: attest sends nothing; after attest consent, attest send is the one sender, and it needs no key');
 }
 
-/**
- * Spec §10: the gardener's own signature, the one act this arc guards. Only at an interactive terminal; the body shown
- * in plain words; signed only after he types the guardian's pair back; then all three checked, and the envelope offered
- * to the transport (unwired today: not sent).
- */
-async function cmdAttestConsent(ctx) {
-  const term = ctx.terminal;
-  if (!term.interactive)
-    throw refuse(
-      "attest consent is the gardener's own hand: it runs only at an interactive terminal (stdin and stdout), and a seat's shell is not one; nothing signed",
-    );
+/** The envelope on file, read for consent and send: not the form before 0.9.4, and the body this garden's files still make. */
+function envelopeForUse(ctx, what) {
   const g = garden(ctx);
   needRoot(g);
   const reg = readJson(P.registry(ctx.pot));
@@ -1351,11 +1653,27 @@ async function cmdAttestConsent(ctx) {
   const file = P.attestation(ctx.pot);
   const env = envelopeOnFile(file);
   if (!env) throw refuse(`no envelope at ${file}: run attest first`);
+  if (beforeSequence(env))
+    throw refuse(`${file} is the form before 0.9.4 (it has no sequence); run attest again, which makes it afresh, then ${what}; nothing done`);
   const locks = readLocks(ctx.pot);
-  const { body, parent } = attestationBody(ctx, g, reg, locks, env.body?.created);
-  if (!sameBody(env.body, body))
-    throw refuse(`${file} is not the body this garden's files make: run attest again; nothing signed`);
-  const ready = envelopeProblems(env, { parent, need: ['root', 'guardian'] });
+  const { body, parent } = attestationBody(ctx, g, reg, locks, overOf(env.body));
+  return { g, reg, file, env, locks, body, parent, same: sameBody(env.body, body) };
+}
+
+/**
+ * Spec §10: the gardener's own signature, the one act this arc guards. Only at an interactive terminal; the body shown
+ * in plain words, with the end date and, for a renewal, the old day and the new; signed only after he types the
+ * guardian's pair back; then every signature checked. It SENDS NOTHING: `attest send` is the one sender.
+ */
+async function cmdAttestConsent(ctx) {
+  const term = ctx.terminal;
+  if (!term.interactive)
+    throw refuse(
+      "attest consent is the gardener's own hand: it runs only at an interactive terminal (stdin and stdout), and a seat's shell is not one; nothing signed",
+    );
+  const { g, file, env, locks, body, parent, same } = envelopeForUse(ctx, 'attest consent');
+  if (!same) throw refuse(`${file} is not the body this garden's files make: run attest again; nothing signed`);
+  const ready = envelopeProblems(env, { parent, need: NEEDS_OF_ATTEST });
   if (ready.length) throw refuse(`${ready[0].reason}: ${ready[0].detail}; nothing signed`);
   if (!env.signatures.some((s) => s.by === 'gardener')) {
     const fp8 = (fp) => fp.slice(0, 8);
@@ -1369,7 +1687,46 @@ async function cmdAttestConsent(ctx) {
       `  shin       ${body.shin.length ? body.shin.map((s) => `${s.id} ${fp8(s.fingerprint)}`).join(', ') : 'none'}`,
     );
     term.say(`  custody    ${body['custody-tier']}${body['lab-preview'] ? '  (LAB PREVIEW)' : ''}`);
+    term.say(`  sequence   ${body.sequence}${body.previous ? `, replacing ${fp8(body.previous)}` : ', the first'}`);
+    term.say(`  end date   ${body.expires ? `the list stands until ${body.expires}, UTC` : 'none: this list never ends by itself'}`);
+    if (body.previous) {
+      let old = null;
+      try {
+        const prev = readJson(P.previous(ctx.pot));
+        if (prev?.body && envelopeHash(prev.body) === body.previous) old = prev.body;
+      } catch {
+        old = null;
+      }
+      if (!old) term.say('  renewal    the list it replaces is not on file here, so its end date cannot be shown');
+      else {
+        const from = old.expires ?? null;
+        const to = body.expires ?? null;
+        const moved =
+          from === to
+            ? 'unchanged'
+            : from === null
+              ? 'from no end date to a day'
+              : to === null
+                ? 'from a day to no end date'
+                : to > from
+                  ? 'later'
+                  : 'earlier';
+        term.say(`  renewal    was ${from ? `ends ${from}` : 'no end date'}; now ${to ? `ends ${to}` : 'no end date'}: ${moved}`);
+      }
+    }
+    if (!body.expires) term.say(NO_END_DATE_COST);
+    term.say(END_DATE_LIMIT);
     term.say('Your signature says: I invited this guardian into my garden.');
+    term.say(
+      "It sends nothing. `attest send` posts exactly this file, and nothing beside it, to bon-sai.garden, which keeps a copy and answers a stranger who holds a key's fingerprint that this is your garden's own word, passed on and not checked; `attest withdraw` has it deleted.",
+    );
+    const lockNow = lockSays(ctx.pot);
+    if (!lockNow.keyed)
+      term.say(
+        lockNow.open
+          ? "Note: this garden was planted before custom salts, so `attest send` will refuse it: a list of guessed names could be tested against its namespace and its kanji, and bon-sai.garden takes key lists only from gardens planted with their own salt secret. You may still sign: the signed list is what your garden's packages carry (`--keys bundle`)."
+          : `Note: \`attest send\` will refuse this garden: its lock does not say how its marks were made (${lockNow.why}), and the tool does not send what it cannot tell. You may still sign: the signed list is what your garden's packages carry (\`--keys bundle\`).`,
+      );
     const typed = String(
       (await term.ask("Type the guardian's pair, the first two kanji of their ID, to sign; anything else stops:")) ?? '',
     ).trim();
@@ -1379,19 +1736,115 @@ async function cmdAttestConsent(ctx) {
     const salt = locks.agents[g.gardener].signing_salt;
     if (keyOf(hex, salt).b64 !== body.gardener['public-key'])
       throw refuse(`the key on file for ${g.gardener} does not derive from this garden's salt; nothing signed`);
-    env.signatures.push({
+    // the file's order: root, guardian, gardener, then every shin
+    env.signatures.splice(2, 0, {
       by: 'gardener',
       fingerprint: body.gardener.fingerprint,
       signature: signData(hex, salt, signedBytes(body)).toString('base64'),
     });
   }
   const all = envelopeProblems(env, { parent });
-  if (all.length) throw refuse(`${all[0].reason}: ${all[0].detail}; not sent`);
+  if (all.length) throw refuse(`${all[0].reason}: ${all[0].detail}; not written`);
   const text = jsonText(env);
   if (fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text);
-  console.log(`attestation: ${file}  signed by the root, the guardian and the gardener`);
-  const sent = await ctx.transport.send([file]);
-  console.log(sent.sent ? `sent: ${sent.where}` : `not sent: ${sent.why}`);
+  console.log(`attestation: ${file}  signed by the root, the guardian, the gardener and ${body.shin.length} shin: all ${3 + body.shin.length} signatures`);
+  console.log(`not sent: consent sends nothing; attest send --pot ${ctx.pot} is the one sender`);
+}
+
+/**
+ * Spec §10, *Sending*: one POST of the file's exact bytes to the origin, no key and no touch, one attempt, no retry, no
+ * daemon. It refuses what must not go: fewer than `3 + shin.length` signatures, a body the reader refuses, a body this
+ * garden's files no longer make, a list already lapsed by the sender's own day. A receipt is kept only when believed.
+ */
+async function cmdAttestSend(ctx) {
+  await refuseUnlessKeyed(ctx);
+  const { file, env, body, parent, same } = envelopeForUse(ctx, 'attest send');
+  const shape = envelopeProblems(env, { parent, need: [] });
+  if (shape.length)
+    throw refuse(`${shape[0].reason}: ${shape[0].detail}; not sent. The reader refuses it; run attest again, then attest consent`);
+  const want = 3 + env.body.shin.length;
+  if (env.signatures.length < want) {
+    const lacking = envelopeProblems(env, { parent }).filter((p) => p.reason === 'signature-role').map((p) => p.detail);
+    const hisOnly = lacking.length === 1 && /gardener/.test(lacking[0]);
+    throw refuse(
+      `the envelope carries ${env.signatures.length} of ${want} signatures (${lacking.join('; ')}); not sent. ${hisOnly ? 'The gardener has not consented: attest consent' : 'Run attest, then attest consent'}`,
+    );
+  }
+  if (!same) throw refuse(`${file} is not the body this garden's files make; not sent. Run attest again, then attest consent`);
+  if (env.body.expires !== undefined && env.body.expires < ctx.today())
+    throw refuse(
+      `the list ended on ${env.body.expires}, before today (${ctx.today()}), and the door would refuse it; not sent. Renew it: attest --until <day>, then attest consent`,
+    );
+  const age = ageDays(env.body.created, ctx.today());
+  if (age > FRESH_DAYS)
+    throw refuse(
+      `the list was made on ${env.body.created}, ${age} days before today (${ctx.today()}); bon-sai.garden takes none older than ${FRESH_DAYS} days and would refuse it as stale; not sent. Make a new one: attest --until <day> or attest --no-end-date, then attest consent`,
+    );
+  const bytes = fs.readFileSync(file);
+  const expect = {
+    envelopeSha256: envelopeHash(env.body),
+    rootFingerprint: env.body.garden['root-fingerprint'],
+    sequence: env.body.sequence,
+  };
+  const r = await sendEnvelope(bytes, expect, ctx.callHome);
+  if (!r.ok) throw halt(`not sent: ${r.why}. Nothing was changed here; run attest send again when you wish`);
+  fs.writeFileSync(P.receipt(ctx.pot), jsonText(r.receipt));
+  console.log(
+    `sent: bon-sai.garden ${r.receipt.already === true ? 'already held' : 'took'} sequence ${r.receipt.sequence} on ${r.receipt.received_at.slice(0, 10)}; the receipt is kept at ${P.receipt(ctx.pot)}`,
+  );
+  console.log(`end date: ${endText(env.body)}`);
+}
+
+/**
+ * Spec §10, *Leaving*: the root's own signed note that this garden leaves the origin. It signs only as the root, names
+ * the envelope's hash, and refuses a headless run: a seat's shell is not the gardener's hand.
+ */
+async function cmdAttestWithdraw(ctx) {
+  const term = ctx.terminal;
+  if (!term.interactive)
+    throw refuse(
+      "attest withdraw is the gardener's own hand: it runs only at an interactive terminal (stdin and stdout), and a seat's shell is not one; nothing signed",
+    );
+  const { g, env, body, parent } = envelopeForUse(ctx, 'attest withdraw');
+  const shape = envelopeProblems(env, { parent, need: [] });
+  if (shape.length) throw refuse(`${shape[0].reason}: ${shape[0].detail}; nothing signed`);
+  const note = {
+    root_fingerprint: body.garden['root-fingerprint'],
+    garden: body.garden.id,
+    envelope_sha256: envelopeHash(env.body),
+    created: ctx.today(),
+  };
+  term.say('Withdraw this garden\'s key list from bon-sai.garden, in plain words:');
+  term.say(`  garden     ${body.garden.namespace}  ${body.garden.id}  root ${body.garden['root-fingerprint'].slice(0, 8)}`);
+  term.say(`  the list   sequence ${body.sequence}, ${note.envelope_sha256.slice(0, 8)}`);
+  term.say(
+    `After this, bon-sai.garden deletes your garden's key list, its keys, its ID and its name, and keeps one scrambled mark of the old list for at most ${FRESH_DAYS} days, so that a copy of it sent again is refused; then it deletes the mark too. A stranger who asks about any of your keys gets the same answer as for a key it never heard of. It reaches no package, no other copy and not our host's own recovery history of its records (the privacy notice says how long that is kept); the list at home is unchanged. Only the root signs this, and nobody can undo it but a new list.`,
+  );
+  const typed = String((await term.ask("Type the garden's three kanji to sign; anything else stops:")) ?? '').trim();
+  if (typed !== body.garden.namespace) throw refuse("what was typed is not this garden's namespace; nothing signed");
+  const { hex } = await readMaster(ctx, g);
+  if (keyOf(hex, rootSalt(g.garden)).b64 !== body.garden['root-public-key'])
+    throw refuse("the root key on file does not derive from this garden's salt; nothing signed");
+  const bytes = Buffer.from(`${WITHDRAWAL_FORMAT}\n${canonical(note)}`, 'utf8');
+  const doc = {
+    format: WITHDRAWAL_FORMAT,
+    body: note,
+    signature: {
+      by: 'root',
+      fingerprint: note.root_fingerprint,
+      signature: signData(hex, rootSalt(g.garden), bytes).toString('base64'),
+    },
+  };
+  const text = jsonText(doc);
+  fs.writeFileSync(P.withdrawal(ctx.pot), text);
+  console.log(`withdrawal: ${P.withdrawal(ctx.pot)}  signed by the root alone, naming ${note.envelope_sha256.slice(0, 8)}`);
+  const r = await sendWithdrawal(
+    Buffer.from(text),
+    { envelopeSha256: note.envelope_sha256, rootFingerprint: note.root_fingerprint },
+    ctx.callHome,
+  );
+  if (!r.ok) throw halt(`not sent: ${r.why}. The signed note is kept at ${P.withdrawal(ctx.pot)}; run attest withdraw again when you wish`);
+  console.log(`withdrawn: bon-sai.garden ${r.receipt.already === true ? 'had already taken' : 'took'} the note on ${r.receipt.received_at.slice(0, 10)}`);
 }
 
 // ── seal-staged: a commit's seals, with this garden's own keys (rt's spec §7; the move into core) ──
@@ -1704,8 +2157,12 @@ async function cmdCovenant(ctx, sub) {
   );
 }
 
-/** status's attest line: the envelope and how many of its three signatures it carries; the transport is open. */
-function attestStep(pot) {
+/**
+ * status's attest line, from the pot's files and the day alone, the network down (spec §10): the envelope, how many of
+ * its `3 + shin.length` signatures it carries, and the one place the end date is said, at home, to the gardener:
+ * `ends <day>`, `ends <day> · renewal due` in the last days of it, `lapsed <day>` after, or `no end date`.
+ */
+function attestStep(pot, today) {
   const env = readJson(P.attestation(pot));
   if (!env)
     return [
@@ -1715,15 +2172,69 @@ function attestStep(pot) {
         ? "only 0.2.0's retired form (garden-attestation.yaml): run attest again"
         : 'no attestation',
     ];
+  if (beforeSequence(env))
+    return ['attest', false, 'the form before 0.9.4 (no sequence, no end date): run attest again, it is made afresh'];
   const by = Array.isArray(env.signatures) ? env.signatures.map((s) => s?.by) : [];
+  const total = 3 + (Array.isArray(env.body?.shin) ? env.body.shin.length : 0);
+  const e = endState(env.body.expires, today);
+  const end =
+    e.state === 'none'
+      ? 'no end date'
+      : e.state === 'lapsed'
+        ? `lapsed ${env.body.expires}`
+        : `ends ${env.body.expires}${e.state === 'due' ? ' · renewal due' : ''}`;
   return [
     'attest',
     true,
-    `${by.length} of 3 signatures (${by.join(', ') || 'none'})${by.includes('gardener') ? '' : '; awaiting the gardener: attest consent'}; transport open`,
+    `sequence ${env.body.sequence} · ${by.length} of ${total} signatures${by.includes('gardener') ? '' : '; awaiting the gardener: attest consent'} · ${end}`,
   ];
 }
 
-function cmdStatus(ctx) {
+/**
+ * status's second line: what the origin holds of this envelope. The receipt is kept at home and believed only under the
+ * verifier key and for THIS envelope; the one question names the root's own fingerprint and nothing else, and its
+ * answer carries no date (the answer is binary, §10), so none is read from it.
+ */
+async function sentStep(ctx, pot) {
+  // an open garden is not sent, and the line says why beside it (A67); a keyed one says only `not sent`, as it did
+  const notSent = () => {
+    const says = lockSays(pot);
+    return says.keyed
+      ? 'not sent'
+      : `not sent (bon-sai.garden does not take this garden's list: ${says.open ? 'it was planted before custom salts' : 'its lock does not say how its marks were made'})`;
+  };
+  const env = readJson(P.attestation(pot));
+  if (!env || beforeSequence(env)) return ['sent', false, notSent()];
+  let rc = null;
+  try {
+    rc = readJson(P.receipt(pot));
+  } catch {
+    rc = null;
+  }
+  if (!rc) return ['sent', false, notSent()];
+  const root = env.body.garden['root-fingerprint'];
+  const adj = await adjudicateReceipt({
+    text: rc,
+    expect: { envelopeSha256: envelopeHash(env.body), rootFingerprint: root, sequence: env.body.sequence },
+    format: 'bonsai-garden-attestation-receipt/1',
+    pinnedKey: ctx.callHome.pinnedKey,
+  });
+  if (!adj.ok)
+    return [
+      'sent',
+      false,
+      adj.status === 'receipt-other-envelope'
+        ? 'not sent (the receipt on file is for an earlier list; this one has not been sent)'
+        : `not sent (the receipt on file is not believed: ${adj.reason})`,
+    ];
+  const q = await lookupFingerprint({ fingerprint: root, fetchImpl: ctx.callHome.fetchImpl, pinnedKey: ctx.callHome.pinnedKey });
+  if (q.status === 'relayed') return ['sent', true, `sent · relayed since ${adj.receipt.received_at.slice(0, 10)}`];
+  if (q.status === 'lapsed') return ['sent', false, 'sent · lapsed'];
+  if (q.status === 'miss') return ['sent', false, 'sent · withdrawn'];
+  return ['sent', false, `sent · not asked (bon-sai.garden did not answer: ${q.reason})`];
+}
+
+async function cmdStatus(ctx) {
   const pot = ctx.pot;
   const g = readJson(P.garden(pot));
   const line = (done, what, detail) => console.log(`${done ? '✓' : '·'} ${what.padEnd(10)} ${detail}`);
@@ -1757,9 +2268,13 @@ function cmdStatus(ctx) {
     ],
     ['derive', derived.length === slugs.length, derived.join(', ') || 'none'],
     ['seed', !!reg, reg ? `${reg.agents.length} entries` : 'no registry'],
-    attestStep(pot),
+    attestStep(pot, ctx.today()),
   ];
   for (const [w, d, x] of steps) line(d, w, x);
+  if (steps[steps.length - 1][1]) {
+    const [w, d, x] = await sentStep(ctx, pot);
+    line(d, w, x);
+  }
   const next = steps.find(([, d]) => !d);
   console.log(next ? `next: ${next[0]}` : 'the arc is complete');
 }
@@ -1797,6 +2312,9 @@ async function main(argv, deps = {}) {
     case 'identity':
       await cmdIdentity(ctx(), rest[0]);
       break;
+    case 'check-locks':
+      await cmdCheckLocks(ctx());
+      break;
     case 'check-pair':
       // no --pot needed, and no custody: the origin only, as the cli was handed it
       await cmdCheckPair({ f, pot: f.pot ? path.resolve(f.pot) : null, origin: deps.origin || makeOrigin() }, rest);
@@ -1814,7 +2332,7 @@ async function main(argv, deps = {}) {
       await cmdAttest(ctx(), rest[0]);
       break;
     case 'status':
-      cmdStatus(ctx());
+      await cmdStatus(ctx());
       break;
     case 'seal-staged':
       await cmdSealStaged(ctx());

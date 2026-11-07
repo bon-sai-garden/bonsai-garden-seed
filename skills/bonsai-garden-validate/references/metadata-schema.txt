@@ -223,6 +223,18 @@ For simple two-file organic relationships, both files list each other — no des
 
 The validator's `--strict-related` flag checks bidirectionality: every spoke's hub must list the spoke in return. Default mode emits warnings; `--strict-related` escalates to errors.
 
+### `origin` — the document this one was drafted from at its birth
+
+A list of ids, one-way: the document or documents this one was drafted from when it was made. It records descent, not a live link: the origin is never asked to point back, may have moved, been superseded or been archived since, and this document's content is its own from the moment it exists. Declared once, at birth, and not maintained afterwards; a later rewrite does not change where a document came from.
+
+**Type:** YAML list of ULIDs.
+
+**When to declare:** on a document that began as a copy or an adaptation of another (a kin's procedure drafted from a sibling's, a constitution's section lifted from a feedstock profile, a vessel's page generated from a template). Not for a file that merely cites another: that is prose, or `related`. Not for a replacement: that is `supersedes`. (The gardener, 2026-10-29: *"Let's use 'origin'"*; it replaces the prose field `copied-from`, which named a path and an author, with ids alone.)
+
+```yaml
+origin: [01HXVK2T8N4W3PQR5MFNC7BG8H]
+```
+
 ### `confidentiality` — release register
 
 The file's confidentiality class. Defaults to `workshop-internal` when absent.

@@ -119,7 +119,7 @@ PAGES = [
         None,
         "end",
         "Calling home",
-        "After the signing: public things go home, nothing else, and the walk is over.",
+        "The last act: one note goes home, with your yes and public things only, and then your guardian holds the door.",
         "01M48J5H272NA5YJ3J0NPW1RX1",
     ),
 ]

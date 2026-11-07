@@ -51,7 +51,7 @@ import { verifySignature } from './lib/derive-key.mjs';
  * platform's custody provider and never holding it beyond this call.
  *
  * @param {object} opts
- * @param {string} opts.agentSalt - the agent's signing salt, e.g. "bonsai-sign#587893"
+ * @param {string} opts.agentSalt - the agent's signing salt, e.g. "example-sign#123456"
  * @param {Buffer|string|function} opts.data - the bytes (or string) to sign, or a function
  *   (publicKeyHex) => bytes, for a payload that names the key it is signed under
  * @returns {Promise<{signature: string, publicKeyHex: string, fingerprint: string, custodyTier: string|null, platform: string}>}

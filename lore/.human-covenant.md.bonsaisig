@@ -4,9 +4,9 @@
   "signer": "zensai",
   "role": "owner",
   "fingerprint": "03801f1b5238186f88b4bd8853d629c4",
-  "timestamp": "2026-10-16T13:33:43Z",
+  "timestamp": "2026-10-29T15:37:39Z",
   "algorithm": "ed25519+blake2b512",
   "target": "lore/human-covenant.md",
-  "file-hash": "4c4207756bd2671e32dabb8866ebf102450d673fc8b4b0c25fa29c5df1d081d47e1a49d7374a1f28f12467354d88a56f87fdc20e90e98f6b76c97e620612af37",
-  "signature": "mwa/l77LpsXq+i20e3WeZBRzA8i5GuImIMNwJdavcsY9lRsxHojuuL6h8rjBKfhhmeCA/l47MX4zYPZDyRENBg=="
+  "file-hash": "394a7fd14390a9f2cd5caa9814a0171f8ef8f882f77745fae3b5f4474a81a79b07c933e389f02091101040dbcd6bdce7c7482c74e4ed322775c235743b327658",
+  "signature": "ZyltjRsjg/wMjIVrlyUUL9wgO7gp3QIsuTPmz5PCGo1CR2bpkxOpVkD174lIqlEI9hlnBqLpJfqpWftL3EhwBg=="
 }

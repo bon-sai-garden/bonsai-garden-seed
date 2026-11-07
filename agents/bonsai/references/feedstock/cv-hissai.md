@@ -5,8 +5,8 @@ type: feedstock-cv
 tended-by: bonsai
 author: hissai
 created: 2026-09-02
-updated: 2026-09-05
-version: 3.2.0
+updated: 2026-11-07
+version: 3.3.6-rc
 status: final
 for: bonsai
 sparring-partner: eisai
@@ -107,4 +107,4 @@ Without it, what meets the world is not Bonsai. It is what the world already exp
 
 ---
 
-**Version:** 3.2.0 (2026-09-02). 3.1.0: pronoun corrected ("His sparring partner"), em-dashes removed, frontmatter id/type/status/version corrected (Tasai). 3.2.0: title em-dash replaced with colon, h1 corrected to workshop convention (Tasai quality pass).
+**Version:** 3.3.5-rc (2026-11-02). 3.1.0: pronoun corrected ("His sparring partner"), em-dashes removed, frontmatter id/type/status/version corrected (Tasai). 3.2.0: title em-dash replaced with colon, h1 corrected to workshop convention (Tasai quality pass). 3.3.0-rc: the version line brought to the body's, on the gardener's round robin; no other change.

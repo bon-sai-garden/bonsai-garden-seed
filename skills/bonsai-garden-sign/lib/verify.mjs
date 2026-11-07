@@ -284,6 +284,25 @@ function potKey(pot, meta) {
 }
 
 /**
+ * The signer's key from a package's own key list (bundle-keys.mjs: `bundle` is what keyFor returned, the key out of the envelope
+ * with the gardener's pin already held to it); a verdict when the seal was not made with it. The fingerprint the seal carries
+ * is compared by the caller, as for every key source.
+ */
+function bundleKey(bundle, meta) {
+  if (meta.fingerprint !== bundle.key.fingerprint || meta.signer !== bundle.signer)
+    return {
+      verdict: {
+        status: 'bad-signature',
+        meta,
+        accepted: false,
+        reason: `the seal is by ${meta.signer} under ${meta.fingerprint}, and the key this package's list and pin gave is ${bundle.signer} under ${bundle.key.fingerprint}`,
+      },
+    };
+  meta._key_path = bundle.key.keyPath;
+  return { key: bundle.key };
+}
+
+/**
  * After the signature holds: what id the file carries, then what its bytes are. Shared by the local and the published
  * verdicts, which differ only in who vouches for the signature.
  *   id-mismatch  a file that carries its own id carries another one (or none). It is judged by its name in both
@@ -326,16 +345,16 @@ export function v2Tail(filePath, meta) {
  * address is carried, never checked (F-12). The fingerprint comes before the hash, as in v1 (the wrong-signer fixture
  * holds that order).
  */
-export function verifyV2Local(filePath, data, { root, pot } = {}) {
+export function verifyV2Local(filePath, data, { root, pot, bundle } = {}) {
   const meta = { ...data };
   const problem = v2SchemaProblem(data);
   if (problem) return { status: `bad-sidecar (${problem})`, meta, generation: 'v2' };
-  const { key, verdict } = pot ? potKey(pot, meta) : localKey(root, meta);
+  const { key, verdict } = bundle ? bundleKey(bundle, meta) : pot ? potKey(pot, meta) : localKey(root, meta);
   if (verdict) return { ...verdict, generation: 'v2' };
   if (data.fingerprint !== key.fingerprint) {
     return { status: 'bad-signature', meta, generation: 'v2', reason: "the fingerprint is not the signer's key" };
   }
-  const canon = pot ? null : registryFingerprint(root, data.signer); // a pot's registry was already held to its key file in loadPotKey
+  const canon = pot || bundle ? null : registryFingerprint(root, data.signer); // a pot's registry was already held to its key file in loadPotKey; a bundle's key is the envelope's, held to the pin
   if (canon && canon !== key.fingerprint) {
     return {
       status: 'bad-signature',
@@ -452,29 +471,30 @@ function retireSidecarName(v, located, policy) {
  * (retireV1); anything else is a bad sidecar. The one difference from the embedded
  * form: the hash is over the file's EXACT BYTES, frontmatter and all.
  */
-export function verifySidecarFile(filePath, { root, policy, pot } = {}) {
+export function verifySidecarFile(filePath, { root, policy, pot, bundle } = {}) {
   const located = locateSidecar(filePath);
   if (located.verdict) return located.verdict;
   const pol = policy || readSealPolicy();
   const refused = refusedOldName(located, pol);
   if (refused) return refused;
-  const raw = verifyLocatedLocal(filePath, located.sidecarPath, { root, policy: pol, pot });
+  const raw = verifyLocatedLocal(filePath, located.sidecarPath, { root, policy: pol, pot, bundle });
   let v = applyCustodyPolicy(raw, pol);
-  if (pot?.lab && v.status === CUSTODY_REFUSED) {
+  if ((pot?.lab || bundle?.lab) && v.status === CUSTODY_REFUSED) {
     // A declared rehearsal softens custody-fallback for ITS root only (core's seal-policy.json is untouched), and says so, every time.
+    // A package's own list that says `lab-preview: true` is the same declaration, signed by every key it lists, and the pin is the trust.
     const soft = applyCustodyPolicy(raw, { ...pol, 'custody-fallback': 'warn' });
     if (soft.status !== CUSTODY_REFUSED) v = { ...soft, labSoftened: true };
   }
   return retireSidecarName(v, located, pol);
 }
 
-function verifyLocatedLocal(filePath, sidecarPath, { root, policy, pot }) {
+function verifyLocatedLocal(filePath, sidecarPath, { root, policy, pot, bundle }) {
   const { data, error, missing } = readSidecar(sidecarPath);
   if (missing) return { status: 'no-sidecar', meta: null, sidecarPath };
   if (error) return { status: `bad-sidecar (${error})`, meta: null, sidecarPath };
   const gen = sidecarGeneration(data);
-  if (gen === 'v2') return { ...verifyV2Local(filePath, data, { root, pot }), sidecarPath };
-  if (gen === 'v1' && pot)
+  if (gen === 'v2') return { ...verifyV2Local(filePath, data, { root, pot, bundle }), sidecarPath };
+  if (gen === 'v1' && (pot || bundle))
     return { status: RETIRED_V1, meta: data, accepted: false, reason: RETIRED_V1_REASON, sidecarPath }; // a pot's only yes is pot-ok, for a v2 seal
   if (gen === 'v1') {
     const actualHash = blake2b512Hex(fs.readFileSync(filePath));

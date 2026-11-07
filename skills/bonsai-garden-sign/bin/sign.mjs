@@ -6,7 +6,7 @@
  * type: script
  * tended-by: mori-shin
  * created: 2026-09-13
- * updated: 2026-10-21
+ * updated: 2026-10-27
  * ---
  * `type: script` is a placeholder — pending Baisai's patterns.md proposal
  * (2026-09-13 review); see ../lib/derive-key.mjs's header for the full note.
@@ -25,7 +25,7 @@
  *     — signs the file's exact bytes, prints a JSON envelope shaped like
  *       the workshop's existing .bonsaisig sidecars (file/signer/algorithm/
  *       timestamp/file_hash/signature/public_key_hex/fingerprint).
- *       <salt> is the agent's own signing salt (e.g. "bonsai-sign#587893")
+ *       <salt> is the agent's own signing salt (e.g. "example-sign#123456")
  *       — the per-agent salt, not the master salt. Per the origin garden's own
  *       convention (see tools/keyring/setup.mjs's header), an agent's
  *       signing salt is the shareable half; it is not itself a secret.
@@ -43,7 +43,8 @@ import fs from 'node:fs';
 import { signPayload, verifyPayload, getCustodyStatus, bodyHash } from '../sign-service.mjs';
 import { assertNotEmbeddedFormat, hasEmbeddedSeal } from '../lib/document-format.mjs';
 import { resolveGardenRoot, assertFingerprintMatchesRegistry } from '../lib/garden-root.mjs';
-import { potTrust } from '../lib/pot-keys.mjs';
+import { potTrust, loadPins, potTrustPinned } from '../lib/pot-keys.mjs';
+import { loadBundle, keyFor } from '../lib/bundle-keys.mjs';
 import {
   verifyEmbeddedFile,
   verifySidecarFile,
@@ -185,8 +186,19 @@ async function cmdSeal(args) {
  */
 function keysMode(args) {
   const mode = args.keys === undefined ? 'published' : args.keys;
-  if (mode !== 'published' && mode !== 'garden' && mode !== 'pot') {
-    console.error(`--keys takes 'published' (the default), 'garden' or 'pot', not '${mode}'`);
+  if (mode !== 'published' && mode !== 'garden' && mode !== 'pot' && mode !== 'bundle') {
+    console.error(`--keys takes 'published' (the default), 'garden', 'pot' or 'bundle', not '${mode}'`);
+    process.exitCode = 2;
+    return null;
+  }
+  // `--keys bundle` is the same switch: the package is NAMED (the key is its own list's, the pin is the gardener's, in his home)
+  if (mode === 'bundle' && (typeof args.bundle !== 'string' || !args.bundle)) {
+    console.error('error: --keys bundle needs --bundle <package dir>: the package is named, never inferred from where the file sits');
+    process.exitCode = 2;
+    return null;
+  }
+  if (args.bundle !== undefined && mode !== 'bundle') {
+    console.error('error: --bundle <dir> needs --keys bundle: verifying against a package\'s own list is a switch you throw on purpose');
     process.exitCode = 2;
     return null;
   }
@@ -209,6 +221,12 @@ function keysMode(args) {
   }
   if (fp !== undefined && !(typeof fp === 'string' && /^[0-9a-f]{32}$/.test(fp))) {
     console.error("error: --expect-fp is the signer's 32-hex fingerprint");
+    process.exitCode = 2;
+    return null;
+  }
+  // `--pins <file>`: the gardener's pin file in place of --expect-fp, each seal pinned by its own signer (pot-keys.mjs, one reader)
+  if (args.pins !== undefined && (mode !== 'pot' || !args.pot || fp !== undefined || typeof args.pins !== 'string')) {
+    console.error('error: --pins needs --keys pot --pot <dir>, and takes the place of --expect-fp (not both)');
     process.exitCode = 2;
     return null;
   }
@@ -267,8 +285,8 @@ async function cmdVerify(args) {
 
   const mode = keysMode(args);
   if (!mode) return;
-  if (mode === 'pot') {
-    console.error("error: verifying against a pot is verify-sidecar's: --keys pot is not offered on verify");
+  if (mode === 'pot' || mode === 'bundle') {
+    console.error(`error: verifying against a ${mode === 'pot' ? 'pot' : "package's own list"} is verify-sidecar's: --keys ${mode} is not offered on verify`);
     process.exitCode = 2;
     return;
   }
@@ -359,15 +377,32 @@ function reportVerdict({ status, meta, open, reason, accepted, sealedAt, foundAt
 }
 
 /**
- * `verify-sidecar <file> --keys pot --pot <dir> [--expect-fp <fp32>]`: a pot vouching for its own files. A pot's yes is \`pot-ok\`, never \`ok\`
- * (our scripts match ^ok), and it names the root that vouched; a pot that is neither a declared rehearsal nor pinned is refused, naming both
- * ways out; a declared rehearsal softens custody-fallback for that root only and says so on every verify. Exit codes as sign.py's.
+ * `verify-sidecar <file> --keys pot --pot <dir> [--expect-fp <fp32> | --pins <file>]`: a pot vouching for its own files. A pot's yes is
+ * \`pot-ok\`, never \`ok\` (our scripts match ^ok), and it names the root that vouched; a pot that is neither a declared rehearsal nor
+ * pinned is refused, naming both ways out; a declared rehearsal softens custody-fallback for that root only and says so on every verify.
+ * With --pins the seal's own signer chooses the pin from the gardener's file (potTrustPinned, the one rule). Exit codes as sign.py's.
  */
 function verifyInPot(file, args) {
   let pot;
   try {
-    pot = potTrust(args.pot, args['expect-fp'] || null);
+    if (args.pins !== undefined) {
+      const pins = loadPins(args.pins);
+      const sc = findSidecar(file);
+      let signer = null;
+      if (sc.status === 'ok') {
+        try {
+          signer = JSON.parse(fs.readFileSync(sc.path, 'utf8')).signer ?? null;
+        } catch {
+          signer = null; // an unreadable seal names no signer: no pin, refused below
+        }
+      }
+      pot = potTrustPinned(args.pot, pins, signer, args.pins);
+    } else pot = potTrust(args.pot, args['expect-fp'] || null);
   } catch (err) {
+    if (err.code === 'NOT_A_PIN_FILE') {
+      console.error(`error: --pins ${err.message}`);
+      return 2;
+    }
     if (err.code === 'POT_UNTRUSTED') {
       console.log(`FAIL     ${file}  [pot-untrusted]`);
       console.log(`  why: ${err.message}`);
@@ -387,6 +422,56 @@ function verifyInPot(file, args) {
   const m = result.meta || {};
   console.log(`pot-ok  ${file}  keys: pot ${pot.dir}${result.moved ? `  sealed at ${result.sealedAt}` : ''}`);
   if (result.labSoftened) console.log('pot-ok (lab-preview: custody software-fallback accepted)');
+  if (result.sidecarPath) console.log(`  sidecar:     ${result.sidecarPath}`);
+  console.log(`  signer:      ${m.signer || '?'}`);
+  if (m.role) console.log(`  sealed as:   ${m.role}: ${m.signer}`);
+  if (m.custody) console.log(`  custody:     ${m.custody}`);
+  console.log(`  fingerprint: ${m.fingerprint || '?'}`);
+  console.log(`  timestamp:   ${m.timestamp || '?'}`);
+  return 0;
+}
+
+/**
+ * `verify-sidecar <file> --keys bundle --bundle <package dir>`: a package's own list of keys, under the gardener's pin (bundle-keys.mjs;
+ * spec-gardeners-keys §11). Its yes is `garden-ok`, never `ok` and never `pot-ok`: the key is from the package's own envelope, and the
+ * trust is the pin in his home. Refusals, each by its word: [no-bundle] [envelope-refused] [bundle-key-absent] [bundle-untrusted]
+ * [pin-mismatch]. No network, no clock. Exit codes as sign.py's.
+ */
+function verifyInBundle(file, args) {
+  let bundle;
+  try {
+    const sc = findSidecar(file);
+    let claim = {};
+    if (sc.status === 'ok') {
+      try {
+        claim = JSON.parse(fs.readFileSync(sc.path, 'utf8'));
+      } catch {
+        claim = {};
+      }
+    }
+    const b = loadBundle(args.bundle);
+    const k = keyFor(b, { signer: claim.signer, fp: claim.fingerprint });
+    bundle = { key: k, signer: claim.signer, lab: b.body['lab-preview'] === true, garden: b.garden };
+  } catch (err) {
+    if (err.bundleStatus) {
+      console.log(`FAIL     ${file}  [${err.bundleStatus}]`);
+      console.log(`  why: ${err.message}`);
+      return 1;
+    }
+    console.error(`error: ${err.message}`);
+    return 2;
+  }
+  let result;
+  try {
+    result = verifySidecarFile(file, { bundle });
+  } catch (err) {
+    console.error(`error verifying sidecar for ${file}: ${err.message}`);
+    return 1;
+  }
+  if (result.status !== 'ok') return reportVerdict({ ...result, accepted: false }, file, result.sidecarPath); // a bundle's only yes is garden-ok
+  const m = result.meta || {};
+  console.log(`garden-ok  ${file}  keys: bundle ${bundle.garden} (pinned)${result.moved ? `  sealed at ${result.sealedAt}` : ''}`);
+  if (result.labSoftened) console.log('garden-ok (lab-preview: custody software-fallback accepted)');
   if (result.sidecarPath) console.log(`  sidecar:     ${result.sidecarPath}`);
   console.log(`  signer:      ${m.signer || '?'}`);
   if (m.role) console.log(`  sealed as:   ${m.role}: ${m.signer}`);
@@ -417,6 +502,10 @@ async function cmdVerifySidecar(args) {
   if (!mode) return;
   if (mode === 'pot') {
     process.exitCode = verifyInPot(file, args);
+    return;
+  }
+  if (mode === 'bundle') {
+    process.exitCode = verifyInBundle(file, args);
     return;
   }
   let result;
@@ -598,7 +687,8 @@ const USAGE = [
   '                   embedded block, then sign-sidecar',
   '    sign-verify    --agent-salt <s> --file <p.md> --as <slug>   seal, then verify it',
   '    verify-sidecar --file <p> [--keys published|garden]',
-  '    verify-sidecar --file <p> --keys pot --pot <dir> [--expect-fp <fp32>]   a pot vouching for its own files: reads pot-ok, never ok',
+  '    verify-sidecar --file <p> --keys pot --pot <dir> [--expect-fp <fp32> | --pins <file>]   a pot vouching for its own files: reads pot-ok, never ok',
+  "    verify-sidecar --file <p> --keys bundle --bundle <package dir>   a package's own key list under the gardener's pin (~/.bonsai-garden/pins): reads garden-ok, never ok",
   '    verify         --file <p> [--keys published|garden]   the sidecar if there is one,',
   '                   else the retired embedded block (reads retired-v1)',
   '',
@@ -614,7 +704,8 @@ const USAGE = [
   '  --keys published (default)  bon-sai.garden/verify answers, signed; unreachable is a FAIL',
   '  --keys garden                the signer key from a garden checkout; named, never a fallback',
   '  --keys pot --pot <dir>       the signer key from a NAMED pot: trusted only if its garden.json says lab-preview: true or the signer is pinned',
-  "                               with --expect-fp; the registry fingerprint must be the key file's; a lab-preview pot softens custody-fallback for that root only",
+  "                               with --expect-fp, or with --pins <file> (the gardener's pin file, {\"pins\": {slug: fp32}}, each seal pinned by its own",
+  "                               signer); the registry fingerprint must be the key file's; a lab-preview pot softens custody-fallback for that root only",
   '',
   '  NOT PORTED from tools/sign.py (the porting plan records the caller evidence):',
   '    unsign · info · verify-response   — no live caller found',

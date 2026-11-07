@@ -4,7 +4,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-10
-// updated: 2026-10-21
+// updated: 2026-10-31
 // ---
 //
 // test-support.mjs — TEST SUPPORT, never imported by anything a gardener runs. Used by
@@ -27,8 +27,14 @@
 // test-fake-origin.mjs's failure modes (unreachable, rejected, forged, ...); unset, it vouches.
 //
 // `seedPot` takes `shin` as one slug, a list of slugs (each its own pair), or null for a garden with none. The generated
-// entry reads two more variables, test material only: KEYS_TEST_TERMINAL (a file of the lines `attest consent` is typed,
-// passed in process as deps.terminal) and KEYS_TEST_TRANSPORT_LOG (deps.transport, which logs what it was offered).
+// entry reads more variables, test material only: KEYS_TEST_TERMINAL (a file of the lines `attest consent` is typed,
+// passed in process as deps.terminal), KEYS_TEST_TODAY (deps.today: the day, never the machine's), and the FAKE DOOR
+// (0.9.4): deps.fetchImpl answers the call home's three requests in process, keeps every one of them whole in door.log,
+// and signs its answers under the world's THROWAWAY verifier key (deps.pinnedKey). KEYS_TEST_DOOR picks what POST
+// /attest answers (ok · unsigned · other-key · no-format · other-envelope · 404 · refused · timeout · refuse), and
+// KEYS_TEST_LOOKUP what POST /verify {fingerprint} answers (door: from what the door was sent · relayed · lapsed ·
+// miss · down · with-until · with-created · with-garden · with-kind · no-holder · bad-holder · no-echo · other-echo · unsigned); KEYS_TEST_DOOR_NOW is the door's own clock. KEYS_TEST_GET_LOG (deps.custodyTap)
+// appends a line for every read of the master from custody: the count of touches.
 //
 // `release` (2026-10-21, spec-gardeners-keys 0.7.0 §6.4 point 3): the copy's root also carries SEED-MANIFEST.json over
 // every file of the three skills, sealed owner by a THROWAWAY key under the writer slug `baisai` that the fake site
@@ -160,9 +166,91 @@ if (process.env.KEYS_TEST_TERMINAL) {
   const lines = fs.readFileSync(process.env.KEYS_TEST_TERMINAL, 'utf8').split('\\n');
   deps.terminal = { interactive: true, say: (l) => console.log(l), ask: async (q) => { console.log(q); return lines.shift() ?? ''; } };
 }
-if (process.env.KEYS_TEST_TRANSPORT_LOG) {
-  // the call home's transport, in process: it logs what it was offered and keeps it
-  deps.transport = { name: 'test', send: async (paths) => { fs.appendFileSync(process.env.KEYS_TEST_TRANSPORT_LOG, 'SEND ' + paths.join(' ') + '\\n'); return { sent: false, where: null, why: 'the test transport keeps it' }; } };
+if (process.env.KEYS_TEST_TODAY) deps.today = () => process.env.KEYS_TEST_TODAY;
+if (process.env.KEYS_TEST_GET_LOG) deps.custodyTap = (name) => fs.appendFileSync(process.env.KEYS_TEST_GET_LOG, name + '\\n');
+{
+  // THE FAKE DOOR: the origin's /attest, /attest/withdraw and /verify {fingerprint}, in process. It keeps each request
+  // WHOLE (method, url, the headers as passed, the body's bytes) and answers signed under the throwaway verifier key.
+  const DOORLOG = ${JSON.stringify(path.join(dir, 'door.log'))};
+  const STORE = ${JSON.stringify(path.join(dir, 'door-store.json'))};
+  const NOW = process.env.KEYS_TEST_DOOR_NOW || '2026-10-30T10:00:00Z';
+  const other = crypto.generateKeyPairSync('ed25519');
+  const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+  // its own canonical form: sorted keys, strings, integers, booleans, arrays; not core's, so a fault in core's is seen
+  const canon = (v) => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v);
+  const sign = (obj, key = verifier.privateKey) => ({ ...obj, response_sig: crypto.sign(null, Buffer.from(canonicalAnswer(obj)), key).toString('base64') });
+  const store = () => fs.existsSync(STORE) ? JSON.parse(fs.readFileSync(STORE, 'utf8')) : { roots: {} };
+  const reply = (status, body) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  deps.pinnedKey = cfg.verifierPub;
+  deps.fetchImpl = async (url, init) => {
+    const bytes = Buffer.from(init.body);
+    fs.appendFileSync(DOORLOG, JSON.stringify({ method: init.method, url, headers: init.headers, body: bytes.toString('base64') }) + '\\n');
+    const path = new URL(url).pathname;
+    const mode = process.env.KEYS_TEST_DOOR || 'ok';
+    if (path === '/verify') {
+      const lookup = process.env.KEYS_TEST_LOOKUP || 'door';
+      const fp = JSON.parse(bytes.toString('utf8')).fingerprint;
+      if (lookup === 'down') throw new TypeError('fetch failed');
+      const root = store().roots[fp];
+      const lapsed = root && root.expires && root.expires < NOW.slice(0, 10);
+      if (lookup === 'miss' || (lookup === 'door' && (!root || root.withdrawn))) return reply(200, { ok: false });
+      // a signed answer echoes the fingerprint asked, so that it cannot be carried to another question (spec §10)
+      if (lookup === 'lapsed' || (lookup === 'door' && lapsed)) return reply(200, sign({ ok: false, lapsed: true, fingerprint: fp }));
+      // 0.9.7 (his Q13): a relayed key says whether its garden lists it as its gardener's, a shin's or the garden's own; the asked key is the root's own
+      const relayed = { root: fp, namespace: '木水庭', custody: 'software-fallback', 'lab-preview': true, holder: 'garden' };
+      const stray = { 'with-until': { until: '2027-09-17' }, 'with-created': { created: '2026-10-30' }, 'with-garden': { garden: 'G' } }[lookup];
+      const rel = lookup === 'no-holder' ? (({ holder: _h, ...rest }) => rest)(relayed) : lookup === 'bad-holder' ? { ...relayed, holder: 'guardian' } : stray ? { ...relayed, ...stray } : relayed;
+      const answer = { ok: true, slug: '', kanji: '', identity: '木水山川', fingerprint: lookup === 'other-echo' ? 'b'.repeat(32) : fp, relayed: rel, ...(lookup === 'with-kind' ? { kind: 'shin' } : {}) };
+      if (lookup === 'no-echo') delete answer.fingerprint;
+      return reply(200, lookup === 'unsigned' ? answer : sign(answer));
+    }
+    if (mode === 'refused') { const e = new TypeError('fetch failed'); e.cause = { code: 'ECONNREFUSED' }; throw e; }
+    if (mode === 'timeout') { const e = new Error('The operation was aborted due to timeout'); e.name = 'TimeoutError'; throw e; }
+    if (mode === '404') return reply(404, 'not found');
+    if (mode === 'refuse') return reply(200, { ok: false });
+    if (path === '/attest/withdraw') {
+      const doc = JSON.parse(bytes.toString('utf8'));
+      const root = store().roots[doc.body.root_fingerprint];
+      if (!root || root.hash !== doc.body.envelope_sha256) return reply(200, { ok: false });
+      root.withdrawn = true;
+      const st = store(); st.roots[doc.body.root_fingerprint] = root; fs.writeFileSync(STORE, JSON.stringify(st));
+      return reply(200, sign({ format: 'bonsai-garden-withdrawal-receipt/1', ok: true, envelope_sha256: doc.body.envelope_sha256, root_fingerprint: doc.body.root_fingerprint, received_at: NOW }));
+    }
+    const env = JSON.parse(bytes.toString('utf8'));
+    const hash = sha(Buffer.from('bonsai-garden-attestation/1\\n' + canon(env.body)));
+    const fp = env.body.garden['root-fingerprint'];
+    const st = store();
+    const already = st.roots[fp]?.hash === hash;
+    st.roots[fp] = { hash, sequence: env.body.sequence, expires: env.body.expires, garden: env.body.garden.id, withdrawn: false };
+    fs.writeFileSync(STORE, JSON.stringify(st));
+    const rc = { format: 'bonsai-garden-attestation-receipt/1', ok: true, envelope_sha256: mode === 'other-envelope' ? sha(Buffer.from('another')) : hash, root_fingerprint: fp, sequence: env.body.sequence, received_at: NOW, ...(already ? { already: true } : {}) };
+    if (mode === 'no-format') delete rc.format;
+    if (mode === 'unsigned') return reply(200, rc);
+    return reply(200, sign(rc, mode === 'other-key' ? other.privateKey : verifier.privateKey));
+  };
+}
+if (process.env.KEYS_TEST_REAL_SALT_SECRET && process.env.KEYS_TEST_SIGMA_LOG) {
+  // THE REAL DERIVATION, WRAPPED (Mori-shin's patch, 2026-10-31): the derivation itself, and only its output logged to the same
+  // file the stand-in logs to, so K9 and its two planted-leak rows have a secret to look for and hold under KEYED_TEST_REAL=1
+  // with no stand-in. Without this a run with no stand-in logs no secret and K9 searches for nothing (0 of 3 rows could hold).
+  const real = (await import(${JSON.stringify(path.join(signLib, 'derive-key.mjs'))})).deriveSaltSecret;
+  deps.deriveSaltSecret = (masterHex, garden) => {
+    const s = real(masterHex, garden);
+    fs.appendFileSync(process.env.KEYS_TEST_SIGMA_LOG, s.toString('hex') + '\\n');
+    return s;
+  };
+}
+if (!process.env.KEYS_TEST_REAL_SALT_SECRET) {
+  // A STAND-IN, NOT THE DERIVATION (spec 6.7: deriveSaltSecret is Mori-shin's, in derive-key.mjs). Until hers is there the
+  // binary refuses to derive the salt secret, so a suite that plants a keyed garden is handed this, in process only, as
+  // the fake origin is: never a flag, a file or the environment. It differs per master salt and per garden and is
+  // nothing else. KEYS_TEST_REAL_SALT_SECRET=1 leaves it out, and the run is the real derivation's or nothing. KEYS_TEST_SIGMA_LOG
+  // is test-keyed-marks.mjs's: the secret the stand-in handed out, so that K9 knows what to look for everywhere else.
+  deps.deriveSaltSecret = (masterHex, garden) => {
+    const s = crypto.createHash('sha256').update('STAND-IN, NOT THE DERIVATION\\0' + masterHex + '\\0' + garden).digest();
+    if (process.env.KEYS_TEST_SIGMA_LOG) fs.appendFileSync(process.env.KEYS_TEST_SIGMA_LOG, s.toString('hex') + '\\n');
+    return s;
+  };
 }
 if (process.env.RT_TEST_FETCH_DIR) {
   // install-runtime's download path, served from a local directory: URL basename -> file there
@@ -254,12 +342,12 @@ await cli(process.argv.slice(2), deps);
    */
   const seedPot = async (
     pot,
-    { name = 'marta', gardener = 'ana', shin = 'kiko', attest = true, fpAttests = '1' } = {},
+    { name = 'marta', gardener = 'ana', shin = 'kiko', attest = true, fpAttests = '1', endDate = null, env = {} } = {},
   ) => {
     const shins = shin == null ? [] : [].concat(shin); // a slug, a list of slugs, or null for none
     const steps = [];
     const step = (what, args, input = pp(PASS)) => {
-      const r = run(args, { input });
+      const r = run(args, { input, env });
       steps.push([what, r]);
       if (r.code !== 0)
         throw new Error(`${what} exited ${r.code}: ${(r.stderr || r.stdout).trim().split('\n').slice(-2).join(' | ')}`);
@@ -316,13 +404,27 @@ await cli(process.argv.slice(2), deps);
     for (const slug of [name, gardener, 'bonsai-shin', ...shins])
       step(`derive ${slug}`, ['derive', slug, '--pot', pot, ...B]);
     step('seed', ['seed', '--pot', pot, '--bonsai-entry', await bonsaiEntry(), ...B]);
-    if (attest) step('attest', ['attest', '--pot', pot, ...B]);
+    if (attest) step('attest', ['attest', '--pot', pot, ...(endDate ? ['--until', endDate] : ['--no-end-date']), ...B]);
     return { steps, exportFile: exp, name, gardener, shin };
   };
   /** Every request the fake site was sent, as sent: what a stranger's tool told bon-sai.garden. */
   const siteBodies = () => {
     const f = path.join(dir, 'site-bodies.log');
     return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean) : [];
+  };
+  /** Every request the fake door was sent, whole: { method, url, headers, body: Buffer }. */
+  const doorRequests = () => {
+    const f = path.join(dir, 'door.log');
+    return fs.existsSync(f)
+      ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => {
+          const r = JSON.parse(l);
+          return { ...r, body: Buffer.from(r.body, 'base64') };
+        })
+      : [];
+  };
+  const doorStore = () => {
+    const f = path.join(dir, 'door-store.json');
+    return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : { roots: {} };
   };
   const siteAsked = () => {
     const lines = fs.existsSync(siteLog) ? fs.readFileSync(siteLog, 'utf8').split('\n').filter(Boolean) : [];
@@ -346,6 +448,8 @@ await cli(process.argv.slice(2), deps);
     bonsaiEntry,
     siteAsked,
     siteBodies,
+    doorRequests,
+    doorStore,
     manifest,
     resealManifest,
     log,

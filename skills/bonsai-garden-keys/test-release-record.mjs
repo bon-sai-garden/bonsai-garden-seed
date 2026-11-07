@@ -4,7 +4,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-21
-// updated: 2026-10-21
+// updated: 2026-10-31
 // ---
 //
 // test-release-record.mjs — the rows of spec-gardeners-keys.md 0.7.0's §6.4 table that need the whole arc, run as a
@@ -154,13 +154,17 @@ await t('a-record-re-sealed-by-another-key-is-refused-before-the-lock', async ()
   const n0 = asks().length;
   const cand = identity(pot, 'ana', pairOf(21, 70), ['--candidates']);
   const lock = identity(pot, 'ana', pairOf(21, 70));
+  // since spec 6.7 a keyed garden's identity reads custody once in EVERY form, --candidates included, for the salt secret, so
+  // point 5 (i) holds for it as for the lock: neither takes the record on the root's seal alone (the candidates were a free
+  // line before, and took it)
   return [
-    cand.code === 0 &&
+    cand.code === 2 &&
+      /not under the root key custody gives/.test(cand.stderr) &&
       lock.code === 2 &&
       /not under the root key custody gives/.test(lock.stderr) &&
       locks(pot) === before &&
       since(n0).length === 0,
-    `candidates ${cand.code} · lock ${out(lock)}; asked ${since(n0).length}`,
+    `candidates ${out(cand)} · lock ${out(lock)}; asked ${since(n0).length}`,
   ];
 });
 

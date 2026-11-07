@@ -5,7 +5,7 @@
 # type: script
 # tended-by: tasai
 # created: 2026-10-16
-# updated: 2026-10-25
+# updated: 2026-10-31
 # ---
 """text-card.py: a kin's greeting as a text card.
 
@@ -43,7 +43,12 @@ columns wide in a terminal but not always in a chat font, so a right-hand border
 Every value is a flag the kin's seat filled from what they loaded or ran this turn; nothing here is looked up but the kin's own
 name, kanji, fingerprint and accent. One check is not a flag: the full fingerprint is earned by --sealed-file, run through
 fill-greeting.py's one check (core's verifier against the published keys, all 32 hex against the registry's), and a
-typed --fullfp pass is refused (the gardener, 2026-10-24).
+typed --fullfp pass is refused (the gardener, 2026-10-24). A newborn's body, sealed by the roster's guardian as
+custodian while the roster says the kin is forming, is `held` (the gardener, 2026-10-25): not amber, one plain line in
+his words with the guardian's registry name, the same line fill-greeting.py draws; a typed --fullfp held is refused too. A package
+checked against its own garden's list of keys under the gardener's pin (`--keys bundle --bundle <package dir>`) reads `garden-ok`, a
+held yes of the same kind: one plain line (*My keys are my garden's own list, pinned by my gardener; nobody outside has checked it.*,
+the gardener's choice of 2026-10-31), earned here and never typed; a --fullfp garden-ok is refused too (B10-66).
 
   --registry      the garden's agents/registry.json; omitted, `$BONSAI_GARDEN/agents/registry.json`.
   --locked-salts  the garden's locked-salts file (JSON, `agents.<slug>`). The whole file is parsed; only the two
@@ -154,12 +159,19 @@ def read_json(path, what):
         return refuse(f"cannot read the {what} {path}: {e}")
 
 
-def find_kin(path, slug):
+def find_rows(path):
+    """The registry's rows, the roster at hand: the kin's own row is drawn from it, and the kin's guardian is read from
+    it for a held body (fill-greeting.py's guardian_of)."""
     reg = read_json(path, "registry")
     agents = reg.get("agents") or reg.get("members") if isinstance(reg, dict) else reg
     agents = list(agents.values()) if isinstance(agents, dict) else agents
     if not isinstance(agents, list):
         refuse(f"{path} holds no list of agents")
+    return agents
+
+
+def find_kin(path, slug, rows=None):
+    agents = rows if rows is not None else find_rows(path)
     kin = next((x for x in agents if isinstance(x, dict) and x.get("slug") == slug), None)
     return kin or refuse(f"no {slug!r} in the registry {path}: refusing to draw a card for a kin it does not know")
 
@@ -201,23 +213,33 @@ def main():
     fg = loud_words()
     for k in ("integrity", "identity", "files", "alive"):
         ap.add_argument(f"--{k}", choices=fg.STATES, default=fg.default_state(k))
-    ap.add_argument("--fullfp", choices=fg.STATES, default=None, help="fail or missing on the caller's word; a pass is earned by --sealed-file")
+    ap.add_argument("--fullfp", choices=fg.FULLFP_STATES, default=None, help="fail or missing on the caller's word; a pass, held or garden-ok is earned by --sealed-file")
     ap.add_argument("--sealed-file", default="", help="the kin's own sealed file; the full fingerprint is checked on it (fill-greeting.py)")
+    ap.add_argument("--keys", default="published", help="published (the default), pot (the pot route, with --pot and the gardener's pin), or bundle (the package's own garden list, with --bundle, under the gardener's pin in his home; fill-greeting.py)")
+    ap.add_argument("--bundle", default="", metavar="DIR", help="with --keys bundle: the NAMED package whose own garden list is the key source, never inferred")
+    ap.add_argument("--pot", default="", metavar="DIR", help="with --keys pot: the NAMED pot, never inferred")
+    ap.add_argument("--expect-fp", dest="expect_fp", default=None, metavar="FP32", help="with --keys pot --pot: the gardener's pin for one signer")
+    ap.add_argument("--pins", default="", metavar="FILE", help="with --keys pot --pot, in place of --expect-fp: the gardener's pin file")
     ap.add_argument("--mcp-state", choices=("ok", "warn"), default="ok")
     ap.add_argument("--skill-state", choices=("ok", "warn"), default="ok")
     ap.add_argument("--said", action="append", default=[], metavar="CHECK=TEXT", help="what a check that did not pass said")
     ap.add_argument("--plain", action="store_true")
     a = ap.parse_args()
     states = {"integrity": a.integrity, "identity": a.identity, "files": a.files, "alive": a.alive}
-    try:  # the caller's words first: a typed fullfp pass stops here
+    try:  # the caller's words first: a typed fullfp pass stops here, and so does a key source the verifier would refuse
         fg.check_states({**states, "fullfp": a.fullfp or fg.default_state("fullfp")})
+        fg.pot_flags(a.keys, a.pot, a.expect_fp, a.pins, a.bundle)
         said = fg.parse_said(a.said)
     except ValueError as e:
         refuse(str(e))
 
-    kin = find_kin(registry_path(a.registry), a.slug)
-    try:  # the full fingerprint, earned by the filler's one check, or the caller's fail/missing
-        states["fullfp"], fullfp_said, earned = fg.resolve_fullfp(a.fullfp, a.sealed_file, a.slug, kin.get("fingerprint") or "")
+    rows = find_rows(registry_path(a.registry))
+    kin = find_kin(registry_path(a.registry), a.slug, rows)
+    guardian = fg.guardian_of(rows, a.slug)  # the roster's one guardian, for a forming kin; else None, nothing held
+    try:  # the full fingerprint, earned by the filler's one check (a pass, or held), or the caller's fail/missing
+        states["fullfp"], fullfp_said, earned = fg.resolve_fullfp(
+            a.fullfp, a.sealed_file, a.slug, kin.get("fingerprint") or "", rows=rows, keys=a.keys, pot=a.pot, expect_fp=a.expect_fp, pins=a.pins, bundle=a.bundle
+        )
         fg.check_states(states, earned)
     except ValueError as e:
         refuse(str(e))
@@ -266,6 +288,9 @@ def main():
     if loud:  # black on garden amber: kanji in it stay black, one of the four
         line = "▲ " + " · ".join(loud)
         out.insert(0, line if a.plain else c(f" {line} ", BLACK, bold=True, bg=AMBER))
+    held = fg.held_line(states, guardian[2] if guardian else "")
+    if held:  # a held body, or a package checked against its own garden's list (garden-ok): one plain line, under the loud line when one is loud, never amber
+        out.insert(1 if loud else 0, " " + held)
 
     when = a.at_local or clock(a.tz)
     env = " · ".join(x for x in (a.host, a.harness, a.model) if x)

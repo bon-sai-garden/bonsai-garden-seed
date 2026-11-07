@@ -47,8 +47,18 @@
 
 import { webcrypto, createHash } from 'node:crypto';
 import { V2_FORMAT, v2Payload, v2SchemaProblem } from './seal-v2.mjs';
+import { HOLDERS } from './attestation-reader.mjs';
 
 export const PUBLISHED_VERIFY_URL = 'https://bon-sai.garden/verify';
+
+/**
+ * Where a garden's key list is sent (spec-gardeners-keys §10, *Sending*, 0.9.4), and where its withdrawal is. Beside the
+ * verify address on purpose: this is the one file that pins the origin, and no flag, file or environment variable moves
+ * either constant. `lookupFingerprint` below is the one function that takes an address as an argument (the seam the
+ * later reading elsewhere needs); these two are what a send and a withdrawal use, and nothing else.
+ */
+export const PUBLISHED_ATTEST_URL = 'https://bon-sai.garden/attest';
+export const PUBLISHED_WITHDRAW_URL = 'https://bon-sai.garden/attest/withdraw';
 
 /**
  * The workshop verifier key: base64, raw 32 bytes. The same value the site's
@@ -66,7 +76,7 @@ export function canonicalAnswer(obj) {
   return JSON.stringify(sorted);
 }
 
-async function answerSigHolds(answer, pinnedB64) {
+export async function answerSigHolds(answer, pinnedB64) {
   if (typeof answer.response_sig !== 'string') return false;
   try {
     const pk = await webcrypto.subtle.importKey('raw', Buffer.from(pinnedB64, 'base64'), { name: 'Ed25519' }, false, [
@@ -95,6 +105,7 @@ async function askSite(body, { fetchImpl, pinnedKey, url }) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      redirect: 'error', // never followed: the address is the constant's, and a redirect would send the bytes on to a host it never named
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (err) {
@@ -224,4 +235,157 @@ export async function adjudicatePublishedV2({
   if (a.role !== data.role)
     return say('answer-malformed', `${url} read the role as '${a.role}', the seal says '${data.role}'`);
   return say('signature-vouched');
+}
+
+// ── the call home's receipt, and the one question about a root (spec-gardeners-keys §10, 0.9.4) ──────────────────────
+
+const RECEIPT_DAY = /^\d{4}-\d{2}-\d{2}T/;
+const HEX32 = /^[0-9a-f]{32}$/;
+const HEX64 = /^[0-9a-f]{64}$/;
+
+/**
+ * Believe a receipt only when it is a JSON object in the expected `format`, `ok: true`, signed under the pinned verifier
+ * key (the discipline of the v2 answer: canonical JSON, response_sig excluded), and for THIS envelope: `envelope_sha256`
+ * and `root_fingerprint` equal what was sent, and `sequence` too when the caller names one. The signature is checked
+ * before any other field is read as true. Never throws.
+ *
+ * A check given nothing to check against believes nothing (Mori-shin's read of 2026-10-30, should 1): with no `format` named, or
+ * no envelope expected (a 64-hex `envelopeSha256` and a 32-hex `rootFingerprint`, and a `sequence` that is a count when one is
+ * named), a receipt that says nothing of either would match on two blanks. The caller's omission is its own status, not the origin's.
+ *   { ok: true, receipt } | { ok: false, status, reason }
+ *   status: receipt-unchecked · receipt-malformed · receipt-refused · receipt-unsigned · receipt-forged · receipt-other-envelope
+ */
+export async function adjudicateReceipt({ text, expect, format, pinnedKey = WORKSHOP_VERIFY_PK }) {
+  const no = (status, reason) => ({ ok: false, status, reason });
+  if (typeof format !== 'string' || !format)
+    return no('receipt-unchecked', 'no receipt format was named to check against; nothing is believed');
+  if (
+    !expect ||
+    typeof expect !== 'object' ||
+    typeof expect.envelopeSha256 !== 'string' ||
+    !HEX64.test(expect.envelopeSha256) ||
+    typeof expect.rootFingerprint !== 'string' ||
+    !HEX32.test(expect.rootFingerprint) ||
+    ('sequence' in expect && !(Number.isSafeInteger(expect.sequence) && expect.sequence >= 1))
+  )
+    return no('receipt-unchecked', 'no envelope was named to check the receipt against; nothing is believed');
+  let r;
+  try {
+    r = typeof text === 'string' ? JSON.parse(text) : text;
+  } catch {
+    return no('receipt-malformed', 'the origin did not answer JSON; not believed');
+  }
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return no('receipt-malformed', 'the origin did not answer a receipt; not believed');
+  if (r.format !== format) return no('receipt-malformed', `the answer is not a ${format} receipt; not believed`);
+  if (r.ok !== true) return no('receipt-refused', 'the origin did not take it (it says no more than that)');
+  if (typeof r.response_sig !== 'string') return no('receipt-unsigned', 'the receipt carries no signature; an unsigned receipt is not believed');
+  if (!(await answerSigHolds(r, pinnedKey)))
+    return no('receipt-forged', "the receipt's signature does not verify under the workshop verifier key; not believed");
+  if (
+    r.envelope_sha256 !== expect?.envelopeSha256 ||
+    r.root_fingerprint !== expect?.rootFingerprint ||
+    ('sequence' in (expect || {}) && r.sequence !== expect.sequence)
+  )
+    return no('receipt-other-envelope', 'the receipt is for another envelope than the one sent; not believed');
+  if (typeof r.received_at !== 'string' || !RECEIPT_DAY.test(r.received_at))
+    return no('receipt-malformed', 'the receipt carries no arrival time; not believed');
+  return { ok: true, receipt: r };
+}
+
+// What no answer about a list may carry (A49): the end date, the day it was made, the garden's ULID (`garden`: its first ten characters are
+// the planting day, and a ULID is not a day by shape, so the day check below cannot see it: the key is named), and any day by another name.
+// Read at the top of an answer and inside `relayed` alike (1.5.4: the top of an answer was not read for `garden`, and a signed relayed or
+// lapsed one that carried it was believed). The two days an answer does hold are not about the list: the verifier's own issue time and
+// the asker's echo of its own timestamp.
+const DATE_KEYS = ['until', 'expires', 'created', 'garden'];
+const NOT_ABOUT_THE_LIST = new Set(['verified_at', 'timestamp', 'response_sig']);
+// A26 (0.9.7): the five things a relayed answer says of a garden, and nothing beside them. `garden`, the garden's ULID, is out (it is the
+// planting day); `holder` is in (his Q13): what the garden lists the key as, one of core's HOLDERS and nothing else.
+const RELAYED_KEYS = new Set(['root', 'namespace', 'custody', 'lab-preview', 'holder']);
+const DAY_LIKE = /\d{4}-\d{2}-\d{2}/;
+
+/** A day, a timestamp or an epoch anywhere in a value, by shape: the property A49 holds, whatever the key is called. */
+function hasDay(v) {
+  if (typeof v === 'string') return DAY_LIKE.test(v);
+  if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v) >= 1e9;
+  if (Array.isArray(v)) return v.some(hasDay);
+  if (v && typeof v === 'object') return Object.entries(v).some(([k, x]) => !NOT_ABOUT_THE_LIST.has(k) && hasDay(x));
+  return false;
+}
+
+/**
+ * Ask the origin one question about one root: is this fingerprint's key list standing? `POST {fingerprint}` and nothing
+ * else (the person's card number never travels, spec §10). `url` is an ARGUMENT whose default is the pinned constant:
+ * the one seam the later reading elsewhere needs. The default is moved by no flag, file or environment variable; an
+ * address a caller's own hand passes for one call is not that switch (Mori-shin names it for the gardener's word).
+ *
+ * The fingerprint is 32 lowercase hex or nothing is posted (`bad-fingerprint`): a question that cannot be one is not sent.
+ * The answer carries no date about the list, and none is read: an answer that has `until`, `expires`, `created` or `garden` (the
+ * planting day, at the top of the answer as inside `relayed`), any key of
+ * `relayed` beyond the five, any day or epoch by shape, or `lapsed` as anything but `true`, is the miss (the page's reader
+ * holds the same rule, A49). So is one whose `relayed.holder` is absent, not a string or none of core's HOLDERS (0.9.7, A61: never
+ * guessed), one with a `kind` beside `relayed` (A60: the origin's frames are for its own kin), one with a `holder` outside
+ * `relayed`, and a lapsed one that carries `relayed`: a reader that dropped a stray key would keep the page clean and hide the leak.
+ * `ok: true` beside `lapsed: true` is no answer the origin gives: malformed. A relayed or lapsed
+ * answer is believed only when signed under the pinned key, it echoes the `fingerprint` asked (so that a signed answer cannot
+ * be carried to another question), and a relayed one is for the root asked.
+ *   { status: 'relayed', answer } · { status: 'lapsed' } · { status: 'miss' } · { status: 'bad-fingerprint', reason } ·
+ *   { status: 'keys-unreachable' | 'answer-malformed' | 'answer-unsigned' | 'answer-forged', reason }
+ */
+export async function lookupFingerprint({
+  fingerprint,
+  fetchImpl = fetch,
+  pinnedKey = WORKSHOP_VERIFY_PK,
+  url = PUBLISHED_VERIFY_URL,
+}) {
+  if (typeof fingerprint !== 'string' || !HEX32.test(fingerprint))
+    return { status: 'bad-fingerprint', reason: 'the fingerprint asked is not 32 lowercase hex; nothing was sent' };
+  let resp;
+  try {
+    resp = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fingerprint }),
+      redirect: 'error', // never followed (the P7 read, should 1): one address, moved by nothing
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (err) {
+    return {
+      status: 'keys-unreachable',
+      reason: `cannot reach ${url} (${err?.name === 'TimeoutError' ? 'timed out' : String(err?.message || err).split('\n')[0]})`,
+    };
+  }
+  if (resp.status !== 200) return { status: 'keys-unreachable', reason: `${url} answered HTTP ${resp.status}` };
+  let a;
+  try {
+    a = await resp.json();
+  } catch {
+    return { status: 'answer-malformed', reason: `${url} did not answer JSON` };
+  }
+  if (!a || typeof a !== 'object' || typeof a.ok !== 'boolean')
+    return { status: 'answer-malformed', reason: `${url} did not answer the /verify contract` };
+  const dated = (o) => o && typeof o === 'object' && DATE_KEYS.some((k) => k in o);
+  const rel = a.relayed;
+  const extra = rel && typeof rel === 'object' && Object.keys(rel).some((k) => !RELAYED_KEYS.has(k));
+  // the miss, and every answer the rule above draws as the miss: nothing in it is believed or read
+  if (dated(a) || dated(rel) || extra || hasDay(a) || ('lapsed' in a && a.lapsed !== true)) return { status: 'miss' };
+  // 0.9.7 (A60, A61): what the garden lists the key as is one of core's closed set, said inside `relayed`; absent or any other word is not
+  // a thing to guess. A `kind` beside `relayed` is the origin's own frame on another garden's key, a `holder` outside `relayed` is the same
+  // word said where a page would not look for it, and a lapsed answer says nothing of the body: each is the miss, none is dropped.
+  const holderBad = rel && typeof rel === 'object' && !HOLDERS.includes(rel.holder);
+  const strayAbout = 'holder' in a || (a.relayed !== undefined && 'kind' in a) || (a.lapsed === true && 'relayed' in a);
+  if (holderBad || strayAbout) return { status: 'miss' };
+  if (a.ok === true && a.lapsed === true)
+    return { status: 'answer-malformed', reason: `${url} answered ok and lapsed at once; no such answer is given` };
+  if (a.ok !== true && a.lapsed !== true) return { status: 'miss' };
+  if (typeof a.response_sig !== 'string')
+    return { status: 'answer-unsigned', reason: `${url} answered without a response_sig; an unsigned answer is not believed` };
+  if (!(await answerSigHolds(a, pinnedKey)))
+    return { status: 'answer-forged', reason: "the answer's response_sig does not verify under the workshop verifier key; not believed" };
+  if (a.fingerprint !== fingerprint)
+    return { status: 'answer-malformed', reason: `${url} answered for another fingerprint than the one asked (a signed answer carried to another question?)` };
+  if (a.lapsed === true) return { status: 'lapsed' };
+  if (!a.relayed || typeof a.relayed !== 'object' || a.relayed.root !== fingerprint)
+    return { status: 'answer-malformed', reason: `${url} answered something that is not a relayed key list for this root` };
+  return { status: 'relayed', answer: a };
 }

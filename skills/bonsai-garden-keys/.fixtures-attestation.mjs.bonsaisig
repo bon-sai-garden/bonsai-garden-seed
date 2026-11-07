@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M67K9Z35F4M9FTTEKJF10PKR",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-10-31T22:04:37Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/fixtures-attestation.mjs",
+  "file-hash": "34e5b223ea62b857a1569d968a887651e865bbd234b9f130f1eef8150b4a142c6979fa1c0d634f9964e12063df7958191cdf97bb8c912dfae6ff6f2be0929737",
+  "signature": "ofomZihiqTzQxi2KYLl89bkTTG7VXz4j2xGghjGgOBonYMPk6V5dRrPHbQNEggV7xD7VPWsDTLElK5cqYWD7DQ=="
+}

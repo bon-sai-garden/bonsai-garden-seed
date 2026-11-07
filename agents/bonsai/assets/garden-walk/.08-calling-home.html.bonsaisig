@@ -4,9 +4,9 @@
   "signer": "bonsai",
   "role": "owner",
   "fingerprint": "028019b7c448884c64b6332f5d7609c0",
-  "timestamp": "2026-10-24T16:29:28Z",
+  "timestamp": "2026-11-02T12:11:35Z",
   "algorithm": "ed25519+blake2b512",
   "target": "agents/bonsai/assets/garden-walk/08-calling-home.html",
-  "file-hash": "2d17007901a9be5a6fe216c59a831796d52a6408d9aece48a0a79b61563acb568c93821781bf315475bd567ea9db0b9879214025e4f5f948317a807d79d3f10c",
-  "signature": "U14mCSCtQZj8+uHboTwE9T0b3gTYfT7hXILRK9/YFYy7emNgIrSxN/1GjuaIKXYPTo+FZS8KpDvjwt1SJhclCA=="
+  "file-hash": "7a36e75d9cb889b68c48f0db4faffc647e074b3e238699a77ac00696be2aeade205f54edcb0caabbb7f9fdc4cd9c929fbb9462c9fff8b6902794eca286332c44",
+  "signature": "6uRUYp6kUm20OcDzCiCq8RWMwLmJXas2EeE14VR2wJI2uuiTbedzBakrfCvwto43flVqZTeGzTE0ifcP8+pACw=="
 }

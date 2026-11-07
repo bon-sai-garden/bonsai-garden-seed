@@ -1,0 +1,92 @@
+# ---
+# id: 01M65XW25Z84H7D0JZDR5Z0EBK
+# title: "The integrity check of a package that carries its own key: the script package.py fills into scripts/integrity/check.py"
+# type: template
+# tended-by: baisai
+# created: 2026-10-30
+# updated: 2026-10-30
+# ---
+# Copyright 2026 The Bonsai Garden authors
+# SPDX-License-Identifier: Apache-2.0
+"""The integrity check of @@SLUG@@: the files are the ones that were sealed, and the seal is the one key's.
+
+Run it from this package's base directory, the folder that holds SKILL.md and MANIFEST.json:
+
+    python3 -I scripts/integrity/check.py
+
+It needs Python 3.9 or later and nothing else: standard library only, no network, nothing installed, no program started.
+It prints `1 ok` and then `2 ok`, and exits 0, or it stops at the first check that does not pass. Anything but both
+lines is a stop. It reads files and prints; it writes nothing. It refuses to run without -I: started as plain
+`python3 scripts/integrity/check.py`, Python puts this script's own folder first on its path, and a file named like a
+standard module placed there would be imported in the script's place and could print both lines itself.
+
+1  every file is the one MANIFEST.json names, and the manifest is the file its seal was made over
+2  the key this package carries, identity/@@SIGNER@@-public-key.bin, has the fingerprint @@FINGERPRINT@@, and the seal's
+   signature verifies under it (Ed25519 as RFC 8032 writes it, in Python's own integers)
+
+This script is generated from one master in the garden's core (package.py), written into the kin's source and committed
+there, so what you read here is what ships. Licence: Apache-2.0, see LICENSE in this package.
+"""
+
+import sys  # built in: no file can stand in for it, so it is the one import before the refusal below
+
+if not sys.flags.isolated:  # before every other import, which a file beside this script could answer (it is first on the path without -I)
+    print("1 could not run: this script was not started with -I (python3 -I scripts/integrity/check.py): a file next to it could stand in for the standard library; nothing was checked")
+    raise SystemExit(1)
+
+import base64
+import hashlib
+import json
+import os
+import re
+import stat
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if os.path.basename(_HERE) != "integrity" or os.path.basename(os.path.dirname(_HERE)) != "scripts":
+    print(f"1 could not run: this script sits at {_HERE!r}, not at scripts/integrity/ of a package; nothing was checked")
+    raise SystemExit(1)
+try:
+    os.chdir(os.path.dirname(os.path.dirname(_HERE)))  # the package's base directory, wherever the room started from
+except OSError as e:
+    print(f"1 could not run: the package's base directory could not be entered ({type(e).__name__}: {str(e)!r})")
+    raise SystemExit(1)
+
+# -- 1. every file is the one that was sealed ---------------------------------------------------------------------------
+@@BLOCK1@@
+
+# -- 2. the key this package carries vouches for the seal ----------------------------------------------------------------
+KEY_FILE = os.path.join("identity", "@@SIGNER@@-public-key.bin")  # the key this package carries; check 1 has shown it is the sealed file
+try:
+    s = json.load(open(".MANIFEST.json.bonsaisig", encoding="utf-8"))
+    sig = base64.b64decode(s["signature"], validate=True)
+except FileNotFoundError as e:
+    print(f"2 could not run: {e.filename!r} is not in this folder: this copy of the package is not whole, or this is not its base directory; check 1 says what to do")
+    raise SystemExit(1)
+except Exception as e:
+    print(f"2 could not run: {type(e).__name__}: {str(e)!r}")
+    raise SystemExit(1)
+if not os.path.lexists(KEY_FILE) or os.path.islink(KEY_FILE) or not stat.S_ISREG(os.lstat(KEY_FILE).st_mode):
+    print(f"2 could not run: {KEY_FILE!r} is not a plain file here (it is missing, or it is a link, a folder, a pipe or a device): a finding; nothing was read from it")
+    raise SystemExit(1)
+try:
+    size = os.path.getsize(KEY_FILE)
+    if size != 32:
+        print(f"2 FAILED: {KEY_FILE!r} is {size} bytes, not a 32-byte key")
+        raise SystemExit(1)
+    key = open(KEY_FILE, "rb").read(33)
+except OSError as e:
+    print(f"2 could not run: {KEY_FILE!r} could not be read ({type(e).__name__}: {str(e)!r})")
+    raise SystemExit(1)
+fp = hashlib.sha256(key).hexdigest()[:32]
+if len(key) != 32 or fp != "@@FINGERPRINT@@":
+    print(f"2 FAILED: the key this package carries has fingerprint {fp!r}, not '@@FINGERPRINT@@'")
+    raise SystemExit(1)
+payload = (
+    "bonsai-seal-v2\n"
+    + json.dumps({k: v for k, v in s.items() if k != "signature"}, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+).encode("utf-8")
+
+@@VERIFIER@@
+ok = verify(key, payload, sig)
+print(f"2 ok: sealed by @@SIGNER@@ as @@ROLE@@, key {fp}, the key this package carries, held to the fingerprint this check pins" if ok else "2 FAILED: the signature does not verify under that key")
+raise SystemExit(0 if ok else 1)

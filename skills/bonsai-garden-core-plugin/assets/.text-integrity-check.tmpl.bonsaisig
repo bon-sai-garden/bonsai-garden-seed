@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M65Y7M9W26TMR4V13PETF2ZS",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-10-30T10:42:19Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-core-plugin/assets/text-integrity-check.tmpl",
+  "file-hash": "caf610d1da8ab33f1b39d2470f33e8549989cc3535deb66de054a168d656a4db24ac91241c04111a56769c01df2fc3dcd58ac4e2a9992bea35271a4e21ebed56",
+  "signature": "SCRDq13m6gAazlCTQ+zreR/WkdUqAacKd97WCAd1a0nLjr+qOudxdSFAtHLAWgyN9eJEFsEul0i2oG/6ZVrbDw=="
+}

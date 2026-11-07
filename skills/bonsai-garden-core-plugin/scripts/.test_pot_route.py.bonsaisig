@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M5YYVZMYKG798EG9P2TKRRX0",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-10-31T00:34:31Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-core-plugin/scripts/test_pot_route.py",
+  "file-hash": "3529e360fde6a0b6ca7ca7da7da39886b485f21df642ef4e1df32a4821f811add9ca9b9e83da794f61efb9bce0d22d8efd12aa1960643ab1cecc9d52a08de30f",
+  "signature": "goQVIl+YxFb4w9CccSAaoaDeYNLwfZwlM1Ud6P9puzU1y8LJLboTrGTaSS7maRphx6X/DeivKJ9ZSgD6VvdlDw=="
+}

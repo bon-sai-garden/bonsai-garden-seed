@@ -78,28 +78,41 @@ STAGE = tmp / "core" / "skills"
 for name in ("text-card.py", "fill-greeting.py"):
     shutil.copy2(HERE / name, STAGE / "bonsai-garden-portrait" / "scripts" / name)
 (STAGE / "bonsai-garden-sign" / "bin").mkdir(parents=True)
+# The stand-in takes exactly one key source, --keys pot --pot <dir> [--expect-fp <fp32> | --pins <file>] (the pot route,
+# 2026-10-27), with sign.mjs's own refusals, and then answers from <file>.pot-answer; any other --keys is still refused,
+# so a check that names the published or the garden keys by flag is caught.
 (STAGE / "bonsai-garden-sign" / "bin" / "sign.mjs").write_text(
     "import fs from 'node:fs';\n"
     "const argv = process.argv;\n"
-    "if (argv.includes('--keys')) {\n"
-    "  process.stdout.write('FAIL     the stand-in was asked for --keys: the check names no key source\\n');\n"
+    "const v = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : null);\n"
+    "const keys = v('--keys');\n"
+    "if (keys !== null && keys !== 'pot') {\n"
+    "  process.stdout.write('FAIL     the stand-in was asked for --keys ' + keys + ': the check names no key source but a pot\\n');\n"
     "  process.exit(2);\n"
     "}\n"
-    "const f = argv[argv.indexOf('--file') + 1];\n"
-    "const t = fs.readFileSync(fs.existsSync(f + '.answer') ? f + '.answer' : f, 'utf8');\n"
-    "const rc = fs.existsSync(f + '.rc') ? Number(fs.readFileSync(f + '.rc', 'utf8')) : t.startsWith('ok') ? 0 : 1;\n"
+    "const fail = (m) => { process.stderr.write('error: ' + m + '\\n'); process.exit(2); };\n"
+    "if (keys === 'pot' && !v('--pot')) fail('--keys pot needs --pot <dir>: the pot is named, never inferred from where the file sits');\n"
+    "if (v('--pot') && keys !== 'pot') fail('--pot <dir> needs --keys pot: verifying against a pot is a switch you throw on purpose');\n"
+    "if (v('--expect-fp') !== null && keys !== 'pot') fail('--expect-fp pins a signer inside a pot: it needs --keys pot --pot <dir>');\n"
+    "if (v('--expect-fp') !== null && !/^[0-9a-f]{32}$/.test(v('--expect-fp'))) fail(\"--expect-fp is the signer's 32-hex fingerprint\");\n"
+    "if (v('--pins') !== null && (keys !== 'pot' || v('--expect-fp') !== null)) fail('--pins needs --keys pot --pot <dir>, and takes the place of --expect-fp (not both)');\n"
+    "const f = v('--file');\n"
+    "const sfx = keys === 'pot' ? '.pot-answer' : '.answer';\n"
+    "const t = fs.readFileSync(fs.existsSync(f + sfx) ? f + sfx : f, 'utf8');\n"
+    "const rcf = keys === 'pot' ? f + '.pot-rc' : f + '.rc';\n"
+    "const rc = fs.existsSync(rcf) ? Number(fs.readFileSync(rcf, 'utf8')) : t.startsWith('ok') || t.startsWith('pot-ok') ? 0 : 1;\n"
     "process.stdout.write(t);\n"
     "process.exit(rc);\n"
 )
 RUN_CARD = STAGE / "bonsai-garden-portrait" / "scripts" / "text-card.py"
 
 
-def answer(slug, signer=None, role="owner", key="published https://bon-sai.garden/verify", fp=None, first="ok", body=None, name="SKILL.md", rc=None):
+def answer(slug, signer=None, role="owner", key="published https://bon-sai.garden/verify", fp=None, first="ok", body=None, name="SKILL.md", rc=None, tag=""):
     """A body file for the fixture `slug` (a SKILL.md or agent.md naming `body`, a MANIFEST.json for `body`, or any
     other `name`), with the verifier's answer filed beside the file in sign.mjs verify-sidecar's own shape:
-    <file>.answer, and <file>.rc for the exit code when one is given."""
+    <file>.answer, and <file>.rc for the exit code when one is given. `tag` keeps two cases with one answer apart."""
     signer, body = signer or slug, body or slug
-    d = tmp / "seals" / f"{slug}-{signer}-{role}-{body}-{abs(hash((key, fp, first, name, rc)))}"
+    d = tmp / "seals" / f"{slug}-{signer}-{role}-{body}-{abs(hash((key, fp, first, name, rc, tag)))}"
     d.mkdir(parents=True, exist_ok=True)
     p = d / name
     if name == "MANIFEST.json":
@@ -437,6 +450,270 @@ check(
     "an installed package's MANIFEST.json for the kin, vouched as theirs: quiet",
     manifest.returncode == 0 and "▲" not in manifest.stdout and "fingerprint" not in manifest.stdout,
     manifest.stderr.strip() or top(manifest),
+)
+
+# The held state (the gardener, 2026-10-25, through Tasai: one plain line until the owner re-seal; Mori-shin's read of
+# 2026-10-26, B, and her row 13): a newborn's body is sealed by the garden's guardian as custodian until the kin re-seals
+# it as owner. Where the roster is at hand and says the kin is forming and the signer is the roster's one guardian, the full
+# fingerprint is `held`: no amber, one plain line in the gardener's words, the guardian's name from the roster's row.
+# Any other custodian seal stays a fail; a typed --fullfp held is refused like a typed pass.
+print("Held by the guardian: one plain line, never amber")
+FPS["tilo"] = "c9d0e1f2" + "0" * 24
+HELD_LINE = "My body is held by Pino as custodian until I re-seal it as owner."
+
+
+def roster_with(name, tilo_status="forming", guardians=("pino",)):
+    rows = json.loads(REG.read_text(encoding="utf-8"))["agents"]
+    for r in rows:
+        r.pop("type", None)
+        if r["slug"] in guardians:
+            r["type"] = "guardian"
+    rows.append(
+        {
+            "slug": "tilo",
+            "name": "Tilo",
+            "status": tilo_status,
+            "kanji": "椿柊",
+            "kanji-chars": ["椿", "柊"],
+            "fp8": "c9d0e1f2",
+            "fingerprint": FPS["tilo"],
+            "accent-rgba": "rgba(60,140,90,0.35)",
+        }
+    )
+    p = tmp / f"registry-{name}.json"
+    p.write_text(json.dumps({"agents": rows}, ensure_ascii=False), encoding="utf-8")
+    return p
+
+
+REG_HELD = roster_with("held")
+
+
+def tilo_card(reg, sealed, *extra, states=None):
+    args = ["--registry", str(reg), "--slug", "tilo"]
+    for k, v in (states or PASSING).items():
+        args += [f"--{k}", v]
+    args += ["--sealed-file", str(sealed)] + [x for kv in FACTS for x in kv] + list(extra) + ["--plain"]
+    return run(RUN_CARD, *args)
+
+
+guardian_seal = answer("tilo", signer="pino", role="custodian", fp=FPS["pino"])
+held = tilo_card(REG_HELD, guardian_seal)
+check(
+    "a forming kin's body sealed by the roster's guardian as custodian: held, no amber, the one plain line in the gardener's words",
+    held.returncode == 0 and "▲" not in held.stdout and HELD_LINE in held.stdout and "full fingerprint" not in held.stdout,
+    held.stderr.strip() or held.stdout,
+    show=True,
+)
+check(
+    "...the guardian's name on the line is the roster's, never typed (Pino, from the row typed guardian)",
+    "Pino" in held.stdout and "pino" not in held.stdout.replace("Pino", ""),
+    held.stdout,
+)
+for label, reg, kw, words in (
+    ("the same seal with the kin active in the roster", roster_with("active", tilo_status="active"), {}, "not forming"),
+    ("a custodian seal by a kin who is not the roster's guardian", REG_HELD, {"signer": "orma", "fp": FPS["orma"]}, "orma"),
+    ("the guardian's seal as owner on the kin's body", REG_HELD, {"role": "owner"}, "owner: pino"),
+    ("the guardian's seal under a fingerprint that is not the roster's for him", REG_HELD, {"fp": "e5f60718" + "f" * 24}, "fingerprint"),
+    ("two rows typed guardian in the roster", roster_with("two", guardians=("pino", "orma")), {}, "guardian"),
+    ("no row typed guardian in the roster", roster_with("none", guardians=()), {}, "guardian"),
+    ("the guardian's custodian seal, the verifier answering pot-ok", REG_HELD, {"first": "pot-ok", "rc": 0}, "pot-ok"),
+):
+    kw = {"signer": "pino", "role": "custodian", "fp": FPS["pino"], **kw}
+    r = tilo_card(reg, answer("tilo", **kw))
+    check(
+        f"{label}: not held, the loud line says the full fingerprint failed and why",
+        r.returncode == 0 and "full fingerprint failed" in top(r) and words in top(r) and HELD_LINE not in r.stdout,
+        top(r) or r.stderr.strip(),
+        show=label.startswith("the same seal"),
+    )
+typed_held = tilo_card(REG_HELD, guardian_seal, states={**PASSING, "fullfp": "held"})
+check(
+    "--fullfp held, typed, is refused (exit 2): held is earned, like a pass",
+    typed_held.returncode == 2 and not typed_held.stdout and "earned" in typed_held.stderr,
+    typed_held.stderr.strip(),
+    show=True,
+)
+typed_held_fg = run(
+    STAGE / "bonsai-garden-portrait" / "scripts" / "fill-greeting.py",
+    *[x for k in ("slug", "subtitle", "version", "location", "host", "harness", "model", "mcp", "skill", "permission") for x in (f"--{k}", "tilo" if k == "slug" else "x")],
+    "--out", str(tmp / "fill-greeting-typed-held.html"), "--garden", str(garden), "--fullfp", "held",
+)
+check(
+    "fill-greeting.py itself refuses a typed --fullfp held (exit 2), before it reads any file",
+    typed_held_fg.returncode == 2 and "earned" in typed_held_fg.stderr and not (tmp / "fill-greeting-typed-held.html").exists(),
+    typed_held_fg.stderr.strip(),
+)
+held_states = {**PASSING, "fullfp": "held"}
+check(
+    "held is not loud: loud_items says nothing of a held full fingerprint (fill-greeting.py, one master)",
+    hasattr(fg, "HELD") and fg.loud_items(held_states, {}) == [],
+    repr(fg.loud_items(held_states, {})) if hasattr(fg, "HELD") else "no HELD in fill-greeting.py",
+)
+check(
+    "held_line gives the gardener's sentence with the guardian's registry name, and nothing when the fingerprint is not held",
+    hasattr(fg, "held_line") and fg.held_line(held_states, "Pino") == HELD_LINE and fg.held_line(PASSING, "Pino") == "",
+    getattr(fg, "held_line", lambda *a: "no held_line")(held_states, "Pino"),
+)
+rows_held = json.loads(REG_HELD.read_text(encoding="utf-8"))["agents"]
+check(
+    "guardian_of reads the roster: the one row typed guardian, for a forming kin only",
+    hasattr(fg, "guardian_of")
+    and fg.guardian_of(rows_held, "tilo") == ("pino", FPS["pino"], "Pino")
+    and fg.guardian_of(rows_held, "orma") is None
+    and fg.guardian_of(json.loads(roster_with("g2", guardians=("pino", "orma")).read_text(encoding="utf-8"))["agents"], "tilo") is None,
+    repr(getattr(fg, "guardian_of", lambda *a: "no guardian_of")(rows_held, "tilo")),
+)
+
+
+def refused(fn):
+    try:
+        fn()
+    except ValueError:
+        return True
+    return False
+
+
+check(
+    "held can be held only by the full fingerprint, and only when earned (check_states refuses the rest)",
+    refused(lambda: fg.check_states({"fullfp": "held"}, frozenset()))
+    and refused(lambda: fg.check_states({"integrity": "held"}, frozenset({"integrity"})))
+    and not refused(lambda: fg.check_states({"fullfp": "held"}, frozenset({"fullfp"}))),
+)
+
+# The pot route (Mori-shin's ruling of 2026-10-11, her read of 2026-10-26 A and row 3; built 2026-10-27): a kin whose body
+# is checked against a NAMED pot under the gardener's pin, `--keys pot --pot <dir> [--expect-fp <fp32> | --pins <file>]`,
+# passed through to the verifier as sign.mjs takes them, with sign.mjs's own refusals before any file is read. The pot's
+# yes is `pot-ok`, never `ok`, and the filler reads it by name: an `ok` under --keys pot is a fail, a `pot-ok` under the
+# published keys stays one (the row above). The seal's fields are judged as under the published keys, the key source
+# being the first line's `keys: pot <dir>` (the pot answer has no `key:` line); a forming kin's guardian seal is held
+# exactly as at home.
+print("The pot route: --keys pot, the yes is pot-ok, read by name")
+POT = str(tmp / "a-named-pot")
+PINS = tmp / "pins.json"
+PINS.write_text(json.dumps({"garden": "01FIXTURE0000000000000000", "pins": {"orma": FPS["orma"], "pino": FPS["pino"]}}))
+
+
+def pot_answer(slug, signer=None, role="owner", fp=None, first="pot-ok", why="", name="SKILL.md", rc=None, tag=""):
+    """The body file with the verifier's POT answer filed beside it (<file>.pot-answer, <file>.pot-rc), in sign.mjs
+    verify-sidecar --keys pot's own shape: `pot-ok  <file>  keys: pot <dir>` then the fields, no `key:` line; or
+    `ok` in the published shape, wrongly, under a pot; or a refusal, `FAIL     <file>  [<status>]` and its why."""
+    signer = signer or slug
+    p = answer(slug, signer=signer, role=role, fp=fp, name=name, tag=f"pot-{first}-{tag}")
+    fp = fp or FPS.get(slug, "0" * 32)
+    fields = f"  signer:      {signer}\n  sealed as:   {role}: {signer}\n  custody:     os-protected\n  fingerprint: {fp}\n  timestamp:   2026-10-27T00:00:00Z\n"
+    if first == "pot-ok":
+        text, rc_ = f"pot-ok  {p}  keys: pot {POT}\n  sidecar:     {p.parent}/.{name}.bonsaisig\n{fields}", 0
+    elif first == "ok":
+        text, rc_ = f"ok       {p}\n{fields}", 0
+    else:
+        text, rc_ = f"FAIL     {p}  [{first}]\n  why: {why or first}\n", 1
+    (p.parent / f"{name}.pot-answer").write_text(text)
+    (p.parent / f"{name}.pot-rc").write_text(str(rc if rc is not None else rc_))
+    return p
+
+
+POT_FLAGS = ["--keys", "pot", "--pot", POT, "--pins", str(PINS)]
+r = run(RUN_CARD, "--slug", "orma", "--registry", str(REG), *[x for k, v in PASSING.items() for x in (f"--{k}", v)], "--sealed-file", str(pot_answer("orma")), *[x for kv in FACTS for x in kv], *POT_FLAGS, "--plain")
+check(
+    "the kin's own seal as owner, the pot's yes pot-ok under the gardener's pin file: quiet, every check passed",
+    r.returncode == 0 and "▲" not in r.stdout and "full fingerprint" not in r.stdout,
+    r.stderr.strip() or r.stdout,
+    show=True,
+)
+r = run(RUN_CARD, "--slug", "orma", "--registry", str(REG), *[x for k, v in PASSING.items() for x in (f"--{k}", v)], "--sealed-file", str(pot_answer("orma", first="ok")), *[x for kv in FACTS for x in kv], *POT_FLAGS, "--plain")
+check(
+    "the verifier answering ok under --keys pot: the full fingerprint failed, a pot's only yes is pot-ok",
+    r.returncode == 0 and "full fingerprint failed" in top(r) and "pot-ok" in top(r),
+    top(r) or r.stderr.strip(),
+    show=True,
+)
+for label, first, why, words in (
+    ("a pot neither declared nor pinned", "pot-untrusted", "a pot's registry vouching for the pot's own files is internal consistency, not identity: this pot is neither a declared rehearsal nor pinned. Two ways out: declare it (\"lab-preview\": true in the pot's garden.json), or pin the signer you expect (--expect-fp <fp32>).", ("pot-untrusted", "lab-preview")),
+    ("a wrong pin", "pin-mismatch", "the signer's key hashes to " + FPS["orma"] + "; the caller pinned " + FPS["pino"], ("pin-mismatch", "pinned")),
+    ("the registry's fingerprint not the key file's", "key-mismatch", "the pot's registry says \"ab…\" for \"orma\"; the key file hashes to " + FPS["orma"], ("key-mismatch",)),
+):
+    r = run(RUN_CARD, "--slug", "orma", "--registry", str(REG), *[x for k, v in PASSING.items() for x in (f"--{k}", v)], "--sealed-file", str(pot_answer("orma", first=first, why=why)), *[x for kv in FACTS for x in kv], *POT_FLAGS, "--plain")
+    check(
+        f"{label}: the full fingerprint failed, loud, the verifier's status and why carried",
+        r.returncode == 0 and "full fingerprint failed" in top(r) and all(w in top(r) for w in words),
+        top(r) or r.stderr.strip(),
+    )
+held_pot = run(RUN_CARD, "--registry", str(REG_HELD), "--slug", "tilo", *[x for k, v in PASSING.items() for x in (f"--{k}", v)], "--sealed-file", str(pot_answer("tilo", signer="pino", role="custodian", fp=FPS["pino"])), *[x for kv in FACTS for x in kv], *POT_FLAGS, "--plain")
+check(
+    "a forming kin's body sealed by the roster's guardian as custodian, the pot answering pot-ok: held, no amber, the plain line",
+    held_pot.returncode == 0 and "▲" not in held_pot.stdout and HELD_LINE in held_pot.stdout,
+    held_pot.stderr.strip() or held_pot.stdout,
+    show=True,
+)
+r = run(RUN_CARD, "--registry", str(REG_HELD), "--slug", "tilo", *[x for k, v in PASSING.items() for x in (f"--{k}", v)], "--sealed-file", str(pot_answer("tilo", signer="orma", role="custodian", fp=FPS["orma"])), *[x for kv in FACTS for x in kv], *POT_FLAGS, "--plain")
+check(
+    "under the pot, a custodian seal by a kin who is not the roster's guardian: not held, failed, named",
+    r.returncode == 0 and "full fingerprint failed" in top(r) and "orma" in top(r) and HELD_LINE not in r.stdout,
+    top(r) or r.stderr.strip(),
+)
+for label, flags, words in (
+    ("--keys pot without --pot", ["--keys", "pot"], "--pot"),
+    ("--pot without --keys pot", ["--pot", POT], "--keys pot"),
+    ("--expect-fp outside --keys pot", ["--expect-fp", FPS["orma"]], "--keys pot"),
+    ("--pins outside --keys pot --pot", ["--pins", str(PINS)], "--pins"),
+    ("--pins beside --expect-fp", ["--keys", "pot", "--pot", POT, "--expect-fp", FPS["orma"], "--pins", str(PINS)], "not both"),
+    ("an --expect-fp that is not 32 hex", ["--keys", "pot", "--pot", POT, "--expect-fp", "abc"], "32-hex"),
+    ("--keys garden (the filler takes published or pot)", ["--keys", "garden"], "pot"),
+):
+    r = run(RUN_CARD, "--slug", "orma", "--registry", str(REG), *[x for k, v in PASSING.items() for x in (f"--{k}", v)], "--sealed-file", str(pot_answer("orma")), *[x for kv in FACTS for x in kv], *flags, "--plain")
+    check(f"text-card.py: {label} is refused (exit 2) before any file is read, naming it", r.returncode == 2 and not r.stdout and words in r.stderr, r.stderr.strip() or f"exit {r.returncode}")
+    r = run(
+        STAGE / "bonsai-garden-portrait" / "scripts" / "fill-greeting.py",
+        *[x for k in ("slug", "subtitle", "version", "location", "host", "harness", "model", "mcp", "skill", "permission") for x in (f"--{k}", "orma" if k == "slug" else "x")],
+        "--out", str(tmp / f"fill-greeting-pot-refused.html"), "--garden", str(garden), "--sealed-file", str(pot_answer("orma")), *flags,
+    )
+    check(f"fill-greeting.py: {label} is refused (exit 2) before any file is read", r.returncode == 2 and words in r.stderr and not (tmp / "fill-greeting-pot-refused.html").exists(), r.stderr.strip() or f"exit {r.returncode}")
+# the full card renders from a body with a portrait, an intro line and a mark: orma gets the planted minimum for this row,
+# and the stage gets the filler's template and the kanji engine beside it (links to core's own; the scripts stay the copies)
+(STAGE / "bonsai-garden-portrait" / "templates").symlink_to(HERE.parent / "templates", target_is_directory=True)
+(STAGE / "bonsai-garden-mark").mkdir(parents=True, exist_ok=True)
+for name in ("fp-kanji.py", "kanji-1024-v1.2.json"):
+    shutil.copy2(HERE.parents[1] / "bonsai-garden-mark" / name, STAGE / "bonsai-garden-mark" / name)
+(garden / "agents" / "orma" / "assets").mkdir(parents=True, exist_ok=True)
+(garden / "agents" / "orma" / "assets" / "portrait-thumb.b64").write_text("AAAA\n")
+(garden / "agents" / "orma" / "assets" / "portrait-thumb.b64.meta").write_text(json.dumps({"bytes": 3, "checksum_fnv1a32": "811c9dc5", "mime": "image/jpeg"}))
+(garden / "agents" / "orma" / "assets" / "intro.md").write_text('# orma\n\n## The line\n\n> "A planted line."\n')
+(garden / "agents" / "orma" / "assets" / "orma-mark.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>\n")
+fg_pot = run(
+    STAGE / "bonsai-garden-portrait" / "scripts" / "fill-greeting.py",
+    *[x for k in ("slug", "subtitle", "version", "location", "host", "harness", "model", "mcp", "skill", "permission") for x in (f"--{k}", "orma" if k == "slug" else "x")],
+    *[x for k, v in PASSING.items() for x in (f"--{k}", v)],
+    "--out", str(tmp / "fill-greeting-pot.html"), "--garden", str(garden), "--sealed-file", str(pot_answer("orma")), *POT_FLAGS,
+)
+check(
+    "fill-greeting.py --keys pot --pins: the card is quiet, and the summary names the key source, the pot and the pin",
+    fg_pot.returncode == 0 and "silent: every check that ran passed" in fg_pot.stdout and f"keys pot {POT} (pinned)" in fg_pot.stdout,
+    fg_pot.stderr.strip() or fg_pot.stdout,
+    show=True,
+)
+# the check in process: the word by name, and what it is asked
+pot_text = (pot_answer("orma").parent / "SKILL.md.pot-answer").read_text()
+ok_text = (pot_answer("orma", first="ok").parent / "SKILL.md.pot-answer").read_text()
+check(
+    "fullfp_verdict under --keys pot: pot-ok with the kin's own owner seal passes; ok under a pot fails; pot-ok under the published keys fails",
+    fg.fullfp_verdict(0, pot_text, "orma", FPS["orma"], keys="pot", pot=POT)[0] == "pass"
+    and fg.fullfp_verdict(0, ok_text, "orma", FPS["orma"], keys="pot", pot=POT)[0] == "fail"
+    and fg.fullfp_verdict(0, pot_text, "orma", FPS["orma"])[0] == "fail",
+    repr((fg.fullfp_verdict(0, pot_text, "orma", FPS["orma"], keys="pot", pot=POT), fg.fullfp_verdict(0, ok_text, "orma", FPS["orma"], keys="pot", pot=POT))),
+)
+pot_calls = []
+
+
+def pot_stub(argv, **kw):
+    pot_calls.append(list(argv))
+    return subprocess.CompletedProcess(argv, 0, pot_text, "")
+
+
+state, said = fg.check_full_fingerprint(str(pot_answer("orma")), "orma", FPS["orma"], run=pot_stub, keys="pot", pot=POT, pins=str(PINS))
+check(
+    "the verifier is asked verify-sidecar --keys pot --pot <dir> --pins <file>, exactly, and the pin file's path is passed as given",
+    state == "pass" and pot_calls and pot_calls[-1][-6:] == ["--keys", "pot", "--pot", POT, "--pins", str(PINS)],
+    pot_calls[-1] if pot_calls else "not called",
 )
 
 # The check's own edges, through the shipped module (Mori-shin's read of 2026-10-24: guards never watched to fail).

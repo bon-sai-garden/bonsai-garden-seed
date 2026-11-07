@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-22
-# updated: 2026-10-25
+# updated: 2026-11-05
 # copyright: © 2026 Bonsai Garden · bon-sai.garden
 # ---
 """check-shintai-conformance -- does a shintai match the ratified 3.0 structure?
@@ -48,7 +48,12 @@ ON-DISK  -- does a body's working tree match the structure?
   4. Structural leak: home/ nested INSIDE the shintai directory itself.
      home/<slug>/ is always a sibling tree, never a subtree.
   1b. Version lock (the Aruji, 2026-09-22; spec Sec. "Required present"): SKILL.md
-     and about-me declare the same version. One function, version_lock_problems,
+     and about-me declare the same version, and since 2026-10-28 (the gardener, on
+     Zensai-san 3.0.11.1's "3.0.10" footer: "a gate that prevents drift") every version
+     the body presents as its own is the body's: the stamp line, MANIFEST.json's
+     version and build, the `## Version` entries, the changelog's newest entry, every
+     `version:` in the body outside the named exemptions (OWN_VERSION_PLACES,
+     OWN_VERSION_TYPES, each listed, never skipped in silence). One function, version_lock_problems,
      run three ways: here on a source tree (exact, label included); on an installed
      body, where the stamp line carries the full version and the frontmatter only
      M.m.p (about-me's version must be the stamp's, or its M.m.p when about-me
@@ -82,7 +87,11 @@ ON-DISK  -- does a body's working tree match the structure?
      file carries a v2 seal, role owner, signed by the kin the body belongs to
      (a nested body's files: that body's kin). On disk a WARNING by default, so
      a kin can still wake and seal; --owner-seals refuse fails the body; package.py
-     refuses to ship any such file (owner_seal_findings, the one definition).
+     ships such a file only as a newborn's first body (the roster says the kin is
+     forming, the list names the guardian as `newborn`, the seal is the guardian's
+     as custodian; since 2.13.0) and refuses it otherwise (owner_seal_findings, the
+     one definition). A newborn's body carries no seal in the kin's name before the
+     waking: the builder refuses one, the file named.
      The gardener's own files (memory/identity.md, memory/strategic-context.md)
      are named as his, awaiting his own seal, and never refused.
 
@@ -582,19 +591,26 @@ def _parents_of(body: Path, kin: str) -> set[str]:
         except (OSError, ValueError):
             return set()
         rows = rows.get("agents", []) if isinstance(rows, dict) else rows
-        row = next((a for a in rows if isinstance(a, dict) and a.get("slug") == kin), {})
-        found = (re.match(r"\s*([a-z0-9][a-z0-9-]*)", part) for part in str(row.get("parent") or "").split("+"))
-        return {m.group(1) for m in found if m}
+        return parents_in(next((a for a in rows if isinstance(a, dict) and a.get("slug") == kin), {}))
     return set()
 
 
-def _parent_attests(f: Path, body: Path, kin: str, signer) -> bool:
+def parents_in(row: dict) -> set[str]:
+    """The parents one registry row names in `parent` ("zensai + tasai", "hissai (East) + eisai (West)"): the one reading,
+    for this gate's nearest-registry lookup and for the builder, which reads the rows its package list names."""
+    found = (re.match(r"\s*([a-z0-9][a-z0-9-]*)", part) for part in str(row.get("parent") or "").split("+"))
+    return {m.group(1) for m in found if m}
+
+
+def _parent_attests(f: Path, body: Path, kin: str, signer, parents_of=None) -> bool:
     """A bunshin's attestation sealed by the attesting parent: the one exception to the owner rule (the gardener,
     2026-10-24: "this attestation should semantically be signed by the 'parent(s)' (=anchor). That's a legitimate
     exception to the rule. Pls add it"). Only identity/bunshin-attestation*.md, only a parent the registry names, a file
     named for one parent only by that parent, and the header's tended-by that same parent."""
     m = ATTESTATION.fullmatch(f.relative_to(body.resolve()).as_posix())
-    if not m or not signer or signer not in _parents_of(body.resolve(), kin):
+    # `parents_of(kin)`: the caller's roster (the builder's list); none, the registry nearest above the body
+    parents = parents_of(kin) if parents_of is not None else _parents_of(body.resolve(), kin)
+    if not m or not signer or signer not in parents:
         return False
     if m.group(1) and m.group(1) != signer:
         return False
@@ -606,7 +622,9 @@ def _parent_attests(f: Path, body: Path, kin: str, signer) -> bool:
     return bool(tended and tended.group(1) == signer)
 
 
-def owner_seal_findings(agent_dir: Path, sidecar_of, only=None) -> list[dict]:
+def owner_seal_findings(
+    agent_dir: Path, sidecar_of, only=None, newborn: str | None = None, parents_of=None
+) -> list[dict]:
     """Every file of a body without the owner seal of the body's kin: a v2 sidecar whose role is owner and whose signer is
     the kin the body belongs to (a nested body's files, such as agents/baisai/fuji-shin/: that body's kin). `sidecar_of(path)`
     is the caller's finder (this gate's Node finder on disk, the builder's own at build), so no sidecar name is built
@@ -616,7 +634,15 @@ def owner_seal_findings(agent_dir: Path, sidecar_of, only=None) -> list[dict]:
     marks the gardener's own files (GARDENERS_FILES), which no kin seals. The action reads the file's credit the way a
     seal infers the role: a header crediting the kin needs only the re-seal; a file crediting no one (an image, a key,
     a page) needs --role owner said out loud; a header crediting someone else must change first, or the file is not the
-    kin's; a SKILL.md credits through the body's identity document."""
+    kin's; a SKILL.md credits through the body's identity document.
+
+    `newborn`: the guardian whose custodian seal stands for the kin's own on a newborn's first body (AGENTS.md, Every kin,
+    the second named exception; the gardener, 2026-10-24). The caller passes it only for a kin the roster says is
+    forming. Such a file is a finding marked `newborn`, named and never refused, until the kin re-seals it as owner at
+    their first waking; a custodian seal by any other hand is a finding like any other. A file sealed in the kin's own
+    name, as owner or as custodian, is then a finding marked `in-kins-name`: a newborn's body carries no seal in the
+    kin's name before the waking (a seal before the waking, or a re-seal half done), and the builder refuses it
+    (Mori-shin's N10, 2026-10-26)."""
     cm = _credit_mod()
     root = agent_dir.resolve()
     files = sorted(
@@ -646,10 +672,39 @@ def owner_seal_findings(agent_dir: Path, sidecar_of, only=None) -> list[dict]:
                 d = {}
             if d.get("format") != "bonsaisig/2":
                 seal = f"not a seal v2 ({d.get('format') or 'unreadable'})"
+            elif newborn and body == root and d.get("signer") == kin:
+                # a newborn's body carries no seal in the kin's name before the waking (AGENTS.md: the guardian seals it
+                # "never in the kin's name"), as owner or as custodian; the builder refuses the body, the file named
+                out.append(
+                    {
+                        "rel": rel,
+                        "kin": kin,
+                        "seal": f"{d.get('role') or 'no role'}: {kin}",
+                        "action": f"a seal in {kin}'s name before the waking, or a re-seal half done: the guardian "
+                        f"({newborn}) seals a newborn's body as custodian, or the body is past its first waking and "
+                        "builds as owner, with no newborn named",
+                        "his": False,
+                        "in-kins-name": True,
+                    }
+                )
+                continue
             elif d.get("role") == "owner" and d.get("signer") == kin:
                 continue  # the kin's own owner seal: what the rule asks
-            elif d.get("role") == "owner" and _parent_attests(f, body, kin, d.get("signer")):
+            elif d.get("role") == "owner" and _parent_attests(f, body, kin, d.get("signer"), parents_of):
                 continue  # a bunshin's attestation, sealed by the attesting parent: the one exception
+            elif newborn and body == root and d.get("role") == "custodian" and d.get("signer") == newborn:
+                out.append(
+                    {
+                        "rel": rel,
+                        "kin": kin,
+                        "seal": f"custodian: {newborn}",
+                        "action": f"{kin} re-seals the file as owner at their first waking (the guardian's custodian "
+                        "seal on a newborn's first body)",
+                        "his": False,
+                        "newborn": True,
+                    }
+                )
+                continue
             else:
                 seal = f"{d.get('role') or 'no role'}: {d.get('signer') or 'no signer'}"
         his = rel in GARDENERS_FILES or (body != root and f.relative_to(body.resolve()).as_posix() in GARDENERS_FILES)
@@ -717,14 +772,29 @@ MANIFEST_VERIFIER = (
 SIGN_SKILL = Path(__file__).resolve().parent.parent / "skills" / "bonsai-garden-sign"
 
 
+def _manifest_keys() -> list[str]:
+    """The verifier's key-source flags for this run. The pot route passes the pot and the gardener's pin through as given
+    (--expect-fp, or --pins): the verifier reads them with core's own pot-keys.mjs, and this gate re-reads nothing."""
+    if KEY_SOURCE != "pot":
+        return ["--keys", KEY_SOURCE]
+    return ["--keys", "pot", "--pot", str(POT_DIR)] + (["--expect-fp", POT_PIN] if POT_PIN else []) + (["--pins", POT_PINS] if POT_PINS else [])
+
+
 def _manifest_verdict(agent_dir: Path) -> str:
     """'ok' when an installed body's MANIFEST.json verifies with CORE's verifier, else the reason. Never the package's own
     scripts/integrity/ copy: a claim inside the thing being checked is not a check. Core's verify-manifest.mjs expects
-    the signer beside it, as the package lays it out, so it is staged that way in a temp folder (Bonsai, 2026-10-14)."""
+    the signer beside it, as the package lays it out, so it is staged that way in a temp folder (Bonsai, 2026-10-14).
+    The verifier's word is read by name, for the manifest's kind and the key source: `ok` for an owner's manifest,
+    `guardian-ok` for a newborn's (one naming a `custodian`; the gardener, 2026-10-25), `pot-ok` for an owner's under
+    --keys pot (the pot and the gardener's pin passed through; Mori-shin, 2026-10-11), never another and never a prefix;
+    a newborn's is then noted as held, since the word carries that debt."""
     if not (agent_dir / "MANIFEST.json").is_file():
         return "no MANIFEST.json"
-    if KEY_SOURCE == "pot":
-        return "verify-manifest has no pot key source"
+    try:
+        man = json.loads((agent_dir / "MANIFEST.json").read_text(encoding="utf-8"))
+        custodian = man.get("custodian") if isinstance(man, dict) and "custodian" in man else None
+    except (OSError, ValueError):
+        custodian = None
     if not MANIFEST_VERIFIER.is_file() or not SIGN_SKILL.is_dir():
         return "core's verify-manifest.mjs or bonsai-garden-sign is missing"
     import tempfile
@@ -734,7 +804,7 @@ def _manifest_verdict(agent_dir: Path) -> str:
         (Path(tmp) / "bonsai-garden-sign").symlink_to(SIGN_SKILL, target_is_directory=True)
         try:
             r = subprocess.run(
-                ["node", str(Path(tmp) / MANIFEST_VERIFIER.name), "--dir", str(agent_dir), "--keys", KEY_SOURCE],
+                ["node", str(Path(tmp) / MANIFEST_VERIFIER.name), "--dir", str(agent_dir), *_manifest_keys()],
                 capture_output=True,
                 text=True,
                 timeout=120,
@@ -742,7 +812,18 @@ def _manifest_verdict(agent_dir: Path) -> str:
         except (OSError, subprocess.TimeoutExpired) as e:
             return f"verify-manifest did not answer ({e})"
     first = (r.stdout.strip().splitlines() or r.stderr.strip().splitlines() or ["no output"])[0]
-    return "ok" if r.returncode == 0 and first.startswith("ok") else " ".join(first.split())
+    # the word by name, for the manifest's kind and the key source: a pot's yes is pot-ok, never ok, never a prefix
+    want = "guardian-ok" if custodian is not None else "pot-ok" if KEY_SOURCE == "pot" else "ok"
+    if r.returncode == 0 and (first.split() or [""])[0] == want:
+        if "custody software-fallback accepted" in r.stdout:
+            POT_SOFTENED.append(str(agent_dir / "MANIFEST.json"))
+        if custodian is not None:
+            NOTES.setdefault(str(agent_dir), []).append(
+                f"held: the manifest is a newborn's, sealed by {custodian} as custodian (guardian-ok); {agent_dir.name} "
+                "re-seals the body as owner at their first waking (AGENTS.md, Every kin)"
+            )
+        return "ok"
+    return " ".join(first.split())
 
 
 def _ver_tuple(v: str | None) -> tuple[int, ...] | None:
@@ -832,10 +913,136 @@ def _skill_prose(skill: Path) -> str:
     return re.sub(r"```.*?```", "", body, flags=re.S)
 
 
-def version_lock_problems(agent_dir: Path) -> list[str]:
+def _stamp_build_id(skill: Path) -> str | None:
+    """The whole build id the stamp line carries (`3.0.11.1-20261028T1208Z`), or None without a stamp."""
+    try:
+        m = re.match(r"^---\n.*?\n---\n(.*)$", skill.read_text(encoding="utf-8"), re.S)
+    except OSError:
+        return None
+    if not m:
+        return None
+    first = m.group(1).lstrip("\n").split("\n", 1)[0]
+    if not first.startswith(STAMP_PREFIX):
+        return None
+    return first[len(STAMP_PREFIX) :].strip().split(" ·", 1)[0].strip() or None
+
+
+# ── 1b, widened 2026-10-28: every version a body presents as its own is the body's ─────────────────────────────────────
+# Zensai-san 3.0.11.1 said 3.0.11 in SKILL.md, in MANIFEST.json and in every frontmatter, and 3.0.10 in about-me's
+# `## Version` footer; the gardener believed he had run 3.0.10.1 (his words, 2026-10-28: "This version mismatch is a
+# no-go. Pls add a gate that prevents drift."). The property, not a filename: each version the package presents as its
+# own equals the body's version, SKILL.md's `version:`. Presented: the stamp line; MANIFEST.json's `version` and `build`;
+# about-me's frontmatter and its `## Version` entry; SKILL.md's own `## Version` entry; the changelog's newest entry; and
+# every file of the body whose frontmatter declares a version in the body's line: the same MAJOR as the body's (a
+# `3.0.0.4-rc` left in a 3.0.1-rc body is the body's old number, read as the body's; a witness profile at 1.2.1 or a
+# CV at 6 inside Bonsai's 3.2.3-rc body is that document's own, and the schema's `version` is the file's). A file
+# versions on its own only under an exemption named here, each with its reason and the mark it is checked by (the
+# place it sits in, the `type:` it declares, a shared document's `tended-by:` in the one place the bundle carries it, or a
+# number outside the body's MAJOR line); every such file is listed by
+# own_version_lines, never skipped in silence, and a `version:` that is not a version is a finding wherever it sits. A
+# declared lock (`version-locked-with:` naming SKILL.md or the constitution) beats every exemption. (Why MAJOR and not
+# MAJOR.MINOR: a minor bump would launder every stale file into "its own"; a major bump is the one time every file is
+# swept by hand anyway.)
+OWN_VERSION_PLACES = {
+    "memory": "the kin's own record (P-017), versioned by its own edits, never by the body",
+    "skills": "a skill the body carries has a SKILL.md and a version of its own",
+    "scripts": "a tool the body carries is versioned where it was written (core's kits travel byte for byte)",
+    "home": "letters and drafts, never the body, never shipped",
+}
+OWN_VERSION_TYPES = {
+    "attestation": "the parent's word, sealed by the anchor (AGENTS.md, Every kin): the attestation's own version",
+    "patterns": "role-level preferences the gardener approves, promoted out of memory at Shintai 3.0",
+    "spec": "a specification versions with what it specifies, not with the body (AGENTS.md, Conventions)",
+}
+OWN_VERSION_TENDERS = {
+    "workshop": "the garden's shared word, which the pot's bundle copies into every body's assets/ byte for byte with its "
+    "canonical seal: it versions where it lives, and no kin's number is its number (the gardener, 2026-11-01: \"we need to "
+    "change the routine so that it accepts shared documents within a shintai\")",
+}
+# Where the bundle carries a shared document: directly under assets/. A header is a claim, and a claim made anywhere else is
+# one the bundle never made (Fuji-shin's round, 2026-11-02, C1-C3, C8, C11: the exemption was the header alone, so any markdown
+# file of a body that said `tended-by: workshop` passed the lock at any version). The checker sees one body and no list, so
+# the place is what it can hold; the list is the builder's (workshop_header_strays).
+SHARED_DOCUMENT_PLACE = "assets"
+_VERSION_PARTS = r"\d+\.\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?"
+# a version named in a line of prose: `**3.0.10**`, `v3.0.1-rc`, `3.0.11 — 2026-10-28`; never a date or a 3.0.11.x
+_VERSION_TOKEN_RE = re.compile(rf"(?<![0-9A-Za-z.])v?({_VERSION_PARTS})(?!\.?[0-9A-Za-z])")
+# a changelog entry: a heading or a list item that opens with the version (`## 3.0.11 — …`, `- **3.0.2-rc** (…`)
+_CHANGELOG_ENTRY_RE = re.compile(rf"^(?:#{{2,6}}[ \t]+|[-*][ \t]+)\**[ \t]*v?({_VERSION_PARTS})(?!\.?[0-9A-Za-z])")
+_VERSION_HEADING_RE = re.compile(r"^#{2,6}[ \t]+Version[ \t]*$")
+_FM_TYPE_RE = re.compile(r"^type:[ \t]*[\"']?([0-9A-Za-z-]+)[\"']?[ \t]*$", re.M)
+_FM_TENDER_RE = re.compile(r"^tended-by:[ \t]*[\"']?([0-9A-Za-z-]+)[\"']?[ \t]*$", re.M)
+_FM_LOCK_RE = re.compile(r"^[ \t]*version-locked-with:[ \t]*[\"']?([^\"'\s]+)[\"']?[ \t]*$", re.M)
+_RAW_VER_RE = re.compile(r"^version:(.*)$", re.M)  # any `version:` line at all, for the one that is not a version
+_LOCK_TARGETS = ("SKILL.md",) + ABOUT_ME_GLOBS
+_VERSION_SKIP_DIRS = {"__pycache__", "node_modules"}
+
+
+def _line_of(text: str, pos: int) -> int:
+    return text.count("\n", 0, pos) + 1
+
+
+def _fm_line(text: str, regex: re.Pattern) -> int | None:
+    """The line number of a frontmatter field, for a finding that names file, line and value."""
+    m = _FM_RE.match(text)
+    if not m:
+        return None
+    hit = regex.search(m.group(1))
+    return _line_of(text, m.start(1) + hit.start()) if hit else None
+
+
+def _version_entry(text: str) -> tuple[str, int] | None:
+    """The current entry of a `## Version` section: the first version named on its first non-empty line
+    (`**3.0.10** — the history is in changelog.md`). A section that names no version (`**see frontmatter**`,
+    `History: references/changelog.md`) makes no claim. Code fences are quoted text, not a claim."""
+    lines = re.sub(r"```.*?```", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S).split("\n")
+    for i, line in enumerate(lines):
+        if _VERSION_HEADING_RE.match(line):
+            for j in range(i + 1, len(lines)):
+                if not lines[j].strip():
+                    continue
+                if lines[j].startswith("#"):
+                    return None
+                hit = _VERSION_TOKEN_RE.search(lines[j])
+                return (hit.group(1), j + 1) if hit else None
+            return None
+    return None
+
+
+def _changelog_entry(text: str) -> tuple[str, int] | None:
+    """The newest entry of a changelog: the first heading or list item, below the frontmatter and outside code
+    fences, that opens with a version. `## 3.0.11 — 2026-10-28: …` and `- **3.0.2-rc** (2026-10-24, Tasai) — …` alike."""
+    m = _FM_RE.match(text)
+    start = _line_of(text, m.end()) - 1 if m else 0
+    lines = re.sub(r"```.*?```", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S).split("\n")
+    for j in range(start, len(lines)):
+        hit = _CHANGELOG_ENTRY_RE.match(lines[j])
+        if hit:
+            return hit.group(1), j + 1
+    return None
+
+
+def _versions_agree(full: str, declared: str, stamped: bool) -> bool:
+    """The lock's one comparison. A source tree: exact, label included. An installed body: the stamp's M.m.p, and a
+    build or label the file declares must be the stamp's (a file ships byte for byte and may say M.m.p alone)."""
+    if not stamped:
+        return declared == full
+    sp, ap_ = _VERSION_PARTS_RE.match(full or ""), _VERSION_PARTS_RE.match(declared)
+    if sp is None or ap_ is None:
+        return _ver_tuple(full) == _ver_tuple(declared)
+    drift = (
+        sp.group(1) != ap_.group(1)
+        or (ap_.group(2) is not None and ap_.group(2) != sp.group(2))
+        or (ap_.group(3) is not None and ap_.group(3) != sp.group(3))
+    )
+    return not drift
+
+
+def _version_line_scan(agent_dir: Path) -> tuple[list[str], list[str]]:
     """1b. The version lock, as one function, so it runs the same on a source tree, on an installed
     body and on package.py's stage (W, 2026-10-16: three numbers in one shipped body, and the
-    check §Version lock promises had not run on the build).
+    check §Version lock promises had not run on the build). Returns (problems, own): the findings,
+    and the files that version on their own under a named exemption, one line each.
 
     The Aruji's ruling, 2026-09-22: SKILL.md is a technical CARRIER with hard limits on the
     metadata it can hold; about-me.md is the SEMANTIC one. When the two disagree there is no
@@ -854,40 +1061,74 @@ def version_lock_problems(agent_dir: Path) -> list[str]:
     - Either way: a build of the body's own version named in SKILL.md's prose must be the
       body's version. `**version 3.0.0.3**` in a 3.0.0.7-rc carrier is the lock broken from
       inside; a history belongs in references/changelog.md (AGENTS.md, Every kin).
+    - Since 2026-10-28 (the gardener, on Zensai-san 3.0.11.1): every version the body presents as
+      its own, by the same comparison: the stamp against the frontmatter; MANIFEST.json's `version`
+      and `build`; about-me's and SKILL.md's `## Version` entry; the changelog's newest entry; and
+      every `version:` in the body's MAJOR line outside the exemptions above (OWN_VERSION_PLACES,
+      OWN_VERSION_TYPES, OWN_VERSION_TENDERS). Each finding names the file, the line and the value; each file that
+      versions on its own is listed, with the exemption that covers it.
+    - Since 2026-11-01 (the gardener: "we need to change the routine so that it accepts shared documents within a
+      shintai even though they may be signed by a kin"): a document whose header says `tended-by: workshop` is the
+      garden's shared word, not the body's, and versions where it lives. The pot's bundle copies core's routines.md
+      (3.5.x) and codex.md into every body's assets/; routines.md shares the bodies' MAJOR, and the lock took its number for
+      the body's own, so the crew plugin refused on every kin. The exemption is the document's own header, never a path,
+      so a body's file at the same path that is tended by the body's kin is still the body's; `version-locked-with`
+      still beats it; a `version:` that is not a version is still a finding.
+    - Since 2026-11-02 (Fuji-shin's round, 2.24.4): the header is a claim, and the exemption holds it to the place the
+      bundle carries a shared document, directly under assets/. The same header anywhere else is the body's own file
+      and versions with the body. This function sees one body and no list, so a file under assets/ with another
+      name passes it; the builder, which holds the list, refuses that one (workshop_header_strays).
     """
     problems: list[str] = []
+    own_lines: list[str] = []
     skill = agent_dir / "SKILL.md"
     refs = agent_dir / "references"
     about = next((refs / n for n in ABOUT_ME_GLOBS if (refs / n).is_file()), None) if refs.is_dir() else None
-    if not skill.is_file() or about is None:
-        return problems  # missing files are reported by the structure checks
-    sv, av = _declared_version(skill), _declared_version(about)
+    if not skill.is_file():
+        return problems, own_lines  # a missing SKILL.md is reported by the structure checks
+    skill_text = skill.read_text(encoding="utf-8", errors="replace")
+    sv = _declared_version(skill)
+    av = _declared_version(about) if about is not None else None
     if sv is None:
         problems.append("undeclared version: SKILL.md declares no version in frontmatter")
-    if av is None:
+    if about is not None and av is None:
         problems.append(f"undeclared version: {_rel(about, agent_dir)} declares no version in frontmatter")
     stamped = _is_stamped(skill)
     full = (_stamp_version(skill) if stamped else sv) or sv
-    if sv is not None and av is not None:
-        if stamped:
-            sp, ap_ = _VERSION_PARTS_RE.match(full or ""), _VERSION_PARTS_RE.match(av)
-            if sp is None or ap_ is None:
-                drift = _ver_tuple(sv) != _ver_tuple(av)
-            else:
-                drift = (
-                    sp.group(1) != ap_.group(1)
-                    or (ap_.group(2) is not None and ap_.group(2) != sp.group(2))
-                    or (ap_.group(3) is not None and ap_.group(3) != sp.group(3))
-                )
-        else:
-            drift = sv != av
-        if drift:
+    if sv is None or full is None:
+        return problems, own_lines
+
+    def drift(rel: str, line: int | None, what: str, said: str) -> None:
+        at = f"{rel}:{line}" if line else rel
+        problems.append(
+            f"version drift: {at} ({what}) says {said}, the body is {full}"
+            + (" (an installed body: the stamp's version, or its MAJOR.MINOR.PATCH alone)" if stamped else "")
+            + " (every version a body presents as its own is the body's: SKILL.md's `version:`)"
+        )
+
+    # the stamp line against the carrier's own frontmatter: the builder writes both from one number
+    if stamped and _ver_tuple(full) != _ver_tuple(sv):
+        problems.append(
+            f"version drift: SKILL.md:{_fm_line(skill_text, _VER_TOP_RE) or _fm_line(skill_text, _VER_NESTED_RE)} "
+            f"(version:) says {sv}, its stamp line says {full} (a stamped carrier whose frontmatter names another "
+            f"version was assembled from two bodies)"
+        )
+    if about is not None and av is not None:
+        about_text = about.read_text(encoding="utf-8", errors="replace")
+        if not _versions_agree(full, av, stamped):
             problems.append(
-                f"version drift: SKILL.md says {full if stamped else sv}, {_rel(about, agent_dir)} says {av} "
+                f"version drift: SKILL.md says {full}, {_rel(about, agent_dir)} says {av} "
                 + ("(an installed body: the stamp's version, or its MAJOR.MINOR.PATCH alone) " if stamped else "")
                 + "(they are version-locked -- the carrier and the constitution "
                 "must answer 'what version is this body' the same way)"
             )
+        # the constitution's `## Version` entry: the line the gardener read as the version he had run (2026-10-28)
+        ent = _version_entry(about_text)
+        if ent and not _versions_agree(full, ent[0], stamped):
+            drift(_rel(about, agent_dir), ent[1], "## Version", ent[0])
+    ent = _version_entry(skill_text)
+    if ent and not _versions_agree(full, ent[0], stamped):
+        drift("SKILL.md", ent[1], "## Version", ent[0])
     mmp = _VERSION_PARTS_RE.match(full or "")
     if mmp is not None:
         own = mmp.group(1) + "."
@@ -902,7 +1143,140 @@ def version_lock_problems(agent_dir: Path) -> list[str]:
                 f"own version, but the body is {full} (a stale build number in the carrier is the lock broken from "
                 f"inside; a history belongs in references/changelog.md)"
             )
-    return problems
+
+    # the changelog's newest entry: the history's last word is the body's version, or the history stops short of it
+    changelog = refs / "changelog.md"
+    if changelog.is_file():
+        cl_text = changelog.read_text(encoding="utf-8", errors="replace")
+        ent = _changelog_entry(cl_text)
+        if ent is None:
+            problems.append(
+                "version drift: references/changelog.md names no version entry (its newest entry, a heading or a list "
+                f"item opening with the version, must be the body's, {full})"
+            )
+        elif not _versions_agree(full, ent[0], stamped):
+            drift("references/changelog.md", ent[1], "newest entry", ent[0])
+
+    # MANIFEST.json, in an installed body or on the stage: its `version` is the body's M.m.p, its `build` the stamp's
+    manifest = agent_dir / "MANIFEST.json"
+    if manifest.is_file() and mmp is not None:
+        m_text = manifest.read_text(encoding="utf-8", errors="replace")
+        try:
+            data = json.loads(m_text)
+        except ValueError:
+            data = {}
+        if isinstance(data, dict):
+            mv, mb = data.get("version"), data.get("build")
+            if isinstance(mv, str) and mv != mmp.group(1):
+                hit = re.search(r'^[ \t]*"version"[ \t]*:', m_text, re.M)
+                drift("MANIFEST.json", _line_of(m_text, hit.start()) if hit else None, "version", mv)
+            if isinstance(mb, str):
+                bm = re.match(r"^(\d+\.\d+\.\d+)", mb)
+                hit = re.search(r'^[ \t]*"build"[ \t]*:', m_text, re.M)
+                line = _line_of(m_text, hit.start()) if hit else None
+                if bm is None or bm.group(1) != mmp.group(1):
+                    drift("MANIFEST.json", line, "build", mb)
+                elif stamped and _stamp_build_id(skill) not in (None, mb):
+                    problems.append(
+                        f"version drift: MANIFEST.json:{line} (build) says {mb}, the stamp line says "
+                        f"{_stamp_build_id(skill)} (one build, written from one number)"
+                    )
+
+    # every other `version:` in the body: the body's, unless a named exemption covers the file (then listed, not skipped)
+    seen_places: set[str] = set()
+    for f in sorted(agent_dir.rglob("*.md")):
+        rel_parts = f.relative_to(agent_dir).parts
+        if any(p.startswith(".") or p in _VERSION_SKIP_DIRS for p in rel_parts):
+            continue
+        if f == skill or f == about:
+            continue
+        rel = "/".join(rel_parts)
+        if len(rel_parts) > 1 and rel_parts[0] in OWN_VERSION_PLACES:
+            if rel_parts[0] not in seen_places:
+                seen_places.add(rel_parts[0])
+                own_lines.append(f"{rel_parts[0]}/: {OWN_VERSION_PLACES[rel_parts[0]]}")
+            continue
+        try:
+            text = f.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        fm = _FM_RE.match(text)
+        head = fm.group(1) if fm else ""
+        v = _declared_version(f)
+        if v is None:
+            raw = _RAW_VER_RE.search(head)
+            if raw is not None:  # a `version:` whose value is not version-shaped is seen, never passed over
+                problems.append(
+                    f"version drift: {rel}:{_line_of(text, fm.start(1) + raw.start())} (version:) says "
+                    f"{raw.group(1).strip() or '(nothing)'!r}, which is not a version"
+                )
+            continue
+        lock = _FM_LOCK_RE.search(head)
+        locked = lock is not None and lock.group(1).rsplit("/", 1)[-1] in _LOCK_TARGETS
+        t = _FM_TYPE_RE.search(head)
+        kind = t.group(1) if t else None
+        line = _fm_line(text, _VER_TOP_RE) or _fm_line(text, _VER_NESTED_RE)
+        tender = _FM_TENDER_RE.search(head)
+        if (
+            not locked
+            and tender is not None
+            and tender.group(1) in OWN_VERSION_TENDERS
+            and len(rel_parts) == 2
+            and rel_parts[0] == SHARED_DOCUMENT_PLACE
+        ):
+            own_lines.append(
+                f"{rel}:{line} version {v}, its own (shared document, tended-by {tender.group(1)}: "
+                f"{OWN_VERSION_TENDERS[tender.group(1)]})"
+            )
+            continue
+        if not locked and kind in OWN_VERSION_TYPES:
+            own_lines.append(f"{rel}:{line} version {v}, its own (type {kind}: {OWN_VERSION_TYPES[kind]})")
+            continue
+        if not locked and v.split(".", 1)[0] != full.split(".", 1)[0]:
+            own_lines.append(f"{rel}:{line} version {v}, its own (outside the body's {full.split('.', 1)[0]}.x line)")
+            continue
+        if not _versions_agree(full, v, stamped):
+            drift(rel, line, "version:" + (", version-locked-with" if locked else ""), v)
+    return problems, own_lines
+
+
+def version_lock_problems(agent_dir: Path) -> list[str]:
+    """The findings of _version_line_scan: what package.py refuses on, and check_on_disk / check_packaged report."""
+    return _version_line_scan(agent_dir)[0]
+
+
+def own_version_lines(agent_dir: Path) -> list[str]:
+    """The files that version on their own under a named exemption, one line each, for the builder to print: an
+    exemption is declared and seen, never a silent skip (the gardener, 2026-10-28)."""
+    return _version_line_scan(agent_dir)[1]
+
+
+def workshop_header_strays(agent_dir: Path, destinations) -> list[str]:
+    """2.24.4 (Fuji-shin's round, 2026-11-02): the version lock believes `tended-by: workshop` for the shared documents the
+    bundle carries, and a header is only a claim. The bundle is the list, and only whoever holds the list can say which
+    files it carries into this body, so the builder hands over the body's bundle destinations (the pot's package list,
+    this kin's registry types applied) and gets back every markdown file of the body whose header says it and that is
+    none of them, as paths relative to the body, sorted. Every place is read (memory/ too: the lock skips it, the
+    claim is no truer there), save the dot-folders and caches the lock also skips. A body whose list gives it nothing
+    has every such header for a stray."""
+    dests = {str(d).replace("\\", "/") for d in destinations}
+    strays: list[str] = []
+    for f in sorted(agent_dir.rglob("*.md")):
+        rel_parts = f.relative_to(agent_dir).parts
+        if any(p.startswith(".") or p in _VERSION_SKIP_DIRS for p in rel_parts):
+            continue
+        rel = "/".join(rel_parts)
+        if rel in dests:
+            continue
+        try:
+            text = f.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        fm = _FM_RE.match(text)
+        tender = _FM_TENDER_RE.search(fm.group(1)) if fm else None
+        if tender is not None and tender.group(1) in OWN_VERSION_TENDERS:
+            strays.append(rel)
+    return strays
 
 
 def check_on_disk(agent_dir: Path) -> list[str]:
@@ -999,7 +1373,11 @@ def check_on_disk(agent_dir: Path) -> list[str]:
                 "id: (AGENTS.md, Every kin, A SKILL.md's shape); take the line out and re-seal"
             )
     about = next((refs / n for n in ABOUT_ME_GLOBS if (refs / n).is_file()), None) if refs.is_dir() else None
-    problems.extend(version_lock_problems(agent_dir))
+    # On disk, at a seat's entry, version drift is one loud note per finding, never a stop (the gardener, 2026-10-29,
+    # on the gate's sweep naming 15 bodies: "we cannot have 15 kin stop working. We need a loud warning."); the builder
+    # (_hold_version_line) and the archive check (--packaged, below) still refuse a drifting package.
+    for p in version_lock_problems(agent_dir):
+        NOTES.setdefault(str(agent_dir), []).append(f"WARN version drift (the builder refuses this body until it is swept): {p}")
 
     # 1c. SKILL.md seal: a detached .bonsaisig sidecar, never an embedded sign: block.
     # SKILL.md tolerates no extra frontmatter (the Aruji, 2026-09-23, relayed by W) --
@@ -1037,8 +1415,9 @@ def check_on_disk(agent_dir: Path) -> list[str]:
     problems.extend(_pem_problems(agent_dir))
 
     # 1g. Owner seals (the gardener, 2026-10-24). On disk a warning by default, so a kin can still wake and seal their
-    # own files; --owner-seals refuse fails it; the builder refuses to ship any of them. Skipped when the finder could
-    # not run (1d already says so): an unanswered finder would read every file as unsealed.
+    # own files; --owner-seals refuse fails it; the builder ships such a file only as a newborn's first body, sealed by
+    # the roster's guardian as custodian while the kin is forming (2.13.0), and refuses it otherwise. Skipped when the
+    # finder could not run (1d already says so): an unanswered finder would read every file as unsealed.
     if not seals.why:
         found = {p.resolve(): s for p, (_st, s) in seals._find.items()}
         mine, his = owner_seal_lines(owner_seal_findings(agent_dir, lambda p: found.get(Path(p).resolve())))
@@ -1046,8 +1425,9 @@ def check_on_disk(agent_dir: Path) -> list[str]:
             problems.extend(f"owner seal: {x}" for x in mine)
         elif mine:
             NOTES.setdefault(str(agent_dir), []).append(
-                f"WARN owner seals: {len(mine)} file(s) of this shintai do not carry their kin's owner seal, and the "
-                f"builder refuses to ship them (the gardener, 2026-10-24): " + ", ".join(mine)
+                f"WARN owner seals: {len(mine)} file(s) of this shintai do not carry their kin's owner seal (the gardener, "
+                f"2026-10-24); the builder ships them only as a newborn's first body, sealed by the roster's guardian as "
+                f"custodian while the kin is forming, and refuses them otherwise: " + ", ".join(mine)
             )
         if his:
             NOTES.setdefault(str(agent_dir), []).append(
@@ -1139,8 +1519,8 @@ def _packaged_entries(target: Path) -> list[str]:
 
 # The only memory files a packaged body may carry, and only frontmatter-only.
 MEMORY_SKELETON = ("working-state.md", "MEMORY.md")
-# The one body allowed initial memory (named, never a class — see rule 5).
-INITIAL_MEMORY_BODIES = ("bonsai", "w")
+# The bodies allowed initial memory (named, never a class — see rule 5).
+INITIAL_MEMORY_BODIES = ("bonsai", "w", "zensai-san", "elliot")  # zensai-san: his first working state and his opt-in travel (2026-10-26); elliot: the same shape, his own repo (2026-11-05)
 
 
 def _packaged_read(target: Path, entry: str) -> str:
@@ -1175,19 +1555,26 @@ def _packaged_slug(target: Path, entries: list[str]) -> str | None:
 
 
 def _packaged_version_lock(target: Path, entries: list[str]) -> list[str]:
-    """1b on a built artifact: the packaged SKILL.md and about-me (root, or one wrapper deep) are laid out in a
-    temp folder exactly as installed, and version_lock_problems reads them there. A zip is read, never unpacked
-    in place."""
+    """1b on a built artifact: every packaged .md and the MANIFEST.json (at the root, or one wrapper deep) are laid
+    out in a temp folder exactly as installed, and version_lock_problems reads them there, so the whole version line
+    is held on the archive as on a tree (the about-me footer, the changelog, every frontmatter, the manifest). A zip
+    is read, never unpacked in place."""
     import tempfile
 
+    names = set(entries)
+    wrapper = None
+    if "SKILL.md" not in names:
+        tops = {e.split("/", 1)[0] for e in entries if "/" in e and e.split("/", 1)[1] == "SKILL.md"}
+        if len(tops) != 1:
+            return []
+        wrapper = tops.pop() + "/"
     wanted = {}
     for e in entries:
-        parts = e.split("/")
-        for cand in [parts, parts[1:]] if len(parts) > 1 else [parts]:
-            if cand == ["SKILL.md"] or (len(cand) == 2 and cand[0] == "references" and cand[1] in ABOUT_ME_GLOBS):
-                wanted.setdefault("/".join(cand), e)
-    if "SKILL.md" not in wanted:
-        return []
+        if wrapper and not e.startswith(wrapper):
+            continue
+        rel = e[len(wrapper) :] if wrapper else e
+        if rel == "MANIFEST.json" or (rel.endswith(".md") and not Path(rel).name.startswith(".")):
+            wanted[rel] = e
     with tempfile.TemporaryDirectory(prefix="conf-lock-") as tmp:
         body = Path(tmp) / "body"
         for rel, e in wanted.items():
@@ -1311,7 +1698,7 @@ def main() -> int:
         choices=("warn", "refuse"),
         default="warn",
         help="1g, owner seals: warn (the default on disk, so a body's own seat can still wake and seal) or refuse (the gate "
-        "as the builder holds)",
+        "as the builder holds an owner build; a newborn build ships the guardian's custodian seals, 2.13.0)",
     )
     args = ap.parse_args()
     global OWNER_SEALS

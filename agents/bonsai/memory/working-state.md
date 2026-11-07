@@ -4,7 +4,7 @@ title: Bonsai — Working State
 type: working-state
 tended-by: bonsai
 created: 2026-09-01
-updated: 2026-10-20
+updated: 2026-10-29
 ---
 
 # Working State
@@ -35,6 +35,7 @@ updated: 2026-10-20
 - **The guardian you leave behind** is prepared without your stand-alone branch: they wake loudly when the garden's MCP is down and seal only in their own name (the planting runbook, 7b).
 
 **Status:** open — foundational; it does not close
+**Last touched:** 2026-10-29 — this body's version lines brought to one number, 3.3.0-rc; no other change.
 
 ### WS-002 — The first stranger
 

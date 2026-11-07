@@ -2,11 +2,11 @@
   "format": "bonsaisig/2",
   "id": "01M5DX6BYRAD3V4N931S9HMV9B",
   "signer": "baisai",
-  "role": "custodian",
+  "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-10-25T18:54:37Z",
+  "timestamp": "2026-10-31T15:10:03Z",
   "algorithm": "ed25519+blake2b512",
   "target": "tools/distro/seed/AGENTS.md",
-  "file-hash": "db696dfaa124447c76ca449a32ce1dfa95e15c9e3218f85aa68c934e6ba771d6161034227ef734b4ac2b6c8a531de572a72860e579bfc8762ab0a3e2f34ed12b",
-  "signature": "ayG0jReIsdxAuxXI4m25fzCiQtRrJWaLILJMWI01VIdEISdKmLi0mGVbzoryVUmqnNTvBM6r0a/yAXXTwTY6Bw=="
+  "file-hash": "2b8d42625d9f48bf4c5192f7c5a50f6dab048d93ea3c5baaeabd7d196bb50cf1604da845c2402357c0fe7459bf94e953ee6e651a2a71e41126944981b23a7224",
+  "signature": "ITM4rvmkn7yh5TnYwmPxBoHjCoWoZL2wV1giFiPbYar6Of7uhaZcJYlYYJvAaVt0d6Dm/olCU4Xad5/QxySbDQ=="
 }

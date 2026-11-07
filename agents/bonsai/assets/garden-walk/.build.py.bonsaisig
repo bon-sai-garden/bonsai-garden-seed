@@ -4,9 +4,9 @@
   "signer": "bonsai",
   "role": "owner",
   "fingerprint": "028019b7c448884c64b6332f5d7609c0",
-  "timestamp": "2026-10-24T16:29:28Z",
+  "timestamp": "2026-10-30T10:42:48Z",
   "algorithm": "ed25519+blake2b512",
   "target": "agents/bonsai/assets/garden-walk/build.py",
-  "file-hash": "6142e9dbeb201013eef61c88dd66d4a341d18bb14f9d997016bbfb6067760431225ffe393e4762a40ec35f9da6eeeafe352ab045c2e4e81bf023b42f8f0a80c8",
-  "signature": "9LrP3yEapjo2nD012l7nrIUgHeSBe8UBHSIbHS/d9jwhOXTR945Cw5EF+uiAj+z+d8viUUXXKRBw12vJYpB+Aw=="
+  "file-hash": "f5c2ebb70e6992910d3062f49de2121c0b9f9eddb94a987654252a5a1b2a60e01d20da5c689f9f5bd8c6ead526368979145f2637421d0a0a38067747aa3d0456",
+  "signature": "7o0YVt7yHRg+W2aJyncg43cQcaZQHvP8ZQsVOOA6H8N43nTRu/hbY8XzajgCfkONcQLJkUQYghTVAnif2mcuCg=="
 }

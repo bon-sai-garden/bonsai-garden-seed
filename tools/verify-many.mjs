@@ -5,7 +5,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-09-27
-// updated: 2026-10-21
+// updated: 2026-10-27
 // ---
 //
 // check-shintai-conformance.py verified a shintai by starting `node sign.mjs` once per seal: 148 starts,
@@ -58,7 +58,7 @@ const { RETIRED_V1 } = SEAL;
 // and spelled out only so that a seal-v2.mjs without it cannot take every gate down at import (the dot-prefixed sidecar change phase 3)
 const RETIRED_SIDECAR_NAME = SEAL.RETIRED_SIDECAR_NAME ?? 'retired-sidecar-name';
 import { findSidecar, targetPathFor } from '../skills/bonsai-garden-sign/lib/sidecar-format.mjs';
-import { potTrust } from '../skills/bonsai-garden-sign/lib/pot-keys.mjs';
+import { potTrust, loadPins, potTrustPinned } from '../skills/bonsai-garden-sign/lib/pot-keys.mjs';
 
 const flag = (n) => {
   const j = process.argv.indexOf(n);
@@ -84,13 +84,9 @@ if (PINS_FILE !== null) {
     process.exit(2);
   }
   try {
-    const doc = JSON.parse(fs.readFileSync(PINS_FILE, 'utf8'));
-    const p = doc && typeof doc.pins === 'object' && doc.pins !== null && !Array.isArray(doc.pins) ? doc.pins : null;
-    if (!p || !Object.values(p).every((v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v)))
-      throw new Error('no {"pins": {slug: fp32}}');
-    PINS = new Map(Object.entries(p));
+    PINS = loadPins(PINS_FILE); // the one reader (pot-keys.mjs), shared with sign.mjs and the packaged verify-manifest.mjs
   } catch (err) {
-    console.error(`--pins ${PINS_FILE}: not a pin file (${err.message})`);
+    console.error(`--pins ${err.message}`);
     process.exit(2);
   }
 }
@@ -130,14 +126,14 @@ function trustFor(file) {
   }
   const key = typeof signer === 'string' ? signer : '';
   if (!bySigner.has(key)) {
-    const pin = PINS.get(key) ?? null;
-    let t = trustOf(pin);
-    // a lab-preview declaration stands in for a pin when the caller gave none; a caller who gave a pin file did, so a signer
-    // the file does not name is refused in a lab pot as it is in any other (not-a-pot keeps its own word)
-    if (!pin && t.pot)
-      t = { pot: null, refused: { code: 'pot-untrusted', why: 'lab-preview is no pin once a pin file is given' } };
-    if (t.refused && t.refused.code === 'pot-untrusted')
-      t.refused.why = `no pin for ${key ? JSON.stringify(key) : 'an unnamed signer'} in ${PINS_FILE}; ${t.refused.why}`;
+    // the signer's own pin from the file, and nothing else: pot-keys.mjs potTrustPinned is the one rule (a lab-preview
+    // declaration is no pin once a pin file is given; not-a-pot keeps its own word)
+    let t;
+    try {
+      t = { pot: potTrustPinned(POTDIR, PINS, key, PINS_FILE), refused: null };
+    } catch (err) {
+      t = { pot: null, refused: { code: err.code === 'NOT_A_POT' ? 'not-a-pot' : 'pot-untrusted', why: err.message } };
+    }
     bySigner.set(key, t);
   }
   return bySigner.get(key);

@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M6RVNHHBWJ1ZPZA26PAHVCS5",
+  "signer": "mori-shin",
+  "role": "owner",
+  "fingerprint": "3b4054bab2e8f668fdec615d8d67287e",
+  "timestamp": "2026-11-06T16:45:42Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-sign/test-examples-name-no-kin-salt.mjs",
+  "file-hash": "6ae6021d79a23ac2fcfeab23a56879c249876f9007aec4a8a9118f55d6c9de1ae76fd1595b9fa15a94ba14b559b37473f25a19e0eae9964d067698175a49907a",
+  "signature": "S7w2olJ7RHwkDbXTtXL4tcnzrhIq+dhnytxfKBwIB+TvQvvENmBx+t6GNrVdZApTx+Ifj5JRplBsIj2x8ISPCQ=="
+}

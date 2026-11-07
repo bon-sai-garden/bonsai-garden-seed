@@ -4,7 +4,7 @@
 // type: script
 // tended-by: mori-shin
 // created: 2026-10-11
-// updated: 2026-10-21
+// updated: 2026-10-27
 // ---
 /**
  * pot-keys.mjs — `verify-sidecar <file> --keys pot --pot <dir> [--expect-fp <fp32>]`, the Node half (Mori-shin's ruling of 2026-10-11;
@@ -19,6 +19,11 @@
  *   * the registry's `path` is not believed past the pot: a key file that resolves outside it is no key.
  *
  * The verdict word for a good seal is `pot-ok`, never `ok` (the CLI prints it): our scripts match ^ok.
+ *
+ * `--pins <file>` (2026-10-27, Mori-shin's read of 2026-10-26, A3): the gardener's pin file in place of --expect-fp, for a body
+ * sealed by more than one hand (a custodian's, a sibling's); one --expect-fp pins one of them. loadPins reads it, potTrustPinned
+ * holds ONE signer to their own pin from it; verify-many.mjs, sign.mjs verify-sidecar and the packaged verify-manifest.mjs read
+ * the file through these two and nowhere else (one definition).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -103,4 +108,53 @@ export function loadPotKey(pot, slug) {
   if (pot.pin && fingerprint !== pot.pin)
     throw fail('pin-mismatch', `the signer's key hashes to ${fingerprint}; the caller pinned ${pot.pin}`);
   return { publicKeyHex: raw.toString('hex'), fingerprint, keyPath: real };
+}
+
+/**
+ * The gardener's pin file, as the runtime writes it by his hand and keeps it in his home, never in the pot:
+ * `~/.bonsai-garden/pins/<garden-id>.json = {"garden": <id>, "pins": {"<slug>": "<fp32>"}}`. One reader for every verifier that
+ * takes `--pins`: a Map slug → fp32, or a thrown { code: 'NOT_A_PIN_FILE' } naming why. A file that is not this shape pins nothing.
+ */
+export function loadPins(file) {
+  const bad = (why) => {
+    const e = new Error(`${file}: not a pin file (${why})`);
+    e.code = 'NOT_A_PIN_FILE';
+    return e;
+  };
+  let doc;
+  try {
+    doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (err) {
+    throw bad(err.message);
+  }
+  const p = doc && typeof doc.pins === 'object' && doc.pins !== null && !Array.isArray(doc.pins) ? doc.pins : null;
+  if (!p || !Object.values(p).every((v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v)))
+    throw bad('no {"pins": {slug: fp32}}');
+  return new Map(Object.entries(p));
+}
+
+/**
+ * A pot's trust for ONE signer under a pin file: the signer's own pin from the file, and nothing else. The slug is the seal's own
+ * claim; it chooses which pin is expected, and loadPotKey then holds that signer's key to it. A lab-preview declaration stands in
+ * for a pin only when no pin file was given: a caller who gave one did, so a signer the file does not name is refused in a lab pot
+ * as in any other (the 0.8.2 acceptance run, 2026-10-17). potTrust's { dir, lab, pin }, or a thrown POT_UNTRUSTED / NOT_A_POT
+ * (its own word kept), the refusal naming the signer and the file.
+ */
+export function potTrustPinned(potDir, pins, signer, pinsFile = '') {
+  const key = typeof signer === 'string' ? signer : '';
+  const who = `no pin for ${key ? JSON.stringify(key) : 'an unnamed signer'} in ${pinsFile || 'the pin file'}`;
+  const pin = pins.get(key) ?? null;
+  let pot;
+  try {
+    pot = potTrust(potDir, pin);
+  } catch (err) {
+    if (err.code === 'POT_UNTRUSTED') err.message = `${who}; ${err.message}`;
+    throw err;
+  }
+  if (!pin) {
+    const e = new Error(`${who}; lab-preview is no pin once a pin file is given`);
+    e.code = 'POT_UNTRUSTED';
+    throw e;
+  }
+  return pot;
 }

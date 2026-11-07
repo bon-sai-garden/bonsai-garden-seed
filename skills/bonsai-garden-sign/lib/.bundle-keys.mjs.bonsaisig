@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M67K9YVRQ9A7WWH9Z516HTBK",
+  "signer": "mori-shin",
+  "role": "owner",
+  "fingerprint": "3b4054bab2e8f668fdec615d8d67287e",
+  "timestamp": "2026-11-06T16:38:33Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-sign/lib/bundle-keys.mjs",
+  "file-hash": "1a67c9122807142639f846099fd36748d87f26f7aa66c1a09dc73d1a4ac38cb8f4383d0138e30f0907a301e997ba9d076a4474e8e11d177ff4de9d4fa41d4116",
+  "signature": "jhpFlVTzIRAySt8ntAGG1bV/uQdZMHPYwSVjGuiFr3LAsxiPmqWQgdiEiMf6NPRNVXoIrrFOfVb66JbamLEJBA=="
+}

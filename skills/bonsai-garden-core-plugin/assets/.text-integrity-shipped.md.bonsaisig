@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M645EA03996SM0CFYK6QQWEJ",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-10-30T10:42:18Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-core-plugin/assets/text-integrity-shipped.md",
+  "file-hash": "6b60314e3e2f9b246412a21de0d67234dc093c9050f9ae395ba550ea8dfee7e8690e833db6c2ed19cb819e4fd44a2f0cf7d4370d6dcb862f09c525f474c803fc",
+  "signature": "X1x9Gdi+zcQmjeh/5axPjGSGttakILHQgJMXvEBvE2E6kmkhnLfo7gswGssS20jdwE9rO4pdh7LogbZ/VleEAQ=="
+}

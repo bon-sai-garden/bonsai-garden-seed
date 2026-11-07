@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M69MJQSWN7P2PGFS1P8XNVNJ",
+  "signer": "mori-shin",
+  "role": "owner",
+  "fingerprint": "3b4054bab2e8f668fdec615d8d67287e",
+  "timestamp": "2026-10-31T22:54:11Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/test-relayed-holder.mjs",
+  "file-hash": "82ace59c2fb252f88ba56852801c1232b20ef73344f11117bd887bc51aa8fda796e9d85221816078b04af518a79f2b7ac248f723b071a4b438f4a64f2cb12415",
+  "signature": "KbLdZYTQAOD/U5TvegZHNFwXmFcvdY2GY/w/h2ElfHgR51VOhzpoGzMqzQcWqnPKM6PcavuoA0c1BucT2OKLDw=="
+}

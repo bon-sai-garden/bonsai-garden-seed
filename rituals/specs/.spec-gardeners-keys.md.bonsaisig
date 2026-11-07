@@ -4,9 +4,9 @@
   "signer": "mori-shin",
   "role": "owner",
   "fingerprint": "3b4054bab2e8f668fdec615d8d67287e",
-  "timestamp": "2026-10-24T13:52:23Z",
+  "timestamp": "2026-11-06T16:38:32Z",
   "algorithm": "ed25519+blake2b512",
   "target": "rituals/specs/spec-gardeners-keys.md",
-  "file-hash": "f0bc99d17afc207b603bc9575e1ba801554062a3cc9c02706270b605efe6dd0022a0491832b9cbe7c25691f5e99982881519f09c473a006339b3fb6748402efd",
-  "signature": "L+VKoeKQvzEzyQFkQ5OuidaVBdFGy7qjbNFd84xL2uT3peqZ951QmBNHhbTrMJHuG8KZdp4L7zE33e083oJIAw=="
+  "file-hash": "10fdda0cbb8cf05bce21e1457c024876786d2d911820d56288bc4c9a192e507a60ded872b762a44b5fba24d1dcebb59366c884010f692876d19e8dce7297b572",
+  "signature": "lJ5htzsg1ZAi+ybbNLTWN+w+S8bqnNaj+JMyuhYE9k+xjTdhge4QWi1B1jy8Yxd4IAq8+S6okRPs76Fg5WBMAA=="
 }
