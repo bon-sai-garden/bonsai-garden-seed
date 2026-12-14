@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M9J1ZQW1P5WGTKN6RJPKMMW9",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-11T08:28:27Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "tools/test-conformance-held-body.py",
+  "file-hash": "cd7ea37fdc56cb7182e65288dd024fb6108558300c9c57049dcc7833ba24265f561ffedcb4686e753b4b31a47f47225a6f2a9afba00ef6b583149c5c85976405",
+  "signature": "aa4oPYcCFBuFjF4+NEaRbHyaghHoOyM+wyMeTSmHVnOOglPmJzUffCOdNco314ZBI58XR8apYKl+U779yfkaCA=="
+}

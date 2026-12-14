@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-24
-# updated: 2026-10-16
+# updated: 2026-11-08
 # ---
 """
 check-credits.py — fail when core uses something CREDITS.md does not name.
@@ -23,6 +23,7 @@ and checks each appears in CREDITS.md under a known alias. Exit 0 only when all 
 
 from __future__ import annotations
 
+import ast
 import re
 import subprocess
 import sys
@@ -61,8 +62,7 @@ REQUIRED_DATA = {
     "KanjiVG": ["KanjiVG", "Ulrich Apel", "creativecommons.org/licenses/by-sa/3.0"],
     "KANJIDIC2": ["KANJIDIC2", "edrdg.org/edrdg/licence.html"],
 }
-PY_IMPORT = re.compile(r"^\s*(?:from|import)\s+([A-Za-z_][\w]*)", re.M)
-JS_IMPORT = re.compile(r"""(?:from\s+|require\(\s*|import\(\s*)['"]([^'"]+)['"]""")
+JS_IMPORT = re.compile(r"""(?:from\s+|require\(\s*|import\(\s*)['"]([^'"\s()\[\]{}\\,;`]+)['"]""")  # a specifier has no space, bracket, comma
 FONT_URL = re.compile(r"fonts\.googleapis\.com/css2?\?[^\"'\s>]+")
 FAMILY = re.compile(r"family=([A-Za-z+]+)")
 CDN = re.compile(r"https://(?:cdn\.jsdelivr\.net/npm|unpkg\.com|cdnjs\.cloudflare\.com/ajax/libs)/(@?[\w.-]+)")
@@ -100,6 +100,7 @@ def main() -> int:
             return 1
     local = local_modules(root, files)
     found: dict[str, set[str]] = {}
+    unparsed: list[str] = []
 
     def need(name: str, where: str) -> None:
         found.setdefault(ALIAS.get(name, name), set()).add(where)
@@ -110,15 +111,22 @@ def main() -> int:
             continue
         if f.endswith(".py"):
             text = p.read_text(encoding="utf-8", errors="replace")
-            # only real import statements: skip docstring lines that start with "from"
-            for m in PY_IMPORT.finditer(text):
-                mod = m.group(1)
-                line = text[text.rfind("\n", 0, m.start()) + 1 : text.find("\n", m.end())]
-                if not re.match(r"^\s*(from\s+\w[\w.]*\s+import\s|import\s+\w)", line):
+            try:  # real import statements only: the parser, not a pattern (a string that holds code holds no import)
+                tree = ast.parse(text)
+            except (SyntaxError, ValueError) as e:
+                unparsed.append(f"{f}: does not parse ({type(e).__name__}), so its imports could not be read")
+                continue
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    mods = [a.name.split(".")[0] for a in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    mods = [node.module.split(".")[0]]
+                else:
                     continue
-                if mod in sys.stdlib_module_names or mod in local or mod == "__future__":
-                    continue
-                need(mod, f)
+                for mod in mods:
+                    if mod in sys.stdlib_module_names or mod in local or mod == "__future__":
+                        continue
+                    need(mod, f)
         elif f.endswith((".mjs", ".js", ".cjs")):
             for m in JS_IMPORT.finditer(p.read_text(encoding="utf-8", errors="replace")):
                 spec = m.group(1)
@@ -139,8 +147,10 @@ def main() -> int:
     missing = {k: v for k, v in found.items() if not re.search(rf"(?i)\b{re.escape(k)}\b", credits)}
     for k in sorted(found):
         print(f"{'ok  ' if k not in missing else 'MISS'}  {k:22} {', '.join(sorted(found[k]))[:110]}")
+    for u in unparsed:
+        print(f"FAIL  {u}")
     print(f"\n{len(found) - len(missing)}/{len(found)} named in CREDITS.md")
-    return 0 if not missing else 1
+    return 0 if not missing and not unparsed else 1
 
 
 if __name__ == "__main__":

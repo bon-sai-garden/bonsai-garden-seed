@@ -103,3 +103,5 @@ The derive/sign/verify round-trip was smoke-tested with a throwaway, randomly-ge
 ## Seed hygiene
 
 Every derived 32-byte seed is zeroed in a `finally` as soon as it has been used: in `key-provider.mjs`'s `sign()`, and in `derivePublicKey()` and `signData()` in `lib/derive-key.mjs`. `signPayload()` derives on every signing operation (through `publicKeyHex()` and `fingerprint()`), so each of those paths wipes its own seed. `signData()` refuses an empty `agentSalt`, the same guard `mintKeyProvider()` applies.
+
+> **Direct Keychain read: gate-only custody (2026-11-12).** `custody/macos-keychain.mjs` reads the master-salt item with `security -w`. It is reachable only through sign-service's logged `BONSAI_SIGN_VIA_GATE=0` opt-out (test fixtures) and refuses to run otherwise, failing loud rather than prompting. After the item is pinned to the Developer-ID gate the Keychain refuses this road too; the opt-out and this reader retire together.

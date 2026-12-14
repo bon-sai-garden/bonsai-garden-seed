@@ -1,6 +1,6 @@
 {
   "name": "bonsai-garden-core",
-  "version": "0.4.2",
+  "version": "0.9.6.1-rc",
   "icon": "shared/logo.svg",
   "description": "Bonsai (盆才守神), the garden's guardian spirit, and core's standalone skills (signing, marks, portraits, vCards, transcripts, strategic context, tokens, validation, the ledger, and the one builder). Every skill checks its own sealed manifest before it is used; Bonsai runs without the Bonsai Garden MCP.",
   "author": {

@@ -4,9 +4,9 @@
   "signer": "mori-shin",
   "role": "owner",
   "fingerprint": "3b4054bab2e8f668fdec615d8d67287e",
-  "timestamp": "2026-10-21T21:18:44Z",
+  "timestamp": "2026-11-13T12:28:45Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-sign/custody/macos-keychain.mjs",
-  "file-hash": "aa939af90c6e4b14723abc3062d86e84cfa32d6e176ccebe8d6e632ddde77803b9205a255d566f9994ea58112576063290153b128b9794133ddfbd3f0bedb49b",
-  "signature": "cC1hw0fdEOCXxXtbn5MMym0NeRvRd9k8D+91zdMdbdtUoHeBoKNCAg4wwOyujSO2c46DlbUTHC+JHad3MddaCQ=="
+  "file-hash": "4bc919bcf485f302dc581ee488ab97ac12fb66e46c50ffb58e1cb775173b2bde35e99dd7af7238d3cdad06a1e08c033d3a243ecbad32b8b9377c19c3fe7925ac",
+  "signature": "r+CQpkAjglFIDZ5GF8s7y7MjofNROB6yNQOoCPYdSOBFzIPXU9Ro2uOdVU29EmIPQmRZUInLAyfpUMwEYt6TDw=="
 }

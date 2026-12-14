@@ -23,7 +23,7 @@ alpha, or an alpha that is all opaque) has the white turned into transparency, s
   build-concept-images.py --verify [--out <dir>]                   read each image's C2PA manifest back
 
 Provenance of the pieces in xp/images/concept/ (approved by the gardener, 2026-10-08): generated with Codex's built-in
-image_gen in the skill-illustrate workshop, in the garden's voxel style, as transparent PNG. Without the kanji overlay
+image_gen in an illustration workshop, in the garden's voxel style, as transparent PNG. Without the kanji overlay
 (the gardener, 2026-10-08: "pick the images without the kanji overlay"): the sources are that workshop's raw renders
 bonsai-pot-rounded-bon-kanji-raw, bonsai-soil-rounded-soil-kanji-raw (both from before the 盆 and 土 were set) and
 bonsai-agent-clean-humanoid-bonsai-voxel-transparent (candidates/2026-10-08-bonsai-pot-soil-agent-voxel), each cropped

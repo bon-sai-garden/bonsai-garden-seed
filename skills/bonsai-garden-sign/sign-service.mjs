@@ -80,8 +80,12 @@ export function gateBin(env = process.env) {
   return env.BONSAI_GATE_BIN && env.BONSAI_GATE_TEST_MASTER_SALT ? env.BONSAI_GATE_BIN : GATE_BIN_DEFAULT;
 }
 
-function askGate(args, stdin = Buffer.alloc(0), env = process.env) {
-  const bin = gateBin(env);
+/**
+ * One question to the gate. A caller that serves a closed garden passes `bin` (the gate it pins) and an `env` with no
+ * opt-out in it (bonsai-garden-keys, keys.mjs gateSealer); `caller` is the name the reason carries.
+ */
+export function askGate(args, stdin = Buffer.alloc(0), env = process.env, { bin: pinned = null, caller = 'sign-service (bonsai-garden-sign)' } = {}) {
+  const bin = pinned || gateBin(env);
   try {
     fs.accessSync(bin, fs.constants.X_OK);
   } catch {
@@ -91,7 +95,7 @@ function askGate(args, stdin = Buffer.alloc(0), env = process.env) {
     );
   }
   let input = stdin;
-  const argv = [...args];
+  const argv = [...args, '--reason', `${caller} ${args[0]}`];
   if (env.BONSAI_GATE_TEST_MASTER_SALT) {
     // tests only: a THROWAWAY salt, first line
     argv.push('--master-salt-stdin');

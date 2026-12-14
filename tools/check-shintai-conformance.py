@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-22
-# updated: 2026-11-05
+# updated: 2026-12-10
 # copyright: © 2026 Bonsai Garden · bon-sai.garden
 # ---
 """check-shintai-conformance -- does a shintai match the ratified 3.0 structure?
@@ -540,6 +540,23 @@ def _is_presence(path: Path) -> bool:
         return False
     fm = _FRONTMATTER.match(head)
     return bool(fm and _PRESENCE_TYPE.search(fm.group(1)))
+
+
+def _is_held_body(d: Path) -> bool:
+    """A whole body: identity/ beside its constitution, agent.md (a body built inside another, as fuji-shin) or
+    SKILL.md (a body carried in whole from another seat). Both markers, never one alone."""
+    return (d / "identity").is_dir() and ((d / "agent.md").is_file() or (d / "SKILL.md").is_file())
+
+
+def _within_held_body(path: Path, home_dir: Path) -> bool:
+    """True when `path` sits inside a whole body held below home/<slug>/ (never home/<slug>/ itself: a body is held
+    in home/, not as it). Held, not operated: its layout answers to its own seat (spec Sec. 2, A body held in home/)."""
+    for d in path.parents:
+        if d == home_dir:
+            return False
+        if _is_held_body(d):
+            return True
+    return False
 
 
 def _owning_body(path: Path, agent_dir: Path) -> Path:
@@ -1487,7 +1504,12 @@ def check_on_disk(agent_dir: Path) -> list[str]:
     # Sibling home/<slug>/ tree, if the repo root is findable -- heritage
     # misplacement is the one pattern worth catching there; home/ has its
     # own rules otherwise (spec Sec. "The home/ layer") and is not policed
-    # further by this gate.
+    # further by this gate. A whole body held in home/<slug>/ (another seat's
+    # body of the same kin, or a sibling's, kept beside this one) is not swept:
+    # its heritage is where its own body keeps it, and this gate has no standing
+    # inside it (u-shin's report of 2026-12-10: the sweep named a repair that
+    # would have overwritten one body's heritage with another's). Spec Sec. 2,
+    # "A body held in home/".
     repo_root = _find_repo_root(agent_dir)
     if repo_root is not None:
         home_dir = repo_root / "home" / slug
@@ -1499,8 +1521,12 @@ def check_on_disk(agent_dir: Path) -> list[str]:
                     or path.name.endswith("-heritage.html")
                     or path.name.endswith("-heritage.md")
                 ):
+                    if _within_held_body(path, home_dir):
+                        continue
                     problems.append(
-                        f"misplaced: {_rel(path, repo_root)} (heritage belongs under references/, not home/{slug}/...)"
+                        f"misplaced: {_rel(path, repo_root)} (a heritage file in home/{slug}/, outside any body held "
+                        f"there; a shintai's heritage is read from its references/. Find whose file it is before "
+                        f"moving anything)"
                     )
 
     return problems

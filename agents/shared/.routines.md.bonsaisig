@@ -4,9 +4,9 @@
   "signer": "tasai",
   "role": "custodian",
   "fingerprint": "008016198a47d99e0eda6b533a56cde3",
-  "timestamp": "2026-11-02T09:15:25Z",
+  "timestamp": "2026-11-11T21:40:28Z",
   "algorithm": "ed25519+blake2b512",
   "target": "agents/shared/routines.md",
-  "file-hash": "76563e8acfb3318ef4857e11f828b7e8cc541de21512830742a5fd3509d43788619e61cdc4c6cdbe2dcf2851a5963c3a0bec4e65c248b7f84ce42b5c6d41a9a9",
-  "signature": "iVtsRT5P6DcOTmrWLTjHvLNNWLbQYEgzsZc3rhFWlnJ3X2wTzfztAkfrn2RJE5/cJypgCys8cTbetBxEnFdkAA=="
+  "file-hash": "1973dd4ef024bfb4e0af68d079207e78b6f0baff1c9f9417742d1f5e42ff9d92c38da713abcb849c7a9219e90d863d069b1bf6a693674f28795ede79d46bfb5f",
+  "signature": "IDeY8GL/8SfqAr0d0Omv9XNdeNRho2LvBYi3ckd44GKSvfkPNRf1w+dBdHiJRT5ofFt9OvGgnEMxVkzSmucqBA=="
 }

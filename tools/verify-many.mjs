@@ -5,7 +5,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-09-27
-// updated: 2026-10-27
+// updated: 2026-11-21
 // ---
 //
 // check-shintai-conformance.py verified a shintai by starting `node sign.mjs` once per seal: 148 starts,
@@ -144,7 +144,30 @@ function trustFor(file) {
 // gate reports the line as the finding.
 function firstLine(r, file) {
   const where = 'sealedAt' in r ? { sealedAt: r.sealedAt, foundAt: r.foundAt, moved: r.moved } : {};
-  return { ...firstLineOf(r, file), ...where };
+  return { ...firstLineOf(r, file), ...where, ...claimsOf(r) };
+}
+
+// What core itself said about one file, for a caller that must trust the answer and nothing it read for itself
+// (Mori-shin's read of the A2A bridge, M1, 2026-11-21). Only for a v2 seal whose status is the plain `ok`: the signed
+// fields of the seal core read and verified (every one is in the signed payload; never `_key_path`, which is not), and
+// `fileHash`, which core held the bytes it read to (`adjudicateBytes`: blake2b-512 of its own read of the file equals it).
+// A caller that reads the file itself and checks blake2b-512(its bytes) == fileHash holds the bytes core vouched for,
+// whatever was swapped around core's run. Absent on any other answer: a retired seal, a refusal, a pot's `pot-ok`.
+// Additive: the gates ignore it.
+function claimsOf(r) {
+  const m = r && r.meta;
+  if (!m || r.status !== 'ok' || m.format !== 'bonsaisig/2') return {};
+  return {
+    claims: {
+      signer: m.signer,
+      role: m.role,
+      id: m.id,
+      fingerprint: m.fingerprint,
+      fileHash: m['file-hash'],
+      custody: m.custody ?? null,
+      heldBy: m['held-by'] ?? null,
+    },
+  };
 }
 
 function firstLineOf({ status, open, accepted, sealedAt, moved }, file) {

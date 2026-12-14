@@ -1,12 +1,12 @@
 {
   "format": "bonsaisig/2",
   "id": "01M3BS42KPT7BTQZ8BWF6MNDT2",
-  "signer": "tasai",
-  "role": "owner",
-  "fingerprint": "008016198a47d99e0eda6b533a56cde3",
-  "timestamp": "2026-11-06T16:08:27Z",
+  "signer": "baisai",
+  "role": "custodian",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-13T10:22:46Z",
   "algorithm": "ed25519+blake2b512",
   "target": "README.md",
-  "file-hash": "b8e1b4fd12e056038ea55c1e41b12b599ed67b4b8b62faf6954d5204fbc83d565367f1379b279b73498e34600d0caa40bafe5a0759b304867778f56ef152295f",
-  "signature": "pCe9+Ihw2MZkWdo2tCWfegcdVwf3/+d9HUHAfTq2qZ7CnSRXLFrYoMmlQktFPODo5TUHOYiW/jKOj5fa5oH9CA=="
+  "file-hash": "4823c42f02053c55675b431604bc4d712df35344e66c6abd073102d321be8743d866a9143b3223679453c4148116791767bb4ea3a9cf2dd939b36c18fb8fc59b",
+  "signature": "7Qs8cRnA+uFWQeBGTNTtAn+kDeA+8z7GvlkcA2v/Qh6Vdazv/ehNKocWwH179VWwFCcGXgBuGDZNxzD4CJ88AQ=="
 }

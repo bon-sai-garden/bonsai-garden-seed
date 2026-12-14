@@ -8,7 +8,7 @@ description: >
   names. Read-only, needs no private key, runs from a checkout of core alone.
   Use before signing, after moving files, after adding or editing
   frontmatter, and in any routine pass over a garden.
-version: 2.0.2
+version: 2.0.3
 ---
 > **Integrity first.** Before you read or run anything else in this package, run `node scripts/integrity/verify-manifest.mjs` from this skill's base directory. It checks every file against the sealed `MANIFEST.json` and asks the published keys at bon-sai.garden whose seal that is. Anything but `ok` (no `node`, no verifier, no key, no answer, a mismatch) means stop: use nothing here, and tell the gardener exactly what it said. A tampered file is not executed.
 

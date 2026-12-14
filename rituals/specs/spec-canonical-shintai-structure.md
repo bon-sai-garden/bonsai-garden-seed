@@ -4,8 +4,8 @@ title: "The Canonical Shintai Structure — Shintai 3.0"
 type: spec
 tended-by: baisai
 created: 2026-09-13
-updated: 2026-10-22
-version: 3.0.13
+updated: 2026-12-10
+version: 3.0.14
 status: active
 tags: [shintai, structure, skill, anthropic, hardening, pot, home, memory, conformance-gate, shintai-3]
 related:
@@ -201,6 +201,10 @@ No mechanism for producing "initial"-tier content — how it is curated, by whom
 
 **State this plainly rather than let anyone assume it from the table: this access model is not enforceable today.** Verified in code, not assumed, by the Shō-shin rehearsal (2026-09-22): `_owner_roots()` in `tools/bonsai-mcp/server.py` builds ownership only from registry paths starting `agents/`; `home/` appears **nowhere** in `server.py`. The binary owner-lock the MCP does have cannot express "open write on this subtree, owner-only write on that one" regardless — it is a single lock per path prefix, not a per-directory policy engine. Today, any caller through `bonsai_write_file` can write into any kin's `home/`, not merely their own inbox. This is recorded as a known gap for the runtime layer, not fixed here: it belongs to the runtime's "secure read/write into the garden repos" mandate per `LAYERS.md`.
 
+
+### A body held in `home/<slug>/`
+
+A kin may keep a whole body in `home/<slug>/`: another seat's body of the same kin, or a sibling's, carried in and held beside the kin's own (u-shin's report of 2026-12-10). **A body is a directory holding `identity/` beside a constitution: `agent.md` (a body built inside another, as `agents/baisai/fuji-shin/`) or `SKILL.md` (a body carried in whole from another seat).** Both markers, never one alone, and never `home/<slug>/` itself. Such a body is **held, not operated**: the held body's layout answers to the seat the body came from, the files keep the seals of their own key, and nothing in `home/<slug>/` checks, moves or re-seals the body. The conformance gate's heritage sweep of `home/<slug>/` passes over the held body; a heritage file in `home/<slug>/` outside any held body is still a finding, and the finding says where the file is, never where to move the file.
 ---
 
 ## Baggage — `.bak` does not travel, and the rehearsal's own choice is corrected
@@ -256,7 +260,7 @@ python3 tools/check-shintai-conformance.py --packaged <path-to-staged-or-zipped-
    - any `.bak` file anywhere under the shintai (baggage does not travel; see §Baggage)
    - `patterns.md` **inside** `memory/` (it must be at `agents/<slug>/patterns.md`, top level)
    - an embedded `sign:` block in `SKILL.md`'s frontmatter (seals live in the `.bonsaisig` sidecar)
-   - a heritage file (`heritage.*`) outside `references/` — specifically catches it sitting in `home/<slug>/misc/` or loose at the shintai root, the two mistakes actually found in the corpus
+   - a heritage file (`heritage.*`) outside `references/` — specifically catches it sitting in `home/<slug>/misc/` or loose at the shintai root, the two mistakes actually found in the corpus; a whole body held in `home/<slug>/` is passed over (§A body held in `home/<slug>/`)
    - a presence file anywhere but `references/presence.md` of its own body. It is found by its frontmatter `type: presence`, not by its name, so a procedure called `presence.md` is not one. A nested body (a directory holding its own `agent.md` beside `identity/`, e.g. `agents/baisai/fuji-shin/`) is held to its own `references/`.
 3. **Structural leak:** `home/` must never appear **nested inside** `agents/<slug>/` — it is a sibling tree, never a subtree.
 1d. **Seals verify (check 1d).** Present is not the same as valid. Every `.bonsaisig` under the shintai, and every embedded `sign:` block without one, is verified with core's own verifier (`skills/bonsai-garden-sign`, parity-tested against `sign.py`). The constitution must be sealed, and since seal v2 (3.0.8) that seal is a detached `about-me.md.bonsaisig`: a v2 seal signs the file's exact bytes and every field of the seal, where an embedded block signed the body alone and left the frontmatter unprotected. A retired v1 seal (an embedded block, or a v1 sidecar) passes with a **WARNING** while `skills/bonsai-garden-sign/seal-policy.json` says `"v1": "warn"`, and fails once it says `"refuse"`. A nested body's `agent.md` (a shared shintai, such as Fuji-shin inside Baisai) must carry a sidecar. An orphaned sidecar is a finding. A verifier that cannot run is a failure, never a pass. Embedded PNG seals are verified by a caller-supplied tool (`--png-verifier 'python3 tools/sign.py'`); without one they are printed as **NOT VERIFIED**, never passed silently. Negative-tested 2026-09-23 on a throwaway copy of Baisai's body, which failed in all seven break cases (tampered constitution, SKILL, and `agent.md`; `agent.md` unsealed; constitution seal stripped; orphan sidecar; no `node`) while the control passed.

@@ -4,9 +4,9 @@ title: "bonsai-garden-sign — identity"
 type: identity
 tended-by: mori-shin
 created: 2026-09-13
-updated: 2026-11-02
+updated: 2026-12-13
 skill: bonsai-garden-sign
-version: 1.5.5
+version: 1.5.6
 mark: 署技
 mark-meaning: "署 (823) signature + 技 (582) skill, craft"
 mark-salt: "bonsai-garden-sign#1862992"

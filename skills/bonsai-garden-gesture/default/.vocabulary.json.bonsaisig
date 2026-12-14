@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M845W76CF7Q0XDE3JAAPX71F",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-11-23T12:25:15Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-gesture/default/vocabulary.json",
+  "file-hash": "0a64500f20200c876a83f1ea9e30d0aa0cb169649b18a78d1060ecc9a603b4472473a04178a9a2aa8bb0e254ccf7bdd1c0766aca7f00f715b30873db960db626",
+  "signature": "5ugl8G23p8TVR07i1vedM7EH2nEM4wSsiDcJS44IU6i+glfr5A2I0JdPmO1jjlRXX8I6ho4ppsTKyVZMX0ZmAw=="
+}

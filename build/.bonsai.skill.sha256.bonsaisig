@@ -4,9 +4,9 @@
   "signer": "tasai",
   "role": "owner",
   "fingerprint": "008016198a47d99e0eda6b533a56cde3",
-  "timestamp": "2026-11-07T13:17:52Z",
+  "timestamp": "2026-12-14T08:40:43Z",
   "algorithm": "ed25519+blake2b512",
   "target": "build/bonsai.skill.sha256",
-  "file-hash": "0fbe5ec62c3d0e09fe6f9ea6f0cd95b2c302901b783e7f358b9dbdd32002cec7cd02968fd546066cfc59ff5962412c0fbdc168d84bbb3506728a63d233693e10",
-  "signature": "2Q2DieFN9fhZ6RKAJ4q10lksOhvKIJeN6Hc4vUmCmPA+fOobKPPIATQuh1AIy9NWsziXyG+zXWDD3b2wc5afCA=="
+  "file-hash": "d7a74cb05702843ac5bde7db84eec50e8e34b12349342cd68d92488dd5487a6204964ca5176ec9c7e63febfec07b68f7b37d982defbefb7a5e878d354bec9e2b",
+  "signature": "IpCPoppv/n1q2nTKJVT50eGCViF0DExC3gu80xCX2wwG8/MCZKuVd0Rl1mGyO8W2tMZOJdCStymsqT9J4fC+Bw=="
 }

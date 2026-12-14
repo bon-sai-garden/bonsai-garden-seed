@@ -4,9 +4,9 @@
   "signer": "bonsai",
   "role": "owner",
   "fingerprint": "028019b7c448884c64b6332f5d7609c0",
-  "timestamp": "2026-11-07T08:47:40Z",
+  "timestamp": "2026-12-13T08:25:34Z",
   "algorithm": "ed25519+blake2b512",
   "target": "agents/bonsai/assets/garden-walk/notes.md",
-  "file-hash": "2f48f19a03fa51b072b9873f788f7f43cfa3410d52eed73354ed99fc251c10f8bcbeaff43d7464b33be28ae34c92378b8f3dc081f569d1060d32f3bb54aec283",
-  "signature": "ffsC5xGd310N6344PaRALSwUx8PQyDPV1NIVVKydX7YVPrmw7/YGBNYEojQqXmOljmgOT1ISZ5TfJDwUhwcXCg=="
+  "file-hash": "28804a27963cb79c762ffe359be1c199ac856800cd53f4ecd0cf10b10c358b6e2e4577269f388fb85e53a78b096d00e47ee04f0edbc740910aa25edb949a6084",
+  "signature": "M9rz66MIHyseBu6rycc5cRLbRsSOnweoJ5K2FNMc9UjJulqjZUe0IHvM93Oc+fR1wFrfhpL60wPQXwAuz+x1Cw=="
 }

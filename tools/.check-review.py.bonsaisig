@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M7AD9C7BXCEAWRWSBHW6474Z",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-11-15T15:00:56Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "tools/check-review.py",
+  "file-hash": "19426c67804409a3e95dd4f4492b65497f53bc83874dcb0a5e7ee408664cd87479229feb745d15a76a0d6bbd0adce02eb30092809356786f92ac3655e0925837",
+  "signature": "58rlKZ1PjC3Ix+NR3tdEMZzYYaac/JWLYp98vl4U6n/RyeQ2RVXeEGfpsfAt3wo80DVqsrevos9hEcjIPDWbDg=="
+}

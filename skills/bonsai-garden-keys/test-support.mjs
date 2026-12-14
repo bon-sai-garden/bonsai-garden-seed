@@ -340,13 +340,27 @@ await cli(process.argv.slice(2), deps);
    * the gardener, bonsai-shin and one shin, derive, seed, and (unless told not to) attest. Throws on
    * any step that does not exit 0, naming it.
    */
+  // `keychain` (2026-11-07, seal-write): a garden whose salt rests in the macOS keychain, not the lab preview's passphrase file:
+  // the named keychain FILE (a real scratch one, or a stub `security` the caller put first on PATH through `env`). Such a
+  // garden is not a rehearsal (no --lab-preview), its custody is os-protected, and no step asks a custody passphrase.
   const seedPot = async (
     pot,
-    { name = 'marta', gardener = 'ana', shin = 'kiko', attest = true, fpAttests = '1', endDate = null, env = {} } = {},
+    {
+      name = 'marta',
+      gardener = 'ana',
+      shin = 'kiko',
+      attest = true,
+      fpAttests = '1',
+      endDate = null,
+      env = {},
+      keychain = null,
+    } = {},
   ) => {
+    const BK = keychain ? ['--backends', 'macos-keychain', '--keychain', keychain, '--passphrase-stdin'] : B;
+    const OPEN = keychain ? '' : pp(PASS);
     const shins = shin == null ? [] : [].concat(shin); // a slug, a list of slugs, or null for none
     const steps = [];
-    const step = (what, args, input = pp(PASS)) => {
+    const step = (what, args, input = OPEN) => {
       const r = run(args, { input, env });
       steps.push([what, r]);
       if (r.code !== 0)
@@ -368,19 +382,19 @@ await cli(process.argv.slice(2), deps);
       ],
       '',
     );
-    step('mint', ['mint', '--pot', pot, '--lab-preview', ...B], pp(PASS, PASS));
+    step('mint', ['mint', '--pot', pot, ...(keychain ? [] : ['--lab-preview']), ...BK], keychain ? '' : pp(PASS, PASS));
     const exp = path.join(dir, `${name}-master-salt.sealed`);
     step(
       'recover export',
-      ['recover', 'export', '--pot', pot, '--out', exp, ...B],
-      pp(PASS, `${PASS}-export`, `${PASS}-export`),
+      ['recover', 'export', '--pot', pot, '--out', exp, ...BK],
+      keychain ? pp(`${PASS}-export`, `${PASS}-export`) : pp(PASS, `${PASS}-export`, `${PASS}-export`),
     );
     step(
       'recover drill',
       ['recover', 'drill', '--pot', pot, '--file', exp, '--passphrase-stdin'],
       pp(`${PASS}-export`),
     );
-    step('namespace', ['namespace', '--pot', pot, ...B]);
+    step('namespace', ['namespace', '--pot', pot, ...BK]);
     const SET = JSON.parse(
       fs.readFileSync(path.join(core, 'skills', 'bonsai-garden-mark', 'kanji-1024-v1.2.json'), 'utf8'),
     ).kanji;
@@ -398,13 +412,14 @@ await cli(process.argv.slice(2), deps);
         ...(slug === 'bonsai-shin' ? [] : ['--pair', SET[a].char + SET[b].char]),
         '--fp-attests',
         fpAttests,
-        ...B,
+        ...BK,
       ]);
     }
     for (const slug of [name, gardener, 'bonsai-shin', ...shins])
-      step(`derive ${slug}`, ['derive', slug, '--pot', pot, ...B]);
-    step('seed', ['seed', '--pot', pot, '--bonsai-entry', await bonsaiEntry(), ...B]);
-    if (attest) step('attest', ['attest', '--pot', pot, ...(endDate ? ['--until', endDate] : ['--no-end-date']), ...B]);
+      step(`derive ${slug}`, ['derive', slug, '--pot', pot, ...BK]);
+    step('seed', ['seed', '--pot', pot, '--bonsai-entry', await bonsaiEntry(), ...BK]);
+    if (attest)
+      step('attest', ['attest', '--pot', pot, ...(endDate ? ['--until', endDate] : ['--no-end-date']), ...BK]);
     return { steps, exportFile: exp, name, gardener, shin };
   };
   /** Every request the fake site was sent, as sent: what a stranger's tool told bon-sai.garden. */
@@ -456,6 +471,47 @@ await cli(process.argv.slice(2), deps);
     B,
     setPolicy: (v) => setPolicy(core, v),
     polFile,
+  };
+}
+
+/**
+ * A stub `security` for a scratch world (seal-write, 2026-11-07): the macOS backend's own logic with no real keychain behind it
+ * and no prompt possible. Items are kept in a file by (keychain name, service, account); the salt only ever arrives on stdin
+ * (`security -i`), as custody.mjs sends it. A keychain whose name starts with /nonexistent answers 50 (no such keychain), as the
+ * real one does. FAKE_SECURITY_TOUCH=<file> in the environment makes the stub append a line to that file at every read of an item's
+ * value: a second writer arriving between a verb's reading of a file and its seal. `env(pathBase)` is the PATH that puts the stub
+ * first; `keychain` is the name its items are keyed by.
+ */
+export function fakeKeychain(dir, name = 'garden.keychain-db') {
+  const stubDir = path.join(dir, 'stub');
+  fs.mkdirSync(stubDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(stubDir, 'security'),
+    `#!/usr/bin/env node
+const fs=require('fs'),p=require('path');const d=${JSON.stringify(stubDir)};
+fs.appendFileSync(p.join(d,'argv.log'),JSON.stringify(process.argv.slice(2))+'\\n');
+const sf=p.join(d,'store.json');const s=fs.existsSync(sf)?JSON.parse(fs.readFileSync(sf,'utf8')):{};
+const a=process.argv.slice(2);const o=(n)=>{const i=a.indexOf(n);return i<0?null:a[i+1];};
+const gone=(kc)=>{if(kc.startsWith('/nonexistent')){process.stderr.write('security: SecKeychainSearchCopyNext: The specified keychain could not be found.\\n');process.exit(50);}};
+if(a[0]==='-i'){const line=fs.readFileSync(0,'utf8');const m=line.match(/add-generic-password -a "([^"]+)" -s "([^"]+)" -w ([0-9a-f]+)/);
+ if(!m){process.exit(1);} const kc=(line.match(/"([^"]+\\.keychain-db)"\\s*$/)||[])[1]||'login';gone(kc);s[kc+'|'+m[2]+'|'+m[1]]=m[3];fs.writeFileSync(sf,JSON.stringify(s));process.exit(0);}
+if(a[0]==='find-generic-password'){const kcArg=a.filter((x)=>x.endsWith('.keychain-db')).pop()||'login';gone(kcArg);const k=kcArg+'|'+o('-s')+'|'+o('-a');if(!(k in s)){process.stderr.write('security: SecKeychainSearchCopyNext: The specified item could not be found in the keychain.\\n');process.exit(44);}
+ if(a.includes('-w')){if(process.env.FAKE_SECURITY_TOUCH)fs.appendFileSync(process.env.FAKE_SECURITY_TOUCH,'a late edit by a second writer\\n');process.stdout.write(s[k]+'\\n');}process.exit(0);}
+process.exit(2);
+`,
+    { mode: 0o755 },
+  );
+  const store = path.join(stubDir, 'store.json');
+  return {
+    dir: stubDir,
+    store,
+    keychain: path.join(dir, name),
+    env: (pathBase) => ({ PATH: `${stubDir}:${pathBase}` }),
+    items: () => (fs.existsSync(store) ? JSON.parse(fs.readFileSync(store, 'utf8')) : {}),
+    argvLog: () => {
+      const f = path.join(stubDir, 'argv.log');
+      return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
+    },
   };
 }
 

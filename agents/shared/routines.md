@@ -4,8 +4,8 @@ title: Routines — Standard Operational Sequences for Bon-sai Agents
 type: routines
 tended-by: workshop
 created: 2026-05-22
-updated: 2026-11-02
-version: 3.6.0
+updated: 2026-11-11
+version: 3.8.0
 status: active
 ---
 
@@ -115,7 +115,9 @@ The results are said only when one fails or could not run: one loud line at the 
 
 **E · Greet.** The shared greeting, with the values from A–D: build and env, and the checks only when one did not pass. The greeting is once per conversation; the face alone comes back at a hand-off (below). **Every kin greets with the compact widget** (Routine 2.5 Step 2d): `scripts/fill-greeting.py` fills `templates/greeting-v6-compact.html` whole, the face a link pinned in the garden's faces file, and the kin passes the fragment to the inline widget tool unchanged. On the desktop the face shows; over Remote Control no image loads and the seal stands in. **The text card is the fallback** (Routine 2.5 Step 2e), where no widget renders or the fill refuses. The gardener's word, 2026-10-21, retiring the locked-salts split of 2026-10-16. **The face is binding** (the gardener, 2026-11-02: *"Greeting face, enforced"*): a first reply without the widget is a skipped step, not a choice; the text card stands in only where the widget cannot render or the fill refuses, and the seat says which in one line. Saving time or tokens is not a reason. A seat dispatched as a sub-invocation reports to its dispatcher and does not greet. **The face again at each hand-off:** the same card, filled again, on the reply that hands a finished piece of work back to the gardener, or passes it to another kin; not on every reply.
 
-**F · Then** the garden's own steps: handover, memory stack, open items.
+**F · Then** the garden's own steps: handover, memory stack, open items. **Prune your working state as you read it** (the gardener, 2026-11-11: *"ask all kin to prune working state at start-up."*): finished items and the logs of closed seats move to `memory/archive/`, body unchanged, under their own id; the live file keeps what is open, the newest state, and a pointer to the archive. The prune moves and never rewrites, is sealed as owner and committed by named file (Routine 4), and is said in one line, never a report. A file already lean is left alone.
+
+**Scripts you hand the gardener** follow one procedure, every time (the gardener, 2026-11-11: *"should be shared kin procedure."*): one complete bash file that tests the host and user it is meant for before anything runs, records the whole run to a results file you can read, and ends with `open -R`, your signature line and a `file://` link; the full statement is §13 of `agents/shared/shared-context-digest.md`.
 
 ### External-agency agents
 

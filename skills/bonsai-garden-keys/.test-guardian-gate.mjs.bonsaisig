@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M6TNC81PB8DHYGM5Q62HZQMR",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-11-07T09:30:18Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/test-guardian-gate.mjs",
+  "file-hash": "95e41c0453eff35c8e880efca0ecf5eef738c5b0bd860db8e6795a28b283c0265cb9f1b5a6ec00680a96987185b10ec5667b636fea9de99742133d2c555138cb",
+  "signature": "ge646qNHG6qo+WfKeKaiY1TGNyk3LWIy9CsCVMoaJ/aInAlr7d3oGLGGPy2I48mRXRuETIodeMQisijlqeBoCg=="
+}

@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M97NDEVDDTHW8BATGEMM0RDY",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-07T11:47:15Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/test-planted-route.mjs",
+  "file-hash": "a97fc9f420f66c7326b3d0773c874323c7a46aecc0ab5549ca819094cf69ae0b6dd2e3bcd4967b96de45a76dd10ce58904ac2ae6d6f1908bd370d7c276e3663c",
+  "signature": "h3MxNNKBz63NJsfsyMsmPMXYizBZG3DEAqvRIhr3a4W0H5R68nvkzkrKZxJQyruiXMYIwN712/GYFjRRxpUmCw=="
+}

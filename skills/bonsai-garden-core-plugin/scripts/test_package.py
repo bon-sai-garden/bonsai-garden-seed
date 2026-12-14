@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-24
-# updated: 2026-11-03
+# updated: 2026-12-08
 # ---
 """Negative tests for package.py and verify-manifest.mjs, on planted fixtures only.
 
@@ -152,7 +152,6 @@ def run(
     cmd: list[str],
     env_garden: Path | None = None,
     cwd: Path | None = None,
-    opt_out_gate: bool = False,
     home: Path | None = None,
 ) -> tuple[int, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("BONSAI_")}
@@ -161,8 +160,6 @@ def run(
     elif TEST_MODE:  # the gate's test mode reaches every seal but a stranger's, which must find no gate
         env["BONSAI_GATE_TEST_MASTER_SALT"] = TEST_SALT
         env["BONSAI_GATE_BIN"] = TEST_GATE
-    if opt_out_gate:
-        env["BONSAI_SIGN_VIA_GATE"] = "0"
     if env_garden:
         env["BONSAI_GARDEN"] = str(env_garden)
     r = subprocess.run(cmd, capture_output=True, text=True, env=env, cwd=str(cwd) if cwd else None, timeout=600)
@@ -183,23 +180,15 @@ def pubkey(salt: str, tmp: Path) -> bytes:
         r = subprocess.run(["node", "--input-type=module", "-e", probe, salt], capture_output=True, text=True, env=env)
         assert r.returncode == 0, r.stderr
         return bytes.fromhex(r.stdout.strip())
-    f = tmp / "probe.txt"
-    f.write_text("probe\n")
-    # `sign.mjs sign` hands back the public key, which the signing gate (default since phase 1b, the signing gate)
-    # never does, and is no v2 payload, which the gate refuses: so this one probe opts out, explicitly and
-    # logged. Open: after phase 1c this direct read prompts for the Keychain — give the gate a public-key
-    # op, or core's custody a throwaway master salt for tests.
-    rc, out = run(["node", str(SIGN), "sign", "--agent-salt", salt, "--file", str(f)], opt_out_gate=True)
-    assert rc == 0, out
-    out = "\n".join(line for line in out.splitlines() if not line.startswith("sign-service: BONSAI_SIGN_VIA_GATE=0"))
-    return bytes.fromhex(json.loads(out)["public_key_hex"])
+    raise RuntimeError("a test never reads the master salt in custody: set the gate's test mode")
 
 
 def custody_ready(tmp: Path) -> str | None:
-    """Why these tests cannot run on this host, or None. Every seal below goes through the installed signing gate,
-    and `pubkey` reads the master salt from custody directly: a clean seat has neither, and then the run skips,
-    saying so, instead of failing for a reason that is not the builder's (2026-10-16). The gate's path is asked of
-    sign-service.mjs, the one place that knows it."""
+    """Why these tests cannot run on this host, or None. Without the gate's test mode they skip: a test never reads
+    the master salt in custody, which raised a Keychain window on the gardener's screen (2026-12-08). With it, every
+    seal goes through the signing gate under a throwaway master; the gate's path is asked of sign-service.mjs."""
+    if not TEST_MODE:
+        return "the gate's test mode is not set (BONSAI_GATE_TEST_MASTER_SALT, BONSAI_GATE_BIN), and a test never reads custody"
     service = SIGN.parent.parent / "sign-service.mjs"
     probe = (
         f"import {{ gateBin }} from {json.dumps(str(service))}; import fs from 'node:fs'; "
@@ -208,15 +197,6 @@ def custody_ready(tmp: Path) -> str | None:
     rc, out = run(["node", "--input-type=module", "-e", probe])
     if rc != 0:
         return f"the signing gate is not installed ({out.strip() or f'exit {rc}'}), and every seal here goes through it"
-    if TEST_MODE:
-        return None  # the throwaway salt stands in for custody, which is not read
-    f = tmp / "custody-probe.txt"
-    f.write_text("probe\n")
-    rc, out = run(
-        ["node", str(SIGN), "sign", "--agent-salt", "custody-probe#fixture", "--file", str(f)], opt_out_gate=True
-    )
-    if rc != 0:
-        return f"the master salt cannot be read from custody ({(out.strip().splitlines() or [f'exit {rc}'])[-1]})"
     return None
 
 

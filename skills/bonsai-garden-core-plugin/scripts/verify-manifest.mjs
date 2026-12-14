@@ -6,7 +6,7 @@
  * type: script
  * tended-by: baisai
  * created: 2026-09-24
- * updated: 2026-10-31
+ * updated: 2026-11-08
  * ---
  *
  * The wake-time half of the one builder (package.py, beside this file). Every
@@ -100,6 +100,8 @@
  *   node scripts/integrity/verify-manifest.mjs [--dir <package>] --keys pot --pot <dir> [--expect-fp <fp32> | --pins <file>]
  *   node scripts/integrity/verify-manifest.mjs [--dir <package>] --keys bundle
  *
+ * $BONSAI_KEY_HOME (2.24.8, --keys garden only): the garden root whose identity bundle holds the signer's key, when that is
+ * not the roster's repository (a newborn in one repository, the newborn's guardian in another). Named by the host tool; never searched for.
  * --keys garden is for host tooling only, and it needs $BONSAI_GARDEN pointing at a
  * garden OUTSIDE the package: the package's own marker (agents/registry.json, an
  * empty roster) must never become the key source. --keys pot names its pot by flag and reads $BONSAI_GARDEN not
@@ -330,7 +332,31 @@ async function main() {
       const r = resolveGardenRoot(null);
       if (path.resolve(r) !== root) fail(`garden root resolved to ${r}, not $BONSAI_GARDEN`);
       rosterRoot = root;
-      verdict = verify.verifySidecarFile(manifestPath, { root });
+      // core-plugin 2.24.8: the roster and the signer's key can sit in two repositories. $BONSAI_KEY_HOME names the
+      // garden root whose identity bundle holds the signer's key, put there by the host tool from the registry that
+      // places the bundle; the roster above still decides who is forming and who is the guardian. Named, never
+      // searched for: unset, the key is $BONSAI_GARDEN's, as before.
+      const kh = process.env.BONSAI_KEY_HOME;
+      if (kh) {
+        const keyHome = path.resolve(kh.replace(/^~(?=$|\/)/, process.env.HOME || '~'));
+        const want = custodian ? m.custodian : m.owner;
+        const gr = await import(pathToFileURL(path.join(HERE, 'bonsai-garden-sign', 'lib', 'garden-root.mjs')).href);
+        let key;
+        try {
+          key = gr.loadPublicKey(keyHome, want);
+        } catch (e) {
+          fail(`manifest seal: unknown-signer — no key for '${want}' at the key home ${keyHome}: ${e.message}`);
+        }
+        // the registries that name the signer must name this key: the roster's and the key home's
+        for (const r of [root, keyHome]) {
+          const canon = gr.registryFingerprint(r, want);
+          if (canon && canon !== key.fingerprint)
+            fail(`manifest seal: bad-signature — the key at ${keyHome} is not the one ${r}'s registry records for '${want}'`);
+        }
+        verdict = verify.verifySidecarFile(manifestPath, { bundle: { key, signer: want, lab: false } });
+      } else {
+        verdict = verify.verifySidecarFile(manifestPath, { root });
+      }
     } else if (a.keys === 'pot') {
       // the pot's registry is the roster a custodian manifest is held to (Mori-shin's 5, 2026-10-26); the seal's key is
       // the pot's, under his pin or its declaration (pot-keys.mjs through verify.mjs); a lab pot may soften custody

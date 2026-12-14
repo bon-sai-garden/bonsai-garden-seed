@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M6YQCA003T6EFXY6ANZG7BFE",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-01T10:09:26Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/test-passport-verbs-mutants.mjs",
+  "file-hash": "f51e375820c364569f3954a6b0506bf1977c1cc2919db804200b8248d086b95ff6f0c598e16b26ca868c663bf1f0e18c523b06fdc6471701c19671efa56beb6f",
+  "signature": "clTVsrT9R0hY9Zov+BBK/dWngOXk1okqPKz8WyCJwBpWd1Z1WSkcB8/DeOf8AOno8QQMR7sN0QgJu5wjtShDAg=="
+}

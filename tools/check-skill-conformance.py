@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-24
-# updated: 2026-11-07
+# updated: 2026-11-08
 # ---
 """
 check-skill-conformance.py — does every standalone skill in this repo meet the spec? And does
@@ -484,6 +484,10 @@ def check_packaged(folder: Path, keys: str, garden: str | None, unsealed: bool =
         env = {k: v for k, v in os.environ.items() if not k.startswith("BONSAI_")}
         if keys == "garden":
             env["BONSAI_GARDEN"] = garden or ""
+            # the signer's key may sit in another repository than the roster: the package's own check is told where, and
+            # the SKILL.md seal below is asked of that home (core-plugin 2.24.8)
+            named = os.environ.get("BONSAI_KEY_HOME")  # a caller that knows the home (the builder) names it
+            env.update({"BONSAI_KEY_HOME": named} if named else PKG.key_home_env(folder, keys, Path(garden)) if garden else {})
         if shutil.which("node") is None:
             f.append("P4 cannot verify: node not found")
         else:
@@ -521,7 +525,7 @@ def check_packaged(folder: Path, keys: str, garden: str | None, unsealed: bool =
                 capture_output=True,
                 text=True,
                 timeout=60,
-                env=env,
+                env={**env, "BONSAI_GARDEN": env["BONSAI_KEY_HOME"]} if env.get("BONSAI_KEY_HOME") else env,
                 cwd=str(ROOT),
             )
             out = r.stdout + r.stderr

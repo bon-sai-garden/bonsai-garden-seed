@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M6YQC9H02CM75347AXRH980J",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-13T08:39:29Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/lib/passport-verbs.mjs",
+  "file-hash": "31698f8bb37f13a0498c1b865082b33b0dc5484ebcf220021a5f8e13119c584cd80d163fc7c1a6b1c36c6d4ba10ba8945171f44720fbda129bdc2e6958659ca8",
+  "signature": "RxkwTgA2FFT2lY+qgxaDkE4aWN3BhzC4QPa8KLKYpYo7qq1T3hN657ioquXihwWeJKMMvHjETzcvc5gYuGM2AA=="
+}

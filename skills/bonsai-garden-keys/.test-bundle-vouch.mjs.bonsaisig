@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M6Z6NZVYKEHPJNGFGZPKD93A",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-13T08:39:30Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/test-bundle-vouch.mjs",
+  "file-hash": "9d9fc3a9917667b32e2b29ee2484e1fbcc2d3d4890349ab5fb72b06db7651ab11b2d69939860255be1bc8867d418075700d77ff935d9955c25ee8d62bda7dfd0",
+  "signature": "wPQsx4x7W57w7oKJwGtwmMDU876+c0BT7SlkwCH+fb5EFaIhQHBmawPyeoaBngya3BbXwyZ5ZANMbnNCFCT7Cw=="
+}

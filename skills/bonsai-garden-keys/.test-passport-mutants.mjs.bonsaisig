@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M6XP2N12ZWK8Q0GPJAGA3XMX",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-11-09T00:33:28Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/test-passport-mutants.mjs",
+  "file-hash": "7ca90bad62639f77c2c4b7b375df29e4d997524c51014888e75f4021679105a9541de6378853092a38c8bddcff6a8f5196f8341da1102b53218149d6c19cc903",
+  "signature": "LfelpR9jqPt4nW90/+cVnQGOP9en+Q91KF7OAAi197NETHu8S9pyAuRWVv6+A4uiNaOCEkiIWFanZG+Tfbe9CA=="
+}

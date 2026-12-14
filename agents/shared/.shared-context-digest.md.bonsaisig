@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-10-20T16:02:45Z",
+  "timestamp": "2026-11-11T22:55:19Z",
   "algorithm": "ed25519+blake2b512",
   "target": "agents/shared/shared-context-digest.md",
-  "file-hash": "fba59bdecc8b144f505786d7aaabcdac3b0745c193f11af27e4fe6155465da7ba2a50c906b93128a18d587dabf4ffd09ea35c6477b6b2049a9804a3a1d34cda1",
-  "signature": "iKU1qOm5I/HtbUTqb3mhbylkhaxbQ7uQE3GG7+MlSJ0Oux3powJIdwh8cl1eGrsBCoDoKD1gS0SER40Wopi6Bw=="
+  "file-hash": "f9ba99c34231e2e96c14cf1094f9b623af7bbfd6963e2ab73e6703ccd709ab5286f8384bd587fb5d670c665b38041b43fc5b38941bf81eb44ebee67739305cc1",
+  "signature": "7Es9ZW+6ip33J/qnlhvmPXSUrpDVUws7LLtgS03x+gWf6R+YvP+p7O15+SIFVJTAtHx1+tX4cNSEUrgJKzcLDQ=="
 }

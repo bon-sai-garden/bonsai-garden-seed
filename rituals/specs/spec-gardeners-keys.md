@@ -4,7 +4,7 @@ title: The gardener's keys — mint, custody, namespace, identity, recovery, and
 type: spec
 tended-by: mori-shin
 created: 2026-10-06
-updated: 2026-11-02
+updated: 2026-12-07
 status: draft
 related: [01M37XP600EA9G46JAZE6DXVGQ, 01M2DF0W6M8P1230QPBCNVE9DX, 01M68M0CQQCJB0H0SNNCGA0VPG]
 ---
@@ -122,6 +122,21 @@ The Aruji's fifth decision, 2026-10-06: *for a stranger, OS-protected is the flo
 ### 3.5 Secret hygiene, tested
 
 The salt never appears on argv, in a log, in an error message, in a file other than custody or the sealed export, or on stdout. `mint` prints the root fingerprint and nothing else. A test runs the whole arc with captured stdout, stderr and every file written, and greps for the hex, its first 8 characters, its base64, and the raw bytes. A hit fails the suite.
+
+### 3.6 A closed garden: the item is its gate's alone (2026-12-07)
+
+A planted garden may close its item, so that the Keychain trusts the garden's own signing gate and nothing else. That gate has an identifier of its own, carries the garden's root and gardener on its compiled person list, and serves that garden only (its spec is in the runtime). The item's access list is the wall. Core is told by a list, which only keeps core's own tools from raising dialogs:
+
+```
+/Library/Application Support/bonsai-garden/closed-gardens.json
+{ "format": "bonsai-garden-closed-gardens/1", "gardens": ["<garden ULID>"] }
+```
+
+- The path is fixed in `lib/closed-gardens.mjs`. No flag, file or environment variable names another.
+- No file means open. The file and every folder above it are root's, not group or other writable, and not a link; a list that breaks this, cannot be examined or read, or has another shape, **refuses** every verb that would reach custody. It never falls back to the keystore.
+- For a listed garden, `seal-write` and `seal-staged` build the seal's payload and ask the gate at its fixed place (`~/.bonsai-garden/bin/bonsai-gate`) with `--garden`. No opt-out of the signing library applies. The gate must say it is built for this garden before anything else is asked of it; its fingerprint for the signing salt must be the registry's; and each signature must verify under the registry's public key before the seal is written.
+- Every other verb that would read, write or ask after the item stops by name. A planting's own key steps run before the item is closed and the garden listed; running them through the gate is not built.
+- The list needs a person with administrator rights to write it. Core never does.
 
 ## 4 · Mint
 

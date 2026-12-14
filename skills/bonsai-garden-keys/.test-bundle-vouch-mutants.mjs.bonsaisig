@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M6ZG26DF6A8Z95EVQAX709VN",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-01T09:13:16Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/test-bundle-vouch-mutants.mjs",
+  "file-hash": "e7c14eaa21374eb9aaa15d745644bb798cce295849804a92bdabc67ebb4967bb1410a5e1b6c5ebb8375247b62a8516c47e4e4609db0399e4a3de8bc4c52832c9",
+  "signature": "dmYhNfY1pHOtGov6RbwiRvEbYwB7J8zilNbHL+lSe6cQJlahEVkU9h3SJ+YJpyuhBhGnp0fkBkB4Wt9DH/ErDQ=="
+}

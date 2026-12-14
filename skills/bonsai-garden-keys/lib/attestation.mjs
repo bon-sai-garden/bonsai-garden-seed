@@ -243,13 +243,88 @@ export function keyHolders(body) {
   return Object.freeze(out);
 }
 
-function namesIn(v, where, out) {
+/** The paths of every `name` and `slug` key anywhere in a value: the body of an envelope names no one (§10). Exported with the rows below for the passport's reader (batch 1, 2026-11-08). */
+export function namesIn(v, where, out) {
   if (Array.isArray(v)) for (const [i, x] of v.entries()) namesIn(x, `${where}[${i}]`, out);
   else if (isObj(v))
     for (const [k, x] of Object.entries(v)) {
       if (NAME_KEYS.has(k)) out.push(`${where}.${k}`);
       namesIn(x, `${where}.${k}`, out);
     }
+  return out;
+}
+
+/*
+ * The rows below were inside bodyProblems and are exported, with no change to what they say or to the order they say it in, so that
+ * the passport's reader (lib/passport.mjs) takes the call-home envelope's own rows and keeps no copy of them (spec-passport 0.2.2
+ * §2.1, "one reader"). Each returns problems and throws for none. `noun` is what a body that carries a field it should not is said to
+ * be: the envelope, here, and a vouch, an exit or an entry in the passport's reader.
+ */
+
+/** Three kanji ending in 庭: a garden's namespace. */
+export const isNamespace = (ns) => typeof ns === 'string' && [...ns].length === 3 && ns.endsWith(NIWA) && [...ns].every(isKanji);
+
+/** A custody tier the garden knows. */
+export const isTier = (t) => Object.hasOwn(RANK, t);
+
+/** Every field of `want` is there, and nothing else but `optional` and the name keys (the names row reports those). */
+export function exactProblems(o, want, where, optional = [], noun = 'the envelope') {
+  const out = [];
+  for (const k of want) if (!(k in o)) out.push({ reason: R.SHAPE, detail: `${where} lacks ${k}` });
+  for (const k of Object.keys(o))
+    if (!want.includes(k) && !optional.includes(k) && !NAME_KEYS.has(k))
+      out.push({ reason: R.SHAPE, detail: `${where} carries ${k}, which ${noun} does not have` });
+  return out;
+}
+
+/** A public key and the fingerprint beside it: 32 bytes of base64, 32 lowercase hex, and the one the other's. → { out, fp (the key's own, or null), fpOk (the fingerprint is well formed) }. */
+export function keyProblems(publicKey, fingerprint, keyLabel, fpLabel) {
+  const out = [];
+  const fp = fingerprintOf(publicKey);
+  if (!fp) out.push({ reason: R.SHAPE, detail: `${keyLabel} is not 32 bytes of base64` });
+  const fpOk = typeof fingerprint === 'string' && HEX32.test(fingerprint);
+  if (!fpOk) out.push({ reason: R.SHAPE, detail: `${fpLabel} is not 32 lowercase hex` });
+  else if (fp && fp !== fingerprint) out.push({ reason: R.FINGERPRINT, detail: `${fpLabel} ${fingerprint} is not its key's (${fp})` });
+  return { out, fp, fpOk };
+}
+
+/**
+ * One person's entry: its fields, a four-kanji id, a key and the fingerprint beside it, and `fp-attests` (the first 1 or 2 kanji of the
+ * fingerprint are the first 1 or 2 of the id). → { out, key: [where, public-key, fingerprint], id: [where, id] } for the repeated-key and
+ * repeated-id rows (twiceProblems), or key and id null when the entry is no object.
+ */
+export function entityRows(e, want, where, { noun } = {}) {
+  const out = [];
+  const no = (reason, detail) => out.push({ reason, detail });
+  if (!isObj(e)) {
+    no(R.SHAPE, `${where} is not an object`);
+    return { out, key: null, id: null };
+  }
+  out.push(...exactProblems(e, want, where, [], noun));
+  const idOk = typeof e.id === 'string' && [...e.id].length === 4 && [...e.id].every(isKanji);
+  if (!idOk) no(R.SHAPE, `${where}.id is not four kanji`);
+  const k = keyProblems(e['public-key'], e.fingerprint, `${where}.public-key`, `${where}.fingerprint`);
+  out.push(...k.out);
+  const n = e['fp-attests'];
+  if (n !== 1 && n !== 2) no(R.FP_ATTESTS, `${where}.fp-attests is ${JSON.stringify(n)}, not 1 or 2`);
+  else if (idOk && k.fpOk) {
+    const rendered = chars(fpIndices(e.fingerprint, n));
+    const claimed = [...e.id].slice(0, n).join('');
+    if (rendered !== claimed)
+      no(R.FP_ATTESTS, `${where}: the fingerprint renders ${rendered}, not ${claimed}, the first ${n} of its id ${e.id}`);
+  }
+  return { out, key: [where, e['public-key'], e.fingerprint], id: [where, e.id] };
+}
+
+/** One value in two places lets one signature stand for both: each repeat of a string among `pairs` ([where, value]) is a problem of `reason`. */
+export function twiceProblems(pairs, reason, what) {
+  const out = [];
+  const seen = new Map();
+  for (const [where, v] of pairs) {
+    if (typeof v !== 'string') continue;
+    if (seen.has(v)) out.push({ reason, detail: `${seen.get(v)} and ${where} carry one ${what}` });
+    else seen.set(v, where);
+  }
   return out;
 }
 
@@ -263,12 +338,7 @@ export function bodyProblems(body, { parent = null } = {}) {
   }
   for (const p of namesIn(body, 'body', []))
     no(R.NAMES, `${p}: the envelope names no one; its keys say the role and the public key says who`);
-  const exactly = (o, want, where, optional = []) => {
-    for (const k of want) if (!(k in o)) no(R.SHAPE, `${where} lacks ${k}`);
-    for (const k of Object.keys(o))
-      if (!want.includes(k) && !optional.includes(k) && !NAME_KEYS.has(k))
-        no(R.SHAPE, `${where} carries ${k}, which the envelope does not have`);
-  };
+  const exactly = (o, want, where, optional = []) => out.push(...exactProblems(o, want, where, optional));
   exactly(body, BODY_KEYS, 'the body', BODY_OPTIONAL);
 
   const keys = []; // [where, public-key, fingerprint]: one key in two places lets one signature stand for both
@@ -279,44 +349,18 @@ export function bodyProblems(body, { parent = null } = {}) {
     exactly(g, GARDEN_KEYS, 'garden');
     // the ULID's own time rule asks the clock whether the id is from the future; the reader reads none (A47), so it is not asked
     if (typeof g.id !== 'string' || whyBad(g.id, Infinity)) no(R.SHAPE, 'garden.id is not a ULID');
-    if (typeof g.namespace !== 'string' || [...g.namespace].length !== 3 || !g.namespace.endsWith(NIWA) || ![...g.namespace].every(isKanji))
-      no(R.SHAPE, `garden.namespace is not three kanji ending in ${NIWA}`);
-    const fp = fingerprintOf(g['root-public-key']);
-    if (!fp) no(R.SHAPE, 'garden.root-public-key is not 32 bytes of base64');
-    if (typeof g['root-fingerprint'] !== 'string' || !HEX32.test(g['root-fingerprint']))
-      no(R.SHAPE, 'garden.root-fingerprint is not 32 lowercase hex');
-    else if (fp && fp !== g['root-fingerprint'])
-      no(R.FINGERPRINT, `garden.root-fingerprint ${g['root-fingerprint']} is not its key's (${fp})`);
+    if (!isNamespace(g.namespace)) no(R.SHAPE, `garden.namespace is not three kanji ending in ${NIWA}`);
+    out.push(...keyProblems(g['root-public-key'], g['root-fingerprint'], 'garden.root-public-key', 'garden.root-fingerprint').out);
     keys.push(['garden.root', g['root-public-key'], g['root-fingerprint']]);
   }
 
   const entity = (e, want, where) => {
-    if (!isObj(e)) {
-      no(R.SHAPE, `${where} is not an object`);
-      return;
+    const r = entityRows(e, want, where);
+    out.push(...r.out);
+    if (r.key) {
+      keys.push(r.key);
+      ids.push(r.id);
     }
-    exactly(e, want, where);
-    const idOk = typeof e.id === 'string' && [...e.id].length === 4 && [...e.id].every(isKanji);
-    if (!idOk) no(R.SHAPE, `${where}.id is not four kanji`);
-    const fp = fingerprintOf(e['public-key']);
-    if (!fp) no(R.SHAPE, `${where}.public-key is not 32 bytes of base64`);
-    const fpOk = typeof e.fingerprint === 'string' && HEX32.test(e.fingerprint);
-    if (!fpOk) no(R.SHAPE, `${where}.fingerprint is not 32 lowercase hex`);
-    else if (fp && fp !== e.fingerprint)
-      no(R.FINGERPRINT, `${where}.fingerprint ${e.fingerprint} is not its key's (${fp})`);
-    const n = e['fp-attests'];
-    if (n !== 1 && n !== 2) no(R.FP_ATTESTS, `${where}.fp-attests is ${JSON.stringify(n)}, not 1 or 2`);
-    else if (idOk && fpOk) {
-      const rendered = chars(fpIndices(e.fingerprint, n));
-      const claimed = [...e.id].slice(0, n).join('');
-      if (rendered !== claimed)
-        no(
-          R.FP_ATTESTS,
-          `${where}: the fingerprint renders ${rendered}, not ${claimed}, the first ${n} of its id ${e.id}`,
-        );
-    }
-    keys.push([where, e['public-key'], e.fingerprint]);
-    ids.push([where, e.id]);
   };
 
   entity(body.guardian, GUARDIAN_KEYS, 'guardian');
@@ -341,7 +385,7 @@ export function bodyProblems(body, { parent = null } = {}) {
           no(R.SHIN_ORDER, `shin[${i - 1}] and shin[${i}] are not in ascending fingerprint order`);
   }
 
-  if (!Object.hasOwn(RANK, body['custody-tier']))
+  if (!isTier(body['custody-tier']))
     no(R.SHAPE, `custody-tier ${JSON.stringify(body['custody-tier'])} is no tier`);
   if (typeof body['lab-preview'] !== 'boolean') no(R.SHAPE, 'lab-preview is not true or false');
   if (body.rite !== 'bunshin') no(R.SHAPE, 'rite is not bunshin');
@@ -366,14 +410,7 @@ export function bodyProblems(body, { parent = null } = {}) {
     else if (seqOk && seq === 1) no(R.PREVIOUS, 'previous is present at sequence 1: a first envelope replaces none');
   } else if (seqOk && seq > 1) no(R.PREVIOUS, `previous is absent at sequence ${seq}: it names the envelope this one replaces`);
 
-  const twice = (pairs, reason, what) => {
-    const seen = new Map();
-    for (const [where, v] of pairs) {
-      if (typeof v !== 'string') continue;
-      if (seen.has(v)) no(reason, `${seen.get(v)} and ${where} carry one ${what}`);
-      else seen.set(v, where);
-    }
-  };
+  const twice = (pairs, reason, what) => out.push(...twiceProblems(pairs, reason, what));
   twice(
     keys.map(([w, k]) => [w, k]),
     R.KEY_REUSE,
@@ -388,7 +425,8 @@ export function bodyProblems(body, { parent = null } = {}) {
   return out;
 }
 
-function keyHolds(b64, bytes, sig) {
+/** Whether a base64 public key holds a base64 signature over these bytes: false for anything that is not one. Exported for the passport's reader. */
+export function keyHolds(b64, bytes, sig) {
   try {
     const raw = Buffer.from(b64, 'base64');
     const s = Buffer.from(sig, 'base64');

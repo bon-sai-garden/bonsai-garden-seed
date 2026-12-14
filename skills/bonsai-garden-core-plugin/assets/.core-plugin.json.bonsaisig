@@ -2,11 +2,11 @@
   "format": "bonsaisig/2",
   "id": "01M3BS43F058J7FYQRHN46XE22",
   "signer": "baisai",
-  "role": "custodian",
+  "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-10-31T04:03:38Z",
+  "timestamp": "2026-12-11T08:32:04Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-core-plugin/assets/core-plugin.json",
-  "file-hash": "597261be2abfc57602d45d08729fe9428faabad90b39992c061e39aab38eae2857e23571478efcef5961f29bab9ae22e74b4f78d6f7006767a69eab55480d3f0",
-  "signature": "l4r+Y8nQwhAG0qJRq0K9Vzv2gSho8wadMo9116Auu8bcLQD1n9vQIMOaeAn32OlMyRJh+CPurzRl4MnaSPWnCw=="
+  "file-hash": "a9958cfdb1e63fe4ca5388326ad041d42a110a31bc8e483309cae8bf5fc50cf5c6804e6c122d850a94287dcdc6d847af0f86040e5c24f820b6d4525e96525256",
+  "signature": "mXcpqcI7b7sEawaL+xOcmfA/uL2f+KR+YLe20mxoz2vfWWmNqrzPufCgxEYJ0jWjCKF4SLYXEbCXX87DTGB9Ag=="
 }

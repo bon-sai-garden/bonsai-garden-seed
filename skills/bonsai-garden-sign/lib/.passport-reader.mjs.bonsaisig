@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M6ZFT78DSNVAD9GQP6T1J3K7",
+  "signer": "mori-shin",
+  "role": "owner",
+  "fingerprint": "3b4054bab2e8f668fdec615d8d67287e",
+  "timestamp": "2026-12-13T10:43:06Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-sign/lib/passport-reader.mjs",
+  "file-hash": "5bdb46b6aa47b92d763ceaec0c4bf258ec19c1980b3c96152fe54a72800eac3817eab31ded467fd71d75333d4b5b30f8d350637a1446f01fdcb421f19ab1bf6e",
+  "signature": "cAjXLoDoJPKXGEj7KtIAcXpbyuXqtC/45kdQ9c6jHTEoobCMO3NO7p+V8Z1kVYKpApJmP0J8jzOSxWWckuzkDQ=="
+}

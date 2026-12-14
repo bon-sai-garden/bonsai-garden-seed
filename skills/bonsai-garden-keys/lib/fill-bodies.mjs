@@ -41,6 +41,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { P, jsonText, keyOnFile, fpIndices } from './garden.mjs';
 import { RANK } from './custody.mjs';
+import { stagingProblems } from './passport-verbs.mjs';
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const WORDS_FILE = path.join(SKILL, 'references', 'planting-stale-words.json');
@@ -296,6 +297,11 @@ function load(ctx, { refuse, usage }) {
   const origin = originEntry
     ? { entry: originEntry, vouched: typeof originEntry.vouched === 'string' && originEntry.vouched !== '' }
     : null;
+  // a carried slug's body is staged only once its lineage is in the pot (spec-passport §3.4, T20)
+  for (const a of reg.agents) {
+    const sp = stagingProblems(pot, a);
+    if (sp.length) throw refuse(`${sp[0].detail}; the lineage comes before the body; nothing written`);
+  }
   const bodies = [];
   for (const a of reg.agents) {
     if (typeof a.path !== 'string') continue;

@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M788447YYF8V4X2V18592319",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-11-15T14:54:42Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "tools/gate-only-keychain-allowlist.json",
+  "file-hash": "5ba4cf0f496a37373a28bcc3bdf50a34a44c3c7605ba30be7525a1140172fbce6683018019ece49a02c529125b7759e33e76c789f766c678cbf89c0bc1b5c0b4",
+  "signature": "EAqxMrMEppBhhvI3wCe1ZNx2nSV1hc5CoyXkbvSeaKOoXARF32xWwa2Gg7Y3Az2voHwUvXHi1UUpmqi+KVcKAQ=="
+}

@@ -5,15 +5,15 @@ type: template
 tended-by: bonsai
 author: bonsai
 created: 2026-10-06
-updated: 2026-10-06
-version: 0.1.1-draft
+updated: 2026-12-13
+version: 0.1.2-draft
 status: draft
 tags: [bonsai, garden-walk, stage-1, about-me, template, lab-preview]
 ---
 
 # The gardener's about-me — template
 
-> **Draft 0.1, for the Aruji's review.** Rule 1.2 of the Garden Walk rules (pot `home/bonsai/working/2026-10-06-garden-walk-rules-draft.md`): Stage 1, *who are you*, produces one file, `about-me.md`, in the gardener's words. This is the shape it lands in, whichever of the three ways in they chose. How I run the stage is its companion, `gardener-about-me-intake.md`.
+> **Draft 0.1, for the Aruji's review.** Rule 1.2 of the Garden Walk rules: Stage 1, *who are you*, produces one file, `about-me.md`, in the gardener's words. This is the shape it lands in, whichever of the three ways in they chose. How I run the stage is its companion, `gardener-about-me-intake.md`.
 
 > **Home:** `agents/bonsai/assets/`, in core, beside my body. Named by the Aruji, 2026-10-06: *"put the template and intake under agents/bonsai/assets/ in core."*
 
@@ -79,7 +79,7 @@ status: draft               # draft until sealed at the sealing stage, then seal
 
 - **The slug.** `tended-by:` needs a short name for their files, and slug is our word. I propose one from `call-me`, say it back in plain words (*"I'll use 'sam' as the short name on your files, is that right?"*), and they may change it. Whether that is right, or whether it waits for the planting, is open.
 - **Whether answers stand without their questions.** Keeping questions out of the body keeps it theirs; a gardener may prefer to see what they were answering. First walks will say.
-- **Where it lives after the turn.** Rule 6.4 moves it from `garden-walk/` into the new pot, sealed at stage 7; the path inside the pot waits on the pot's definition (provisioning spec §6). In this garden the Aruji's sits at `agents/aruji/about-me.md`, typed `constitution`; whether a new gardener's takes that type at sealing is open.
+- **Where it lives after the turn.** Rule 6.4 moves it from `garden-walk/` into the new pot, sealed at stage 7; the path inside the pot waits on the pot's definition (provisioning spec §6). Where the gardener's own sits is that garden's choice, typed `constitution` in the garden it was first written in; whether a new gardener's takes that type at sealing is open.
 - **`assented:` on a fields-only file.** Four fields they typed themselves may not need a separate yes; I keep it for now so all three ways end the same.
 
 *— Bonsai · 盆才守神 · 028019b7 · 盆才求信 — draft, for the Aruji's review.*

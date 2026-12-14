@@ -532,11 +532,13 @@ const MUTANTS = [
   [
     'attest-root-key-length',
     [
-      // the rule's one place since 2026-10-22: attest's own copy was shadowed by it, and survived (Fuji-shin's round)
+      // the rule's one place since 2026-10-22: attest's own copy was shadowed by it, and survived (Fuji-shin's round).
+      // Since the passport's reader (2026-11-08) the key-and-fingerprint row is one exported function, keyProblems, that the
+      // garden's call and every entity's call share; the garden's own call is the place held here, so the entity's keeps its row
       [
         'bonsai-garden-keys/lib/attestation.mjs',
-        "    if (!fp) no(R.SHAPE, 'garden.root-public-key is not 32 bytes of base64');",
-        "    if (false) no(R.SHAPE, 'garden.root-public-key is not 32 bytes of base64');",
+        "'garden.root-fingerprint').out);",
+        "'garden.root-fingerprint').out.filter((p) => !p.detail.endsWith('is not 32 bytes of base64')));",
       ],
     ],
     ['attest-refuses-a-root-key-that-is-not-32-bytes'],
@@ -926,23 +928,19 @@ const ATTEST_MUTANTS = [
   ],
   [
     'envelope-takes-any-entitys-fingerprint',
-    [
-      [
-        AT,
-        '    else if (fp && fp !== e.fingerprint)\n      no(R.FINGERPRINT,',
-        '    else if (false)\n      no(R.FINGERPRINT,',
-      ],
-    ],
+    // the entity's call of keyProblems (entityRows) drops its fingerprint row; the garden's call keeps it
+    [[AT, '  out.push(...k.out);', '  out.push(...k.out.filter((p) => p.reason !== R.FINGERPRINT));']],
     ['a-fingerprint-that-is-not-its-keys-is-fingerprint'],
   ],
   [
     'envelope-takes-any-root-fingerprint',
-    [[AT, "    else if (fp && fp !== g['root-fingerprint'])", '    else if (false)']],
+    // the garden's call of keyProblems (bodyProblems) drops its fingerprint row; every entity's call keeps it
+    [[AT, "'garden.root-fingerprint').out);", "'garden.root-fingerprint').out.filter((p) => p.reason !== R.FINGERPRINT));"]],
     ['a-fingerprint-that-is-not-its-keys-is-fingerprint'],
   ],
   [
     'envelope-fp-attests-unchecked',
-    [[AT, '      if (rendered !== claimed)', '      if (false)']],
+    [[AT, '    if (rendered !== claimed)', '    if (false)']],
     ['a-fingerprint-whose-first-two-kanji-are-not-its-ids-is-fp-attests'],
   ],
   [
@@ -982,8 +980,8 @@ const ATTEST_MUTANTS = [
     [
       [
         AT,
-        '      if (!want.includes(k) && !optional.includes(k) && !NAME_KEYS.has(k))\n        no(R.SHAPE,',
-        '      if (false)\n        no(R.SHAPE,',
+        '    if (!want.includes(k) && !optional.includes(k) && !NAME_KEYS.has(k))\n      out.push(',
+        '    if (false)\n      out.push(',
       ],
     ],
     ['the-shin-table-each-row-fails-by-its-name'],
@@ -1444,7 +1442,7 @@ const CALL_HOME_MUTANTS = [
   ],
   [
     'reader-counts-a-namespace-and-not-its-kanji',
-    [['bonsai-garden-keys/lib/attestation.mjs', ' || ![...g.namespace].every(isKanji))', ')']],
+    [['bonsai-garden-keys/lib/attestation.mjs', ' && [...ns].every(isKanji);', ';']],
     [ROW.KAN],
     'attestation',
   ],

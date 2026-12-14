@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M8RES82AKY1RJXVF29X7KNH3",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-14T08:27:34Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "tools/test-suitcase-gate-shut.py",
+  "file-hash": "d8eef2bb7aba129340fb2985343a7f1006e4745638875e2724d767f97f7e0e8d1d47357e7c333fc75074625e5376e1715ef37685c83097b4a61ef827d7cd7b8d",
+  "signature": "1AoAnjrjmsVJHKc3+SOUlB6DH/4Dh1Pk7c7yGC1Pklkdb7CJAbUH/WVvfx99h1siZjSeHUTkD8zgPlnoJN2PAA=="
+}

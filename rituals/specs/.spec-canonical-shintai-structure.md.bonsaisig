@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-10-22T18:15:16Z",
+  "timestamp": "2026-12-11T08:28:26Z",
   "algorithm": "ed25519+blake2b512",
   "target": "rituals/specs/spec-canonical-shintai-structure.md",
-  "file-hash": "2fcf719f7cbb5ff509e137f2eca8fd86c1515ffe231e4732ab524a68abc7182f642461aedb28c39717396a4e20831b674af66d1aded55fa05011f7347c644228",
-  "signature": "sQzxkCf0xT60b3IJSuU5kNtAlxgT52VHi/AuBXGHmJw2MZ7MsEavT5jsdQFOg68an7CLIxM/uDprIXhit6+rDA=="
+  "file-hash": "16ddc4b46f363e5ec1d1b2d8084575aa6daf96cda7c0746f7204f19a64c2c98fde36ce9768f238e15f8fe9cc945075e55db636ace2337323c1d765500f8a24b4",
+  "signature": "BIF1f/Ra2YKBiq2YDbEU85R0CQCZVJiLbQM7uzAfCWx+BR6WcNHjf59uCR60PxmN6/yynAGwQJdate+KWbuGDQ=="
 }

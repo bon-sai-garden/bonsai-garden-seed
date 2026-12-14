@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M97NDEX5BGXA9W4PYBMS0HG0",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-07T09:57:26Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/lib/closed-gardens.mjs",
+  "file-hash": "67b5b42294bdfb3e2221266db5577d065e86204da76250b9231fcaade6e4b52e79795433a94d4a61bfd0b0efd03e1725605cdffeaf2921cbce4a3e9840d9bc8d",
+  "signature": "vvC9OKS/hXL4N1dCsVQp2vliEwaS+FN/ZHj1Rk15efnm9m4cyrSh5P2RDdrqq42HM8Wtn4zSB1mCouA7JEbQAg=="
+}

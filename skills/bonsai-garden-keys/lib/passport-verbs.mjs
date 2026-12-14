@@ -1,0 +1,611 @@
+// ---
+// id: 01M6YQC9H02CM75347AXRH980J
+// title: The passport's verbs, the impure half: a pot read into the issue's and the enter's plain data, the custody asked for the keys, the files written in the order the spec gives (spec-passport 0.2.3, §3.8)
+// type: script
+// tended-by: baisai
+// created: 2026-11-09
+// updated: 2026-11-09
+// ---
+//
+// passport-verbs.mjs — what `keys.mjs passport consent|issue|enter` does with a pot. The rules are the pure modules' (passport-issue.mjs, passport-enter.mjs, passport-host.mjs); this file reads a
+// pot into their plain data, asks custody for a key only at `--sign`, and writes what they return, in the spec's order. It holds no rule of its own.
+//
+//   consent  check|sign   the kin's yes (§3.2a): a statement signed by the kin's home key through the custody that holds it; it joins the kin's passport
+//   issue    check|sign   steps 1 to 4 (§3.1): the vouch (the root), the exit (the kin and the gardener); at both signed, the home's books (homeEffects)
+//   enter    check|sign   §3.4: the lineage first (incomingFiles, the mark), the entry (the kin and the host gardener), the link last (finishEntry)
+//
+// `check` reads and writes nothing. `sign` takes the hashes `check` printed (`expect`) and signs nothing if one differs. A function here that signs is handed `hex`, the master salt, already read by
+// the caller from custody ONCE; it derives each key in memory and keeps none. The gardener's hand is `terminal.interactive`, and a seat's shell is not one.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { P, readJson, jsonText, writeJson, readLocks, keyOnFile, keyOf, rootSalt } from './garden.mjs';
+import { signingKin, passportRel, CovenantRefusal } from './covenant.mjs';
+import { signData } from '../../bonsai-garden-sign/lib/derive-key.mjs';
+import { verifySidecarFile, verifySidecarFilePublished } from '../../bonsai-garden-sign/lib/verify.mjs';
+import { potTrust } from '../../bonsai-garden-sign/lib/pot-keys.mjs';
+import * as I from './passport-issue.mjs';
+import * as E from './passport-enter.mjs';
+import { checkEntry, consentShape } from './passport-host.mjs';
+import { fingerprintOf } from './attestation.mjs';
+import { PUBLISHED_VERIFY_URL } from '../../bonsai-garden-sign/lib/published-keys.mjs';
+import { FORMATS, exitHash, readPassport } from './passport.mjs';
+
+export class VerbRefusal extends CovenantRefusal {}
+const no = (m) => {
+  throw new VerbRefusal(m);
+};
+
+export const INCOMING_DIR = 'ledger/passports/incoming';
+export const ISSUED_DIR = 'ledger/passports/issued';
+const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+const HEX32 = /^[0-9a-f]{32}$/;
+
+/** `consent=ab…,exit=cd…` into { consent, exit }. A malformed list is a refusal: nothing is signed against a guess. */
+export function parseExpect(text) {
+  if (typeof text !== 'string' || !text) no('--sign takes --expect <name=hash,...>, the hashes --check printed; nothing signed');
+  const out = {};
+  for (const part of text.split(',')) {
+    const [k, v, ...more] = part.split('=');
+    if (!k || !/^[0-9a-f]{64}$/.test(v ?? '') || more.length) no(`--expect ${JSON.stringify(part)} is not name=<64 hex>; nothing signed`);
+    out[k] = v;
+  }
+  return out;
+}
+export const expectText = (hashes) => Object.entries(hashes).map(([k, v]) => `${k}=${v}`).join(',');
+
+// ── reading a pot ────────────────────────────────────────────────────────────────────────────────────
+
+/** An entity as the statements carry it, from the pot's locks and the key on file. */
+function entityIn(pot, locks, slug) {
+  const l = locks.agents?.[slug];
+  const on = keyOnFile(pot, slug);
+  if (!l?.identity_kanji_full || !on) return null;
+  return { slug, id: l.identity_kanji_full, fingerprint: on.fingerprint, 'public-key': on.raw.toString('base64'), 'fp-attests': l.fp_attests };
+}
+
+/** The home as the issue reads it. The list is the kin of this garden with a body of their own and a key on file; a kin with no ID yet is simply not on it. */
+export function homeOf(pot, g, reg, locks) {
+  const gardener = entityIn(pot, locks, g.gardener);
+  if (!gardener) no(`the gardener ${g.gardener} has no ID or no key on file in this pot; nothing done`);
+  const list = [];
+  for (const a of signingKin(reg, g, pot)) {
+    const e = entityIn(pot, locks, a.slug);
+    if (e) list.push({ ...e, ...(a.name ? { name: a.name } : {}), ...(a.kanji ? { kanji: a.kanji } : {}) });
+  }
+  return {
+    name: g.name,
+    ulid: g.garden,
+    namespace: g.namespace?.kanji ?? null,
+    root: g['root-fingerprint'] ? { fingerprint: g['root-fingerprint'], 'public-key': g['root-public-key'] } : null,
+    'custody-tier': g['custody-tier'] ?? null,
+    'lab-preview': g['lab-preview'] === true,
+    gardener,
+    list,
+  };
+}
+
+const passportOf = (pot, slug) => {
+  const f = path.join(pot, passportRel({ slug }));
+  const p = readJson(f);
+  if (!p) return { format: FORMATS.passport, slug, certificates: [] };
+  if (p.format !== FORMATS.passport || p.slug !== slug || !Array.isArray(p.certificates)) no(`${path.relative(pot, f)} is not ${slug}'s passport; nothing done`);
+  return p;
+};
+const putPassport = (pot, slug, passport) => writeJson(path.join(pot, passportRel({ slug })), passport);
+
+const readText = (file, what) => {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return no(`${what} (${file}) cannot be read; nothing done`);
+  }
+};
+
+/** The kin's covenant certificate that rides if the gardener lets it: the current one for this garden in the kin's own passport. */
+const certificateOf = (passport, g) => [...passport.certificates].reverse().find((c) => c?.statement?.format === 'bonsai-garden-certificate/1' && c.statement.garden === g.garden) ?? null;
+
+const show = (lines, say) => lines.forEach((l) => say(l));
+
+/** What a screen of `--check` says, in the order of the spec's six lines (§3.7): facts, never a verdict. */
+export function screenLines(shown, extra = []) {
+  if (!shown) return ['  (nothing to show: the plan stops before it has an exit)'];
+  const fp = (x) => (x ? `${x}` : 'none');
+  const out = [`  form       ${shown.form}, residence ${shown.residence}`, `  home       ${shown.home?.namespace ?? '?'}  root ${fp(shown.home?.['root-fingerprint'])}`];
+  out.push(`  kin        ${shown.kin?.slug}  ${shown.kin?.id}  ${shown.kin?.fingerprint}`);
+  if (shown.slugs) out.push(`  slugs      home ${shown.slugs.home}, here ${shown.slugs.host}`);
+  out.push(`  gardener   ${shown.gardener?.slug}  ${shown.gardener?.id}  ${shown.gardener?.fingerprint}`);
+  if (shown.to) out.push(`  to         ${shown.to.name}  root ${shown.to['root-fingerprint']}${shown.to.sameNameAsHome ? '  (THIS GARDEN HAS YOUR OWN NAME; the root is another)' : ''}`);
+  if (shown.consent) out.push(`  the yes    account ${shown.consent.account?.slice(0, 12)}  ${shown.consent.date}${shown.consent.hostSlug ? `  host slug ${shown.consent.hostSlug}` : ''}`);
+  if (shown.keptKey !== undefined) out.push(`  key        ${shown.keptKey ? `the same key as ${shown.sameKeyAs?.namespace}'s ${shown.sameKeyAs?.slug} (${shown.sameKeyAs?.fingerprint})` : 'a key of this garden'}`);
+  if (shown.anchor !== undefined) out.push(`  anchor     ${shown.anchor}`);
+  if (shown.lineage !== undefined) out.push(`  lineage    ${shown.lineage}`);
+  if (shown.alsoLivesIn) out.push(`  also lives in ${shown.alsoLivesIn}`);
+  out.push(`  signed     ${(shown.signed ?? []).join(', ') || 'no one yet'}`);
+  return [...out, ...extra];
+}
+
+// ── the kin's yes ────────────────────────────────────────────────────────────────────────────────────
+
+/** The consent statement `flags` ask for, unsigned, with its hash. */
+export function consentPlan(pot, { g, reg, locks, date }, flags) {
+  const home = homeOf(pot, g, reg, locks);
+  const kin = home.list.find((e) => e.slug === flags.kin);
+  if (!kin) no(`${flags.kin} is not on this home's list of kin; only a kin who is on it can say yes; nothing done`);
+  for (const k of ['to', 'to-root', 'residence', 'account', 'words']) if (!flags[k]) no(`passport consent needs --${k}; nothing done`);
+  if (!HEX32.test(flags['to-root'])) no('--to-root is not 32 lowercase hex; nothing done');
+  const suitcase = flags.suitcase ? sha256(Buffer.from(readText(flags.suitcase, 'the suitcase'), 'utf8')) : null;
+  const statement = {
+    format: I.FORMAT_CONSENT,
+    kin: { slug: kin.slug, id: kin.id, fingerprint: kin.fingerprint, 'public-key': kin['public-key'], 'fp-attests': kin['fp-attests'] },
+    to: { name: flags.to, 'root-fingerprint': flags['to-root'] },
+    residence: flags.residence,
+    ...(flags['host-slug'] ? { 'host-slug': flags['host-slug'] } : {}),
+    ...(suitcase ? { suitcase } : {}),
+    account: sha256(fs.readFileSync(flags.account)),
+    words: flags.words,
+    date,
+  };
+  const item = { statement, signatures: [] };
+  // the host's rows on a consent (one set, passport-host.mjs): its shape, asked here before the kin's signature is made
+  const problems = consentShape(item, 'the consent');
+  return { kin, statement, item, hash: problems.length ? null : I.consentHash(item), problems, passport: passportOf(pot, kin.slug) };
+}
+
+/** The refusal's words when the hash the check printed is not the one this would sign (the terminal asks this before custody, and `consentSign` asks it again), else null. */
+export function consentChanged(plan, expect) {
+  return expect?.consent !== plan.hash ? `the consent hash is ${plan.hash}, the check printed ${expect?.consent ?? 'none'}: a byte changed between the two, so nothing is signed` : null;
+}
+
+/** The same for an exit or an entry: every hash the plan prints must be the one the check printed, and none more. → words or null. The terminal asks this before the screen is shown (S1). */
+export function expectChanged(hashes, expect) {
+  for (const k of new Set([...Object.keys(hashes ?? {}), ...Object.keys(expect ?? {})]))
+    if (expect?.[k] !== hashes?.[k]) return `the ${k} hash is ${hashes?.[k] ?? 'not one of these'}, the check printed ${expect?.[k] ?? 'none'}: a byte changed between the two, so nothing is signed`;
+  return null;
+}
+
+/** Sign the yes with the kin's key and add it to the kin's passport. `expect.consent` is the hash `--check` printed. */
+export function consentSign(pot, ctx, flags, expect, hex) {
+  const plan = consentPlan(pot, ctx, flags);
+  if (plan.problems.length) no(`${plan.problems[0].reason}: ${plan.problems[0].detail}; nothing signed`);
+  const changed = consentChanged(plan, expect);
+  if (changed) no(changed);
+  const salt = ctx.locks.agents[plan.kin.slug]?.signing_salt;
+  if (!salt || keyOf(hex, salt).b64 !== plan.kin['public-key']) no(`the key on file for ${plan.kin.slug} does not derive from this garden's salt; nothing signed`);
+  const held = plan.passport.certificates.find((c) => c?.statement?.format === I.FORMAT_CONSENT && I.consentHash(c) === plan.hash);
+  if (held?.signatures?.some((s) => s.by === 'kin')) return { wrote: false, hash: plan.hash };
+  const signature = signData(hex, salt, I.consentBytes(plan.statement)).toString('base64');
+  const item = { statement: plan.statement, signatures: [{ by: 'kin', fingerprint: plan.kin.fingerprint, signature }] };
+  const certificates = [...plan.passport.certificates.filter((c) => c !== held), item];
+  putPassport(pot, plan.kin.slug, { ...plan.passport, certificates });
+  return { wrote: true, hash: plan.hash, rel: passportRel({ slug: plan.kin.slug }) };
+}
+
+// ── the issue, at home ───────────────────────────────────────────────────────────────────────────────
+
+/** The issue's input for `flags`, read from the pot. The consent is the kin's: the one named by `--consent`, or the only one the passport holds that no exit names yet. */
+export function issueInput(pot, { g, reg, locks, date }, flags) {
+  const home = homeOf(pot, g, reg, locks);
+  if (!flags.kin) no('passport issue needs --kin; nothing done');
+  const passport = passportOf(pot, flags.kin);
+  const named = new Set(readPassport(passport).exits.map((x) => x.value.statement.consent));
+  // the yes for THIS crossing: the terms are the flags'; of several, the ones no exit names yet (a kin who says yes again signs a new statement)
+  const terms = (c) => c.statement.to?.name === flags.to && c.statement.to?.['root-fingerprint'] === flags['to-root'] && c.statement.residence === flags.residence;
+  let consents = passport.certificates.filter((c) => c?.statement?.format === I.FORMAT_CONSENT && (flags.consent || terms(c)));
+  if (flags.consent) consents = consents.filter((c) => I.consentHash(c).startsWith(flags.consent));
+  else if (consents.length > 1) consents = consents.filter((c) => !named.has(I.consentHash(c)));
+  if (consents.length > 1) no(`${flags.kin}'s passport holds ${consents.length} yeses for this crossing; say which with --consent <hash>; nothing done`);
+  const consent = consents[0] ?? null;
+  const suitcase = flags.suitcase ? { text: readText(flags.suitcase, 'the suitcase') } : null;
+  return {
+    home,
+    kin: flags.kin,
+    to: { name: flags.to, 'root-fingerprint': flags['to-root'] },
+    residence: flags.residence,
+    suitcase,
+    certificate: flags.certificate ? certificateOf(passport, g) : null,
+    consent,
+    passport,
+    date,
+  };
+}
+
+export function issueCheck(pot, ctx, flags) {
+  const input = issueInput(pot, ctx, flags);
+  const plan = I.issuePlan(input);
+  return { input, plan, screen: screenLines(plan.shown) };
+}
+
+/**
+ * `--sign`. `roles` is who signs in this call; the root signs the vouch with the kin's half through the same custody read. The gardener's hand is `hand`: the caller says whether a person is at
+ * a terminal of his own. At both signed, the home's books take the exit (`homeEffects`); a re-run with nothing left to sign repairs the books (F3).
+ */
+export async function issueSignRun(pot, ctx, flags, expect, { roles, hex, hand }) {
+  const input = issueInput(pot, ctx, flags);
+  const { g, locks } = ctx;
+  const mk = (slug, salt, fingerprint, extra = {}) => ({
+    fingerprint,
+    hand: extra.hand,
+    sign: (bytes) => {
+      if (!salt) no(`custody: ${slug} has no signing salt in this pot; nothing signed`);
+      return signData(hex, salt, bytes).toString('base64');
+    },
+  });
+  const signers = {
+    kin: mk(flags.kin, locks.agents[flags.kin]?.signing_salt, input.home.list.find((e) => e.slug === flags.kin)?.fingerprint),
+    gardener: mk(g.gardener, locks.agents[g.gardener]?.signing_salt, input.home.gardener.fingerprint, { hand }),
+    root: input.home.root ? mk('root', rootSalt(g.garden), input.home.root.fingerprint) : undefined,
+  };
+  let result;
+  try {
+    result = await I.issueSign(input, expect, signers, { roles });
+  } catch (e) {
+    if (e instanceof I.IssueRefusal) no(`${e.reason}: ${e.detail}`);
+    throw e;
+  }
+  putPassport(pot, flags.kin, result.passport);
+  const plan = I.issuePlan({ ...input, passport: result.passport });
+  const out = { ...result, plan, rel: passportRel({ slug: flags.kin }), books: null };
+  if (!result.pending.length) out.books = writeBooks(pot, ctx, flags.kin, plan);
+  return out;
+}
+
+/** The home's books (P4): the row gains `residences`, the ledger its record. A failure after the exit is signed is said loudly, with the exit's hash (F3). */
+function writeBooks(pot, { reg }, slug, plan) {
+  const i = reg.agents.findIndex((a) => a.slug === slug);
+  const row = reg.agents[i];
+  try {
+    const eff = I.homeEffects(row, plan, ISSUED_DIR);
+    reg.agents[i] = eff.row;
+    writeJson(P.registry(pot), reg);
+    const rec = path.join(pot, eff.record.path);
+    fs.mkdirSync(path.dirname(rec), { recursive: true });
+    fs.writeFileSync(rec, jsonText(eff.record.json));
+    return { paths: ['agents/registry.json', eff.record.path] };
+  } catch (e) {
+    return { failed: `the exit ${plan.hashes.exit} is signed and in ${slug}'s passport, and the home's books did not take it (${e.message}); run the same --sign again, which writes the books and signs nothing twice` };
+  }
+}
+
+// ── the enter, at the host ───────────────────────────────────────────────────────────────────────────
+
+/** The host as the enter reads it. */
+export function hostOf(pot, g, reg, locks) {
+  const gardener = entityIn(pot, locks, g.gardener);
+  if (!gardener) no(`the gardener ${g.gardener} has no ID or no key on file in this pot; nothing done`);
+  return {
+    name: g.name,
+    namespace: g.namespace?.kanji ?? null,
+    root: g['root-fingerprint'] ? { fingerprint: g['root-fingerprint'], 'public-key': g['root-public-key'] } : null,
+    gardener,
+    registry: (reg.agents ?? []).filter((a) => !a.origin).map((a) => ({ slug: a.slug, ...(a.kanji ? { id: a.kanji } : {}), fingerprint: a.fingerprint, ...(a['carried-from'] ? { 'carried-from': a['carried-from'] } : {}), ...(a.incoming ? { incoming: a.incoming } : {}) })),
+  };
+}
+
+const RECORD_CAP = 1024 * 1024;
+
+/**
+ * One record of a package, read as a stranger's file (Mori-shin, F4 S5): a regular file only (a link to a file of this host's is not read), within a size, and only if its text survives a
+ * UTF-8 round trip (else the copy would not be byte for byte and the seal would no longer hold on it). → { text } or { text: null, why }.
+ */
+function recordOf(dir, name) {
+  const f = path.join(dir, name);
+  let st;
+  try {
+    st = fs.lstatSync(f);
+  } catch {
+    return { text: null };
+  }
+  if (!st.isFile()) return { text: null, why: `${name} is not a regular file (a link or a folder is not read)` };
+  if (st.size > RECORD_CAP) return { text: null, why: `${name} is over ${RECORD_CAP} bytes` };
+  const buf = fs.readFileSync(f);
+  const text = buf.toString('utf8');
+  if (!Buffer.from(text, 'utf8').equals(buf)) return { text: null, why: `${name} is not valid UTF-8: it would not be copied byte for byte` };
+  return { text };
+}
+
+/**
+ * The package a kin arrives with: attestation.md and lineage.md, each with its seal beside it. The reading of the attestation's seal is NOT made here: it needs an anchor the host holds
+ * for a reason other than the package (F4-1), and the terminal makes it (`attestationReadings`, async) and hands it in as `readings`. Three states: verified, unverified (with the verifier's
+ * status), not checked (with the reason). With no reading handed in, the state is `not checked`, never `unverified`.
+ */
+export function packageOf(dir, readings = {}) {
+  if (!dir) return { attestation: null, lineage: null };
+  const unreadable = [];
+  const read = (name) => {
+    const r = recordOf(dir, name);
+    if (r.why) unreadable.push({ name, why: r.why });
+    return r.text;
+  };
+  const seal = (name) => read(`.${name}.bonsaisig`);
+  const pkg = { attestation: read('attestation.md'), attestationSeal: seal('attestation.md') ?? undefined, lineage: read('lineage.md'), lineageSeal: seal('lineage.md') ?? undefined, reading: {} };
+  if (unreadable.length) pkg.unreadable = unreadable;
+  if (pkg.attestation) {
+    const r = readings?.attestation ?? { state: 'not checked', reason: 'no check was run' };
+    const who = r.signer ? `by ${r.signer}${r.role ? ` (${r.role})` : ''} · ` : '';
+    pkg.reading.attestation = ['verified', 'held', 'unverified'].includes(r.state) ? r.state : 'not checked';
+    pkg.reading.attestationDetail =
+      r.state === 'verified' ? `${who}${r.anchor}` : r.state === 'held' ? `${who}${r.anchor}: a rehearsal; nobody outside has checked it` : r.state === 'unverified' ? r.status : r.reason ?? 'no check was run';
+  }
+  return pkg;
+}
+
+/**
+ * The attestation's seal against an anchor the host holds for a reason other than the package: the published keys (the default), this host pot's own keys (a declared rehearsal, or a pot
+ * the gardener pinned), or a garden root the host gardener pins (`--attest-keys garden --attest-root <dir>`). The package's own say-so is never an anchor. FOUR states (Mori-shin, re-read):
+ *   verified     a key the published keys or the pinned root hold sealed these bytes;
+ *   held         the host pot's own keys said yes: a rehearsal's word, nobody outside has checked it. Decided by the ANCHOR the terminal used, never by the status word (the library says `ok`
+ *                for a pot; `pot-ok` is the CLI's word and is set here). A reading, not a refusal, and never counted as verified;
+ *   unverified   the verifier ran and said no (its status), or the seal is about another kin;
+ *   not checked  the verifier did not run, could not ask, or the text names no kin to read (the reason).
+ * `kin` is the entering kin's fingerprint in the exit (the attestation's `child_fingerprint` is the home key). The reading carries the signer and the role.
+ */
+export async function attestationReadings(dir, { anchor = 'published', hostPot = null, root = null, kin = null, deps = {} } = {}) {
+  const file = dir ? path.join(dir, 'attestation.md') : null;
+  const text = file ? recordOf(dir, 'attestation.md').text : null;
+  if (!file || !text) return {};
+  const nc = (reason) => ({ attestation: { state: 'not checked', reason } });
+  // the seal is read as the pot will copy it: a link is not read through, or the screen would speak of a seal that is not coming (R3)
+  const seal = recordOf(dir, '.attestation.md.bonsaisig');
+  if (seal.why) return nc(`the seal is not a regular file (${seal.why})`);
+  const verify = deps.verifySidecarFile ?? verifySidecarFile;
+  const published = deps.verifySidecarFilePublished ?? verifySidecarFilePublished;
+  try {
+    let v;
+    let name;
+    if (anchor === 'published') {
+      v = await published(file);
+      name = 'the published keys';
+    } else if (anchor === 'pot') {
+      if (!hostPot) return nc('the host pot was not named for the check');
+      v = verify(file, { pot: potTrust(hostPot) });
+      name = "this host pot's own keys";
+    } else if (anchor === 'garden') {
+      if (!root) return nc('no garden root was pinned (--attest-root)');
+      v = verify(file, { root: path.resolve(root) });
+      name = `the gardener's pin (${path.resolve(root)})`;
+    } else return nc(`${anchor} is no anchor (published, pot or garden)`);
+    // could not ask is not was told no (R4)
+    if (['keys-unreachable', 'answer-malformed', 'answer-unsigned'].includes(v.status)) return nc(`${v.status}${v.reason ? `: ${v.reason}` : ''}`);
+    const yes = v.status === 'ok' && v.accepted !== false;
+    if (!yes) return { attestation: { state: 'unverified', anchor: name, status: v.status } };
+    // about whom (R2): the block names the child by the child's home fingerprint; the entering kin must be that child
+    const about = childOf(text);
+    if (about.why) return nc(about.why);
+    if (!kin) return nc('the entering kin was not named for the check');
+    if (about.fingerprint !== kin) return { attestation: { state: 'unverified', anchor: name, status: `attests ${about.slug ?? about.fingerprint.slice(0, 12)}, not this kin` } };
+    const by = { signer: v.meta?.signer, role: v.meta?.role };
+    return { attestation: anchor === 'pot' ? { state: 'held', anchor: name, status: 'pot-ok', ...by } : { state: 'verified', anchor: name, status: v.status, ...by } };
+  } catch (e) {
+    return nc(String(e?.message ?? e));
+  }
+}
+
+/** The child an attestation names, from its block: strict one-line reads of `child_fingerprint:` (32 hex) and `child:`; none or two is not read (a format this does not know is `not checked`). */
+function childOf(text) {
+  const fps = [...text.matchAll(/^[ \t]*child_fingerprint:[ \t]*([0-9a-f]{32})[ \t]*$/gm)].map((m) => m[1]);
+  if (fps.length !== 1) return { why: fps.length ? 'the attestation names more than one child_fingerprint' : 'the attestation names no child_fingerprint block to read: about whom it speaks is not known' };
+  const slug = [...text.matchAll(/^[ \t]*child:[ \t]*([a-z0-9][a-z0-9-]{0,62})[ \t]*$/gm)].map((m) => m[1]);
+  return { fingerprint: fps[0], slug: slug.length === 1 ? slug[0] : null };
+}
+
+/** The entering kin's fingerprint in the exit the passport file holds (the named one, or the only one): what an attestation's child is read against. null when it cannot be told. */
+export function exitKinFingerprint(passportFile, exit = null) {
+  try {
+    const read = readPassport(JSON.parse(fs.readFileSync(passportFile, 'utf8')));
+    const x = exit ? read.exits.find((e) => exitHash(e.value) === exit) : read.exits.length === 1 ? read.exits[0] : null;
+    return x?.value.statement.kin?.fingerprint ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function enterInput(pot, { g, reg, locks, date }, flags, { keptFrom = null, readings = {}, published = [] } = {}) {
+  const host = hostOf(pot, g, reg, locks);
+  if (!flags.passport) no('passport enter needs --passport <the file the kin arrived with>; nothing done');
+  let passport = JSON.parse(readText(flags.passport, 'the passport'));
+  let read = readPassport(passport);
+  const named = flags.exit ? read.exits.find((x) => exitHash(x.value) === flags.exit) : read.exits.length === 1 ? read.exits[0] : null;
+  const exitKin = named?.value.statement.kin;
+  // the passport this host already keeps for the kin, once it holds the same exit, is where the signatures accumulate (the kin's half, then the host gardener's)
+  // the slug at this host: the one given, else the one the kin chose in the consent the exit names (`host-slug`, R-red 8), else the exit's own
+  const consentHash = named?.value.statement.consent;
+  const chosen = consentHash ? passport.certificates?.find((i) => i?.statement?.format === I.FORMAT_CONSENT && I.consentHash(i) === consentHash)?.statement?.['host-slug'] : undefined;
+  const slugOf = flags.slug ?? chosen ?? exitKin?.slug;
+  if (slugOf && named) {
+    const own = passportOf(pot, slugOf);
+    const hash = exitHash(named.value);
+    if (readPassport(own).exits.some((x) => exitHash(x.value) === hash)) {
+      passport = own;
+      read = readPassport(own);
+    }
+  }
+  let kin = null;
+  if (keptFrom) kin = exitKin ? { ...exitKin } : null; // a kept key is the exit's whole (§3.5)
+  else {
+    const slug = slugOf;
+    kin = slug ? entityIn(pot, locks, slug) : null;
+    if (!kin) no(`${slug ?? 'the kin'} has no ID or no key of their own in this pot: derive a key for the slug first, or enter with the kept key (--home-pot); nothing done`);
+  }
+  if (!kin) no('no exit in the passport, or none named among several; nothing done');
+  return { host, passport, kin, ...(flags.exit ? { exit: flags.exit } : {}), package: packageOf(flags.package, readings), anchors: anchorsFor(flags, published), date, deps: { checkEntry: hostChecks } };
+}
+/** The host's checks (passport-host.mjs) as the enter takes them: its `refusals` are the enter's `problems`, the anchor word is its own. */
+export const hostChecks = (passport, input) => {
+  const r = checkEntry(passport, input);
+  return { problems: r.refusals ?? [], anchor: r.anchor ?? null, exit: r.exit ?? null };
+};
+/**
+ * The anchors a host is handed (passport-host.mjs): the home form's `--pin-root`, and the origin form's two routes (spec §2.3), the host gardener's `--pins <slug>=<32 hex>,<slug>=<32 hex>`
+ * and the published keys the caller got (`publishedKeysFor`, `--published-keys`). A `--pins` that is not a list of slug=32-hex with each slug once is refused here, before anything is read.
+ * Both keys by one route is the host's rule, and a half is `not anchored`; this builds the inputs and decides nothing.
+ */
+export function anchorsFor(flags, published = []) {
+  const out = {};
+  if (flags['pin-root']) out.pinnedRoot = flags['pin-root'];
+  if (flags.pins !== undefined) {
+    const pins = {};
+    for (const part of String(flags.pins).split(',')) {
+      const [slug, fp, ...more] = part.split('=');
+      if (!slug || !/^[a-z0-9][a-z0-9-]*$/.test(slug) || !HEX32.test(fp ?? '') || more.length) no(`--pins ${JSON.stringify(part)} is not <slug>=<32 lowercase hex>; nothing done`);
+      if (Object.hasOwn(pins, slug)) no(`--pins names ${slug} twice; nothing done`);
+      pins[slug] = fp;
+    }
+    out.pins = pins;
+  }
+  if (published.length) out.published = published;
+  return out;
+}
+const anchorsOf = anchorsFor;
+
+/** The site's key route, by fingerprint, one key at a time (`GET /keys/<fp>.hex`: the raw key as 64 hex and a newline). Built from the published verify address, so there is one address in the code. */
+export const PUBLISHED_KEYS_BASE = new URL('/keys/', PUBLISHED_VERIFY_URL).href;
+
+/**
+ * The published list for the origin form's anchor (spec §2.3): ask the site's key route once per fingerprint and take a key only when it hashes to the fingerprint asked. A refusal, a body that
+ * is not a key, a key of another fingerprint or a dead network leaves the key off the list and says why in `notes`; nothing throws, since "not anchored" is a reading and not a refusal.
+ * A fingerprint that is not 32 lowercase hex is never sent. Nothing of the exit goes out: the site is told one fingerprint, as /verify is.
+ *   { list: [{ fingerprint, 'public-key' }], notes: [string] }
+ */
+export async function publishedKeysFor(fingerprints, { fetchImpl = fetch } = {}) {
+  const list = [];
+  const notes = [];
+  for (const fp of [...new Set(fingerprints ?? [])]) {
+    if (typeof fp !== 'string' || !HEX32.test(fp)) {
+      notes.push(`${String(fp).slice(0, 12)} is not a fingerprint; not asked`);
+      continue;
+    }
+    try {
+      const resp = await fetchImpl(`${PUBLISHED_KEYS_BASE}${fp}.hex`, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(15000) });
+      if (resp.status !== 200) {
+        notes.push(`${fp.slice(0, 12)}: the published keys answered HTTP ${resp.status}`);
+        continue;
+      }
+      const text = await resp.text();
+      if (!/^[0-9a-f]{64}\n?$/.test(text)) {
+        notes.push(`${fp.slice(0, 12)}: the answer is not a key (64 lowercase hex)`);
+        continue;
+      }
+      const b64 = Buffer.from(text.trim(), 'hex').toString('base64');
+      if (fingerprintOf(b64) !== fp) {
+        notes.push(`${fp.slice(0, 12)}: the key the site gave does not hash to this fingerprint; not taken`);
+        continue;
+      }
+      list.push({ fingerprint: fp, 'public-key': b64 });
+    } catch (e) {
+      notes.push(`${fp.slice(0, 12)}: cannot reach the published keys (${String(e?.message ?? e).split('\n')[0]})`);
+    }
+  }
+  return { list, notes };
+}
+
+/** The fingerprints of the exit's two keys, the kin's and the gardener's (the named exit, or the only one): what the published route asks for. [] when it cannot be told. */
+export function exitKeyFingerprints(passportFile, exit = null) {
+  try {
+    const read = readPassport(JSON.parse(fs.readFileSync(passportFile, 'utf8')));
+    const x = exit ? read.exits.find((e) => exitHash(e.value) === exit) : read.exits.length === 1 ? read.exits[0] : null;
+    return [x?.value.statement.kin?.fingerprint, x?.value.statement.gardener?.fingerprint].filter((f) => typeof f === 'string');
+  } catch {
+    return [];
+  }
+}
+
+export function enterCheck(pot, ctx, flags, opts) {
+  const input = enterInput(pot, ctx, flags, opts);
+  const plan = E.enterPlan(input);
+  return { input, plan, screen: screenLines(plan.shown) };
+}
+
+/**
+ * `--sign`: the lineage first (the incoming files, then the mark), then the signatures, then, once both are there, the link, last. Each step is the pure module's; this writes what it returns.
+ * `hands` = { kin: signer|undefined, gardener: signer|undefined }.
+ */
+export async function enterSignRun(pot, ctx, flags, expect, { roles, signers, opts }) {
+  const input = enterInput(pot, ctx, flags, opts);
+  let result;
+  try {
+    result = await E.enterSign(input, expect, signers, { roles });
+  } catch (e) {
+    if (e instanceof E.EnterRefusal) no(`${e.reason}: ${e.detail}`);
+    throw e;
+  }
+  const slug = input.kin.slug;
+  const exit = result.hashes.exit;
+  // 1. the lineage first: the records and their seals into the pot, then the mark on the row. A pot that cannot take them has signed nothing.
+  const files = E.incomingFiles(input.passport, slug, input.package, INCOMING_DIR, exit);
+  for (const f of files) {
+    const abs = path.join(pot, f.path);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, f.text);
+  }
+  const reg = ctx.reg;
+  const i = reg.agents.findIndex((a) => a.slug === slug);
+  if (i < 0) no(`${slug} is not in this pot's registry: seed it first; the records are written, no mark and no link`);
+  const hostReg = hostOf(pot, ctx.g, reg, ctx.locks).registry;
+  if (!reg.agents[i]['carried-from']) {
+    try {
+      reg.agents[i] = E.beginEntry(reg.agents[i], exit, hostReg);
+    } catch (e) {
+      if (e instanceof E.EnterRefusal) no(`${e.reason}: ${e.detail}`);
+      throw e;
+    }
+  }
+  // 2. the signatures, into the kin's passport at this host
+  putPassport(pot, slug, result.passport);
+  // 3. the link, last, once both hands are there
+  let linked = null;
+  if (!result.pending.length && !reg.agents[i]['carried-from']) {
+    const map = new Map(files.map((f) => [f.path, f.text]));
+    try {
+      linked = E.finishEntry(reg.agents[i], { passport: result.passport, files: map, dir: INCOMING_DIR, registry: hostReg, host: input.host, deps: input.deps, anchors: input.anchors });
+      reg.agents[i] = linked.row;
+    } catch (e) {
+      if (e instanceof E.EnterRefusal) {
+        writeJson(P.registry(pot), reg);
+        no(`${e.reason}: ${e.detail}; the records and the mark stay, no link is written`);
+      }
+      throw e;
+    }
+  }
+  writeJson(P.registry(pot), reg);
+  return { ...result, rel: passportRel({ slug }), files: files.map((f) => f.path), linked: !!linked };
+}
+
+/** What `seed` and `fill-bodies` ask before they stage a body for a slug: a carried slug's records are in the pot, or the body is not staged. */
+export function stagingProblems(pot, row) {
+  if (!row || (!row.incoming && !row['carried-from'])) return [];
+  const files = new Map();
+  const base = path.join(pot, INCOMING_DIR, row.slug);
+  const walk = (d) => {
+    if (!fs.existsSync(d)) return;
+    for (const n of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, n.name);
+      if (n.isDirectory()) walk(p);
+      else files.set(path.posix.join(INCOMING_DIR, path.relative(path.join(pot, INCOMING_DIR), p).split(path.sep).join('/')), fs.readFileSync(p, 'utf8'));
+    }
+  };
+  walk(base);
+  return E.stageProblems(row, files, INCOMING_DIR);
+}
+
+/** What `certificate verify` asks of every row with a link: its stamp is in the kin's passport and reads clean. */
+export function linkProblems(pot, reg) {
+  const out = [];
+  for (const row of reg.agents ?? []) {
+    if (!row['carried-from'] && !row.incoming) continue;
+    let passport;
+    try {
+      passport = passportOf(pot, row.slug);
+    } catch (e) {
+      out.push({ reason: 'carried-from', detail: `${row.slug}: ${e.message}` });
+      continue;
+    }
+    out.push(...E.carriedFromProblems(row, passport));
+  }
+  return out;
+}
+
+/** The kin's half comes first, as the terminal asks it before the screen, the pair and custody: the library's own sentence, for an exit and for an entry. */
+export const kinFirstIssue = I.kinFirst;
+export const kinFirstEnter = E.kinFirst;

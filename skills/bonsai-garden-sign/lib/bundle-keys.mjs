@@ -39,9 +39,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { envelopeProblems } from './attestation-reader.mjs';
+import { vouchProblems } from './passport-reader.mjs';
 import { loadPins } from './pot-keys.mjs';
 
 export const BUNDLE_ENVELOPE = 'identity/garden-attestation.json';
+/** Batch 5b (spec-passport §5.2): a package whose kin has an open exit carries the VOUCH, the root's one signed statement of who the kin is, and no key list. */
+export const BUNDLE_VOUCH = 'identity/garden-vouch.json';
 
 export class BundleError extends Error {
   constructor(code, message, extra = {}) {
@@ -56,6 +59,31 @@ export class BundleError extends Error {
 export const pinsFileFor = (gardenId, home = os.homedir()) => path.join(home, '.bonsai-garden', 'pins', `${gardenId}.json`);
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * The gardener's pin file for a VOUCH (spec-passport §5.2): in his home, named by the garden's ROOT fingerprint, `{ "root": <fp32>, "pins": { <slug>: <fp32> } }`. The file's NAME and its BODY must agree
+ * (M2, Mori-shin's R-red): a file named for one root whose body says another, has no `root`, or is shaped the other way (a garden id: `garden`) is not this root's pin, or a pin file copied from one root's name
+ * to another's would become that root's pin. A Map slug → fp32, or a thrown { code: 'NOT_A_PIN_FILE' } naming why (the same code as pot-keys' loadPins, so the refusal is one word: bundle-untrusted).
+ */
+function loadRootPins(file, rootFp) {
+  const bad = (why) => {
+    const e = new Error(`${file}: not a pin file for the root ${rootFp} (${why})`);
+    e.code = 'NOT_A_PIN_FILE';
+    return e;
+  };
+  let doc;
+  try {
+    doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (err) {
+    throw bad(err.message);
+  }
+  if (!isObj(doc)) throw bad('not an object');
+  if ('garden' in doc) throw bad('it is shaped for a garden id (`garden`), not for a root');
+  if (doc.root !== rootFp) throw bad(typeof doc.root === 'string' ? `its \`root\` is ${doc.root}, and the file is named for ${rootFp}` : 'it names no `root` (a string)');
+  const p = isObj(doc.pins) ? doc.pins : null;
+  if (!p || !Object.values(p).every((v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v))) throw bad('no {"pins": {slug: fp32}}');
+  return new Map(Object.entries(p));
+}
 
 /** The body's keys, each as { role, fingerprint, publicKey (base64) }: root, guardian, gardener, then each shin. */
 export function bodyKeys(body) {
@@ -77,9 +105,70 @@ export function readerProblems(env, { parent } = {}) {
   return envelopeProblems(env, { parent: parent === undefined ? claimed : parent });
 }
 
-/** Read `identity/garden-attestation.json` in a package and hold it to the reader whole. Throws a BundleError. */
+/** A thing is there when the package holds it at all (a file, a folder, a link): presence is decided before anything is read. */
+const present = (file) => {
+  try {
+    fs.lstatSync(file);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Batch 5b, the vouch: `identity/garden-vouch.json`, held to the passport's reader (`vouchProblems`, emitted as passport-reader.mjs: the one function and no copy of it).
+ * A vouch that is there and is not JSON, or that the reader refuses, is `vouch-refused` (the file is present: it is not `no-bundle`), naming the reader's first three rows and carrying all of them.
+ * Its keys are the KIN's alone (§5.2: the seal that wakes a vouch package is the kin's key; the root's and the gardener's are in the vouch and are not the hand that sealed the package).
+ * The garden is named by its ROOT fingerprint (a vouch carries no ULID), and that names the pin file.
+ */
+function loadVouch(pkgDir, file) {
+  let v;
+  try {
+    v = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    throw new BundleError('vouch-refused', `${BUNDLE_VOUCH} is not JSON or cannot be read (${String(e.message).split('\n')[0]}); no seal was verified`, { problems: [] });
+  }
+  const problems = vouchProblems(v);
+  if (problems.length) {
+    const named = problems
+      .slice(0, 3)
+      .map((p) => `${p.reason}: ${p.detail}`)
+      .join('; ');
+    throw new BundleError(
+      'vouch-refused',
+      `${BUNDLE_VOUCH} fails the reader (${problems.length} row${problems.length === 1 ? '' : 's'}: ${named}${problems.length > 3 ? '; …' : ''}); no seal was verified`,
+      { problems },
+    );
+  }
+  const b = v.body;
+  return {
+    kind: 'vouch',
+    dir: pkgDir,
+    file,
+    env: v,
+    body: b,
+    garden: b.garden['root-fingerprint'],
+    root: b.garden['root-fingerprint'],
+    keys: [{ role: 'kin', fingerprint: b.kin.fingerprint, publicKey: b.kin['public-key'] }],
+  };
+}
+
+/**
+ * Read the package's own statement of its garden and hold it to the reader whole. Throws a BundleError. Two kinds, by presence alone: the key list (`identity/garden-attestation.json`, an
+ * envelope) or the vouch (`identity/garden-vouch.json`, batch 5b). Both there is `bundle-ambiguous`, decided BEFORE either is read and before any pin is asked: the builder never writes both
+ * (`list-travels`), and a verifier does not choose between them (it would be choosing which of the two statements to believe).
+ */
 export function loadBundle(pkgDir) {
   const file = path.join(pkgDir, BUNDLE_ENVELOPE);
+  const vouchFile = path.join(pkgDir, BUNDLE_VOUCH);
+  const hasList = present(file);
+  const hasVouch = present(vouchFile);
+  if (hasList && hasVouch)
+    throw new BundleError(
+      'bundle-ambiguous',
+      `the package carries both ${BUNDLE_ENVELOPE} and ${BUNDLE_VOUCH}: a verifier does not choose between a garden's whole key list and the one statement of a kin that left it; neither was read`,
+    );
+  if (hasVouch) return loadVouch(pkgDir, vouchFile);
   let text;
   try {
     text = fs.readFileSync(file, 'utf8');
@@ -104,7 +193,7 @@ export function loadBundle(pkgDir) {
       { problems },
     );
   }
-  return { dir: pkgDir, file, env, body: env.body, garden: env.body.garden.id, keys: bodyKeys(env.body) };
+  return { kind: 'envelope', dir: pkgDir, file, env, body: env.body, garden: env.body.garden.id, keys: bodyKeys(env.body) };
 }
 
 /**
@@ -112,21 +201,26 @@ export function loadBundle(pkgDir) {
  * `fp` the fingerprint the seal carries. Returns { publicKeyHex, fingerprint, keyPath, pin, pinsFile } or throws a BundleError.
  */
 export function keyFor(bundle, { signer, fp, home = os.homedir() }) {
+  const vouch = bundle.kind === 'vouch';
   const hit = bundle.keys.find((k) => k.fingerprint === fp);
   if (!hit)
     throw new BundleError(
       'bundle-key-absent',
-      `the seal's key (${typeof fp === 'string' ? fp : '?'}) is not one of the keys in ${BUNDLE_ENVELOPE}: the garden's own list does not name the hand that sealed this package`,
+      vouch
+        ? `the seal's key (${typeof fp === 'string' ? fp : '?'}) is not the kin ${BUNDLE_VOUCH} names: the vouch holds the root's and the gardener's keys as well, and the hand that seals a package that travels is the kin's alone (spec-passport §5.2)`
+        : `the seal's key (${typeof fp === 'string' ? fp : '?'}) is not one of the keys in ${BUNDLE_ENVELOPE}: the garden's own list does not name the hand that sealed this package`,
     );
   const pinsFile = pinsFileFor(bundle.garden, home);
   let pins;
   try {
-    pins = loadPins(pinsFile);
+    pins = vouch ? loadRootPins(pinsFile, bundle.root) : loadPins(pinsFile);
   } catch (e) {
     throw new BundleError(
       'bundle-untrusted',
       `no pin for garden ${bundle.garden}: ${e.code === 'NOT_A_PIN_FILE' ? e.message : `${pinsFile} is not there`}. ` +
-        "A garden's own key list vouching for the package it sits in is internal consistency, not identity; the gardener pins each kin (runbook 7k), in his home. " +
+        (vouch
+          ? "A kin's own vouch is the garden's word about the kin, in the package it sits in: internal consistency, not identity; the gardener pins each kin (runbook 7k), in his home, in a file named by the ROOT's fingerprint. "
+          : "A garden's own key list vouching for the package it sits in is internal consistency, not identity; the gardener pins each kin (runbook 7k), in his home. ") +
         (bundle.body['lab-preview'] === true ? 'This garden says lab-preview: true, and on this route that is no pin. ' : ''),
     );
   }
@@ -140,7 +234,7 @@ export function keyFor(bundle, { signer, fp, home = os.homedir() }) {
     );
   if (pin !== fp)
     throw new BundleError('pin-mismatch', `the seal's key hashes to ${fp}; the gardener pinned ${pin} for ${JSON.stringify(signer)}`);
-  return { publicKeyHex: Buffer.from(hit.publicKey, 'base64').toString('hex'), fingerprint: fp, keyPath: BUNDLE_ENVELOPE, pin, pinsFile, role: hit.role };
+  return { publicKeyHex: Buffer.from(hit.publicKey, 'base64').toString('hex'), fingerprint: fp, keyPath: vouch ? BUNDLE_VOUCH : BUNDLE_ENVELOPE, pin, pinsFile, role: hit.role };
 }
 
 // ── the builder's question, asked of core's own copy: node bundle-keys.mjs check <envelope> [--parent <fp32>] [--seal-fp <fp32>] ──

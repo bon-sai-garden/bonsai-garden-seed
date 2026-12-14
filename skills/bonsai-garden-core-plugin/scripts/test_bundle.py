@@ -336,7 +336,7 @@ def main() -> int:
         T.expect(
             "A32 the origin's own garden (no garden.json) builds and carries no envelope; --keys bundle on it is [no-bundle]",
             rc == 0 and p2 is not None and not (p2 / ENV).exists() and rc2 == 1 and "[no-bundle]" in out2,
-            f"{out[-200:]} || {out2}",
+            f"build rc={rc}, package={p2 is not None}, envelope present={bool(p2 and (p2 / ENV).exists())}, {out[-300:]} || wake rc={rc2}: {out2}",
         )
         gg, gid_l = planted(base, tmp, "a32-lapsed", created="2020-01-01", expires="2020-06-01")
         rc, out, p3 = build_pkg(gg, tmp, "a32l")

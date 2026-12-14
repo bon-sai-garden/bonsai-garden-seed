@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-10-31T15:10:03Z",
+  "timestamp": "2026-12-11T07:49:33Z",
   "algorithm": "ed25519+blake2b512",
-  "target": "tools/distro/seed/AGENTS.md",
-  "file-hash": "2b8d42625d9f48bf4c5192f7c5a50f6dab048d93ea3c5baaeabd7d196bb50cf1604da845c2402357c0fe7459bf94e953ee6e651a2a71e41126944981b23a7224",
-  "signature": "ITM4rvmkn7yh5TnYwmPxBoHjCoWoZL2wV1giFiPbYar6Of7uhaZcJYlYYJvAaVt0d6Dm/olCU4Xad5/QxySbDQ=="
+  "target": "AGENTS.md",
+  "file-hash": "c19dc86686b76d5cb9b9e90091afadda11fe2d305285dc448b9029c31c492bce7eb02aaacb64f69ae31b10395457545065b9c77c767cf7896d427b15b120f483",
+  "signature": "UBriqE3eOKbqqas4o5NE1VCWxlon11EoKqoV0BacNEd0XP1AKW6awXLsjlmbBMbXXDZkDpQUTcNtlH9S8WCeCQ=="
 }

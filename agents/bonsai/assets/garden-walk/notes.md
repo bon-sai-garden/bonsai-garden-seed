@@ -5,9 +5,9 @@ description: "The walk as ten full pages, one per stage from the gate to calling
 type: spec-draft
 tended-by: bonsai
 created: 2026-10-06
-updated: 2026-11-07
+updated: 2026-12-13
 status: draft
-version: 0.7.4
+version: 0.7.5
 tags: [garden-walk, mockups, stage-pages, bonsai, public-site, eisai]
 related:
   - "[[agents/bonsai/assets/gardener-about-me-template]]"
@@ -37,7 +37,7 @@ Asked by Bonsai, 2026-10-06, for the Aruji: the new walk as full pages, one per 
 
 ## The rules, and where each one lives in the pages
 
-From `2026-10-06-garden-walk-rules-draft.md` (pot) and the two intakes:
+From the walk's rules draft and the two intakes:
 
 - **Their words first.** No *pot, shin, bunshin, niwanushi, codex, rite, nano, micro, slug, intake, about-me, shintai, kami, strategic* in anything a gardener reads before the turn, and **no *witness* either, except on step 4**, where the Aruji asked for the witnesses by name (0.2). **A guard enforces it** (`build.py`, pages 00 to 04b; *witness* allowed on 04 only). Where a lore term was needed elsewhere the page says it plainly: *a guardian* for bonsai-shin, *a home* for a pot, *two promises* for covenant and codex. Step 4 introduces witnesses in one line (*people, real or imagined, whose way of working your companion carries; a council, not a shelf*).
 - **Gate short.** The gate is a heading, one paragraph and two buttons.
@@ -58,7 +58,7 @@ Rebuilt at Bonsai's request, 2026-10-07, to rules 6.5 to 6.10 and 7.4 of the rul
 
 ## Audit against the old synth app (0.4)
 
-The Aruji, 2026-10-06: *look at the old synth app and see what input elements, like primary language, we have missed.* The old app (nine steps: Start, Brief, Feedstock, Dossier, Canon, Heritage, Compose, Synthesize, Plugin; archived in the origin garden at `sites/entrance/.../front-office/shin/`, with its specs `spec-uijin-start-entry-points.md` and `synth-workflow-v1-ux.md`) asked for these. What the new chain does with each:
+The Aruji, 2026-10-06: *look at the old synth app and see what input elements, like primary language, we have missed.* The old app (nine steps: Start, Brief, Feedstock, Dossier, Canon, Heritage, Compose, Synthesize, Plugin; archived in the garden it was built in) asked for these. What the new chain does with each:
 
 | Old input | In the new chain | |
 |---|---|---|
@@ -158,19 +158,13 @@ core  agents/bonsai/assets/garden-walk/
         walk.css, walk.js       one stylesheet, one small script
         build.py                writes the ten pages, index.html and pages.json
                                 build.py --check: drift and guards
-site  tools/build-walk-pages.py
-        reads core's rendered pages and pages.json, writes
-          sites/bon-sai-garden/app/src/pages/walk/**        (Astro, no site header)
-          sites/bon-sai-garden/app/src/styles/walk.css      (core's, without the base tokens)
-          sites/bon-sai-garden/app/public/walk/walk.js
-        --check: drift, and core's base tokens against the site's tokens.css
 ```
 
-The master is core's rendered HTML. The Astro side is **generated and never edited**; the generator refuses when core's base colours disagree with the site's `tokens.css` (light and dark both).
+The master is the rendered HTML here. Any page built from it elsewhere is **generated and never edited**.
 
 **Guards, each watched to fail:** our word on a page before the turn (and *witness* on any page but 04); an eight-character hex string (the public Teams page refuses them; fingerprints on these pages are shown as *short public fingerprint*, never as characters); `fetch`, storage or a `<form>` in `walk.js` or `walk-early.js`; base-token drift in either direction.
 
-**Not published.** The site pages are in the source and in the build, carry `noindex`, and are **not in `worker/allowlist.txt`**, so no deploy ships them. Adding `/walk/` to the allowlist is the publish decision, and it is the Aruji's. The standing Triu rule holds: nothing here carries Triu material.
+**Not published.** These pages are not on a public site yet; publishing them is the Aruji's decision. Nothing here carries private material of any garden.
 
 ## What is example, what is blocked, what is a guess
 

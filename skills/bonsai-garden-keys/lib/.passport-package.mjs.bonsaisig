@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M6YQCJ9EK1C1M7MEVHFYVQJF",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-11-09T01:18:39Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/lib/passport-package.mjs",
+  "file-hash": "8e4f4faeddf502ebb335bae25fdd3f09ab2657f452f4d3ce7b688680c68fc4a11ada265a1192b76cfb3ce82301b6f0ae2569fb9f2318973b2fcfd2d0675ab04d",
+  "signature": "jGQROcH89b492tw/Arh3kaC5hkGgGyd9cvHDop34upeSnn6pJNe5B31hIDWmPcznXtmHo+pMSXEoGIYdycKOBQ=="
+}

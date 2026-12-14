@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-24
-# updated: 2026-11-03
+# updated: 2026-12-10
 # ---
 """package.py — one logical builder. Core holds the capability; the pot says what to package.
 
@@ -117,6 +117,33 @@ non executables", and the package is checked against a public key published in t
   it holds no slot, so no gate keeps one empty. Anything on the stage that is code (a code
   suffix, an executable bit, a #! line, a script in markup) refuses, and so does a body that keeps its own
   references/integrity.md. Core's verify-manifest.mjs, set beside core's signer, checks the stage before it ships.
+
+THE PASSPORT (spec-passport.md 0.2.3 §5, Mori-shin's P14; batch 5 of the passport build, 2026-11-09)
+  A body's identity/passport.json ships (byte for byte, its seal beside it, in the manifest: the kin's own file). What it holds decides what else travels, and the builder reads none of it
+  itself: it asks core's PLANNER (skills/bonsai-garden-keys/bin/passport-plan.mjs, over the reader and the host's endedExits), as a child process, and does what the plan says.
+    no passport, or none that is open   P5 as before: the garden's list in (planted garden), and one line that the package carries the whole list
+    an open exit, home form             identity/garden-vouch.json (the vouch item alone, in the manifest) and NEVER the list; the vouch package needs no list at all
+    an open exit, origin form (§2.3)    neither: no vouch, no list
+    text-only                           neither (no verifier travels to read a vouch); the exit rides inside passport.json
+  "Open" is an exit that no entry names and that no valid end note ends. A passport the reader refuses, another kin's (`slug`: passport.slug is the slug of the body that holds the file),
+  or two open exits that do not name one vouch (`ambiguous`) is refused, and nothing is written. THE PLANNER CANNOT FAIL OPEN: no node, a non-zero exit, an empty or non-JSON answer, an
+  answer without the contract's fields or with a type that is not, or no answer inside PASSPORT_PLAN_TIMEOUT refuses the build (fail, don't fall back): a planner that crashed and read as
+  "nothing travels" would put the whole list into a package that travels. The last gate, after the includes, is `list-travels`: a travelling package (vouch or origin form) that holds
+  the garden's list, under any name or none, is refused. PASSPORT_NODE / PASSPORT_PLAN / PASSPORT_PLAN_TIMEOUT are one-line constants, replaced in a hidden copy by the tests; they are
+  not an environment variable, a flag or a list option, so nothing a stranger can set makes the builder skip the planner.
+  A PLUGIN IS ONE PACKAGE (M5, Mori-shin's R-green of batch 5): each unit is staged and gated on its own, so when ANY unit travels the `list-travels` scan runs again over the WHOLE plugin
+  stage (every unit, and the plugin's own files), by name and by bytes, and refuses naming the file, the unit that holds it and who travels: a kin with an open exit beside a sibling of
+  the same garden (built as P5, the garden's list in) would otherwise leave in one archive with the list.
+  A GATE-EXCEPTED FILE THAT NAMES ANOTHER KIN (the named-exception row; T2): the gate's named exception lets a body carry `memory/initial/`, and the exit tool reads only the one suitcase the exit names, so
+  in a package that leaves with an open exit a file there that names another kin of the garden (slug, name, kanji, fingerprint, fp8) is refused, naming the file and the word.
+  THE SEALING KEY IS THE VOUCH'S KIN (batch 5b, §5.2): a vouch package whose seal is made with any key but the vouch's kin is refused, naming both fingerprints. The key compared is the one the
+  build SIGNS WITH (what seal_as_owner returns), not the roster's word for the kin: the first is what the home gardener's pin and the wake read, the second can agree while the seal is made
+  with another key.
+  S2, NO OTHER KEY OF THE LIST RIDES (batch 5b): after `list-travels`, a travelling package is searched for any key of the pot's list but the three the vouch carries (the kin's, the root's, the
+  gardener's), in the plain encodings (raw bytes, hex in both cases, base64, base64url), in any file's content or name and in any archive (zip, tar, gzip, bzip2, xz, and a tar in any of them, found
+  by magic, four levels deep, one budget of inflated bytes for the package, a bound on members, nothing extracted to disk): `key-travels`. What cannot be opened (a format the builder knows and does not open,
+  an archive that is encrypted, truncated, corrupt or past a bound) is refused `archive-unread`, never skipped. Over a plugin the same search runs on the whole stage, the plugin's own units' keys allowed.
+  It stops carelessness and accident; a list deliberately hidden or encrypted is the home gardener's reading of the suitcase (spec-passport §9).
 
 A TEXT-ONLY PACKAGE THAT CARRIES ITS OWN KEY, AND ITS CARD (2.23.0; the gardener, 2026-10-29, after Claude Code's auto mode kept
 refusing the wake check and Raven's review for Jack found the key download adds revocation and no authenticity: go offline, no
@@ -243,11 +270,15 @@ from __future__ import annotations
 import argparse
 import ast
 import atexit
+import base64
+import bz2
 import datetime as _dt
+import gzip
 import hashlib
 import importlib.util
 import io
 import json
+import lzma
 import os
 import re
 import shutil
@@ -257,6 +288,7 @@ import sys
 import tarfile
 import tempfile
 import zipfile
+from collections.abc import Iterable
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -505,6 +537,13 @@ GARDEN_JSON = "garden.json"
 ATTESTATION = "garden-attestation.json"  # in the pot's root, where `attest` writes it
 BUNDLE_ENVELOPE = "identity/garden-attestation.json"  # in the package
 BUNDLE_KEYS = SIGN_DIR / "lib" / "bundle-keys.mjs"  # core's own copy asks the question: never the staged one
+# the passport (batch 5): its place in the body and in the package, core's planner, and the seams the tests replace in a hidden copy
+PASSPORT_FILE = "identity/passport.json"
+PASSPORT_VOUCH = "identity/garden-vouch.json"  # in the package: the vouch item of an open exit (home form), alone
+PASSPORT_PLAN = CORE / "skills" / "bonsai-garden-keys" / "bin" / "passport-plan.mjs"  # core's own copy: never the staged one
+PASSPORT_NODE = "node"
+PASSPORT_PLAN_TIMEOUT = 60
+WHOLE_LIST_LINE = "this package carries your garden's whole key list; do not hand it to another garden"
 # what a text-only package's row keeps: the kin's public identity, for a stranger's room (the gardener, 2026-10-26: "I'd
 # rather have a clean build"). Sponsor, cohort, shintai, path, status and every note are the roster's own bookkeeping
 PUBLIC_ROW = (
@@ -1195,8 +1234,12 @@ class PackageList:
 GATE_TEST_MODE = ("BONSAI_GATE_TEST_MASTER_SALT", "BONSAI_GATE_BIN")
 
 
-def _node(args: list[str], env_root: Path | None, cwd: Path | None = None) -> tuple[int, str]:
+def _node(
+    args: list[str], env_root: Path | None, cwd: Path | None = None, extra_env: dict[str, str] | None = None
+) -> tuple[int, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("BONSAI_")}
+    if extra_env:
+        env.update(extra_env)
     if all(os.environ.get(k) for k in GATE_TEST_MODE):
         env.update({k: os.environ[k] for k in GATE_TEST_MODE})
     if env_root is not None:
@@ -1209,14 +1252,68 @@ def _node(args: list[str], env_root: Path | None, cwd: Path | None = None) -> tu
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
+def identity_home(pl: PackageList | None, slug: str, prefer: Path) -> Path | None:
+    """The root whose identity bundle holds `slug`'s public key (2.24.8). Signer and newborn can live in different
+    repositories, and the Node verifier reads a signer's key from the one root given. So a seal is asked of the signer's
+    own home: `prefer` (the unit's root) when the identity is there, else the first registry the list names whose row for
+    `slug` places a `<path>/identity/<slug>-public-key.bin`. The registry decides where; no key is copied, linked or
+    guessed. None when no named registry places a key: the verifier is then asked at `prefer` and refuses
+    `unknown-signer`, which is the true answer. With no list (a gate asked by the garden alone) the one other root is the
+    core checkout this builder sits in."""
+
+    def holds(root: Path) -> bool:
+        reg = root / "agents" / "registry.json"
+        if not reg.is_file():
+            return False
+        try:
+            data = json.loads(reg.read_text(encoding="utf-8"))["agents"]
+        except Exception:
+            return False
+        row = next((a for a in (data.values() if isinstance(data, dict) else data) if a.get("slug") == slug), None)
+        rel = row.get("path") if row else None
+        if not isinstance(rel, str) or not rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
+            rel = f"agents/{slug}"
+        return (root / rel / "identity" / f"{slug}-public-key.bin").is_file()
+
+    if holds(prefer):
+        return prefer
+    others = [pl.roots[r] for r in (pl.data.get("registries") or list(pl.roots)) if r in pl.roots] if pl else [CORE]
+    return next((o for o in others if holds(o)), None)
+
+
+def key_home_env(stage: Path, keys: str, root: Path | None, pl: PackageList | None = None) -> dict[str, str]:
+    """`BONSAI_KEY_HOME` for the package's own check (2.24.8): when the manifest's signer (the custodian of a newborn's,
+    else the owner) keeps its identity in another root than the roster's `root`, the root that holds it; else nothing, and
+    the check reads the key from $BONSAI_GARDEN as it always did."""
+    if keys != "garden" or root is None:
+        return {}
+    try:
+        m = json.loads((stage / "MANIFEST.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    signer = m.get("custodian") or m.get("owner")
+    home = identity_home(pl, signer, root) if isinstance(signer, str) else None
+    return {"BONSAI_KEY_HOME": str(home)} if home and home.resolve() != root.resolve() else {}
+
+
 def verify_seal(
     path: Path, form: str, keys: str, root: Path, pl: PackageList, owner: str | None = None, who: str = "owner"
 ) -> str:
     """Core's verifier, then the registry: 'ok' or the reason. `form` is 'sidecar' or 'embedded'.
-    In garden mode the signer's key comes from `root`; in published mode the site answers. `who` names what `owner` is
-    to the file in the refusal: the owner, or a newborn's guardian (Mori-shin's nit of 2026-10-27)."""
+    In garden mode the signer's key comes from the signer's own home (`identity_home`: `root` when its identity is
+    there, else the registry root that places it, 2.24.8); in published mode the site answers. `who` names what `owner`
+    is to the file in the refusal: the owner, or a newborn's guardian (Mori-shin's nit of 2026-10-27)."""
     verb = "verify-sidecar" if form == "sidecar" else "verify"
-    rc, out = _node([str(SIGN_CLI), verb, "--file", str(path), "--keys", keys], root if keys == "garden" else None)
+    home = root
+    if keys == "garden" and form == "sidecar":
+        side = _sidecar_of(path)
+        try:
+            signer = json.loads(side.read_text(encoding="utf-8")).get("signer") if side else None
+        except Exception:
+            signer = None
+        if isinstance(signer, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]*", signer):
+            home = identity_home(pl, signer, root) or root
+    rc, out = _node([str(SIGN_CLI), verb, "--file", str(path), "--keys", keys], home if keys == "garden" else None)
     first = out.splitlines()[0] if out else "no output"
     if rc != 0 or not first.startswith("ok"):
         return " ".join(first.split())
@@ -1528,10 +1625,15 @@ def stage_unit(u: Unit, stage: Path, pl: PackageList, keys: str, review: bool, c
                 f"{u.name}: a text-only body carries code: {', '.join(extra[:8])} (what it tells a kin to run cannot travel in "
                 f"a package that runs nothing but its own check, {CHECK_SCRIPT})"
             )
+    travels = False
     if u.kind == "body":
+        plan = _passport_plan(u)  # asked before anything is staged; a refusal writes nothing
+        travels = bool(plan and plan["travels"])
         _stage_body(u, stage, pl)
         _stage_greeting_kit(u, stage, pl, text)
-        if not text:
+        if travels:
+            _stage_passport_travel(u, stage, plan, text)  # the vouch (home form, coded) or nothing; NEVER the list
+        elif not text:
             list_keys = _stage_attestation(u, stage, pl, sealer)
         if every:
             if (stage / every[0]).exists():
@@ -1592,6 +1694,11 @@ def stage_unit(u: Unit, stage: Path, pl: PackageList, keys: str, review: bool, c
                 _cp(side, (stage / dest).parent / side.name)
         else:
             raise Refused(f"{u.name}: include {ref} is not there")
+    if travels:
+        _refuse_list_travels(u, stage, pl)  # the last gate: after the includes, nothing else can put the list in
+        _refuse_key_travels(u, stage, pl)  # S2: nor one key of it alone, in any encoding, in any file or archive (list-travels keeps its word for the whole list, found first)
+    if travels:
+        _refuse_other_kin_in_initial_memory(u, stage, pl)  # the gate's named exception admits a folder the exit tool never reads whole: no other kin of the garden rides in it
 
     # what the package needs to check itself
     if ((stage / INTEGRITY_DIR).exists() and not (text and shipped)) or (stage / "agents" / "registry.json").exists():
@@ -1823,6 +1930,13 @@ def stage_unit(u: Unit, stage: Path, pl: PackageList, keys: str, review: bool, c
                 f"{u.name}: sealed with {fp[:8]}, and {BUNDLE_ENVELOPE} does not list that key: a package whose own garden's list "
                 f"does not name the hand that sealed it could not wake from it"
             )
+        if travels and plan["form"] == "home" and not text:  # spec-passport §5.2: the seal's key is the vouch's KIN, read from the call that signs, not from the roster
+            kin_fp = ((plan["vouch"].get("body") or {}).get("kin") or {}).get("fingerprint")
+            if fp != kin_fp:
+                raise Refused(
+                    f"{u.name}: the vouch's kin is {kin_fp}, and this package is sealed with {fp} (the sealing key): a vouch package is sealed with the vouch's kin, the key the home gardener's pin "
+                    f"and the wake read (spec-passport §5.2), so this vouch would name a hand that did not seal the package, and it could not wake; nothing is written"
+                )
         manifest = _manifest(stage, u.name, u.owner, version, build_id, u.kind, custodian=nb)
         seal_as_owner(manifest, sealer, pl, sign_root, f"{u.name}/MANIFEST.json", keys, u.root, seal_role)
     # the manifest is a version the package presents as its own: held to the stamp once it is written (2.21.0)
@@ -1834,7 +1948,7 @@ def stage_unit(u: Unit, stage: Path, pl: PackageList, keys: str, review: bool, c
     r = (
         core_wake_check(stage, keys, u.root, newborn=bool(nb))
         if text
-        else _wake_check(stage, keys, u.root, unsealed=pl.unsealed, newborn=bool(nb))
+        else _wake_check(stage, keys, u.root, unsealed=pl.unsealed, newborn=bool(nb), pl=pl)
     )
     if r is not None:
         raise Refused(f"{u.name}: the package's own integrity check says: {r}")
@@ -1853,6 +1967,7 @@ def stage_unit(u: Unit, stage: Path, pl: PackageList, keys: str, review: bool, c
         "sealed_by": fp[:8],
         "manifest": hashlib.sha256(manifest.read_bytes()).hexdigest()[:8],
         "pending": [pending] if pending else [],
+        "travels": travels,  # an open exit: the plugin builder reads it (M5), for a plugin is one package and the gate must see the whole archive
     }
 
 
@@ -1989,6 +2104,8 @@ def _stage_body(u: Unit, stage: Path, pl: PackageList) -> None:
         for f in keep:
             if f.is_file():
                 _cp_sealed(f, stage / "identity" / f.name)
+        if (src / PASSPORT_FILE).is_file():  # the kin's own file (a shared body's passport is not carried, and nothing plans it)
+            _cp_sealed(src / PASSPORT_FILE, stage / PASSPORT_FILE)
     for sub_slug, sub_src in _shared_bodies(pl, u.root_name, slug):
         _copy_body_part(sub_src, stage / sub_src.relative_to(src), sub_slug)
     # agent-owned tooling (spec §scripts/): the tracked tree ships, so what SKILL.md tells an installed kin to run is
@@ -2125,6 +2242,449 @@ def _today() -> str:
     return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d")
 
 
+def _plan_contract(plan: object) -> str | None:
+    """Why an answer is not the contract's (spec-passport batch 5): None when it is. Types are held, not only names: a null where a boolean is wanted is a refusal."""
+    if not isinstance(plan, dict):
+        return "its answer is not a JSON object"
+    want = {
+        "ok": (bool,),
+        "problems": (list,),
+        "travels": (bool, type(None)),
+        "form": (str, type(None)),
+        "vouch": (dict, type(None)),
+        "vouchText": (str, type(None)),
+        "vouchHash": (str, type(None)),
+        "exit": (list,),
+        "ended": (list,),
+    }
+    for k, types in want.items():
+        if k not in plan:
+            return f"its answer lacks `{k}`"
+        if not isinstance(plan[k], types) or (types == (bool,) and not isinstance(plan[k], bool)):
+            return f"its `{k}` is a {type(plan[k]).__name__}"
+    if plan["ok"]:
+        if not isinstance(plan["travels"], bool):
+            return "it says ok and does not say whether anything travels"
+        if plan["travels"] and plan["form"] not in ("home", "origin"):
+            return f"it says something travels in the form {plan['form']!r}"
+        if not plan["travels"] and (plan["form"] or plan["vouch"] or plan["exit"]):
+            return "it says nothing travels, and names a form, a vouch or an exit"
+        if plan["form"] == "home" and not (plan["vouch"] and plan["vouchText"] and plan["vouchHash"]):
+            return "it says the home form and gives no vouch"
+        if plan["form"] == "origin" and (plan["vouch"] or plan["vouchText"] or plan["vouchHash"]):
+            return "it says the origin form and gives a vouch"
+    else:
+        if not plan["problems"] or not all(isinstance(x, dict) and isinstance(x.get("reason"), str) for x in plan["problems"]):
+            return "it says not ok and names no reason"
+    return None
+
+
+def _passport_plan(u: Unit) -> dict | None:
+    """What core's planner says of this body's passport: None when the body holds none (no planner is asked, no node is needed: the common case).
+
+    The planner reads core's copy of the body's own file (the source, never the staged one). THE BUILDER CANNOT FAIL OPEN: the planner missing, crashed, silent, not JSON,
+    answering outside the contract or not answering in time REFUSES the build, because a planner that failed and read as "no passport" would put the garden's whole list into a
+    package that travels. A plan that is not ok (the reader's reasons, `slug`, `ambiguous`) refuses too, with its reasons, and writes nothing."""
+    f = u.src / PASSPORT_FILE
+    if not f.is_file():
+        return None
+    if not _tracked(f):
+        raise Refused(f"{u.name}: {PASSPORT_FILE} is not committed; a passport ships only as committed")
+
+    def failed(why: str) -> "Refused":
+        return Refused(
+            f"{u.name}: the passport planner failed ({why}); a planner that fails is not 'no passport', and the garden's list does not go "
+            f"into a package on its word: nothing is written"
+        )
+
+    env = {k: v for k, v in os.environ.items() if not k.startswith("BONSAI_")}
+    try:
+        r = subprocess.run(
+            [PASSPORT_NODE, str(PASSPORT_PLAN), "--passport", str(f), "--slug", u.name],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=PASSPORT_PLAN_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired:
+        raise failed(f"no answer in {PASSPORT_PLAN_TIMEOUT} s") from None
+    except OSError as e:
+        raise failed(f"cannot run {PASSPORT_NODE}: {e.strerror or e}") from None
+    if r.returncode != 0:
+        first = next((x for x in (r.stderr or "").splitlines() if x.strip()), "")
+        raise failed(f"exit {r.returncode}{': ' + first.strip()[:160] if first else ''}")
+    try:
+        plan = json.loads(r.stdout)
+    except ValueError:
+        raise failed("its answer is not JSON") from None
+    bad = _plan_contract(plan)
+    if bad:
+        raise failed(bad)
+    if not plan["ok"]:
+        why = "; ".join(f"{x.get('reason')}: {x.get('detail')}" for x in plan["problems"][:4])
+        raise Refused(f"{u.name}: {PASSPORT_FILE} is refused: {why}; a package builder refuses a passport the reader refuses (spec-passport §5.1), and nothing is written")
+    return plan
+
+
+def _stage_passport_travel(u: Unit, stage: Path, plan: dict, text: bool) -> None:
+    """An exit is open: the package leaves with the kin, so the vouch rides (home form, a coded package) or nothing does (origin form; text-only, which carries no verifier to read a vouch).
+    The garden's list is NEVER staged here. The vouch file is the item alone, in the manifest and so under the owner's seal; it has no sidecar of its own, as garden-attestation.json has none."""
+    if plan["form"] == "home" and not text:
+        dst = stage / PASSPORT_VOUCH
+        if dst.exists():
+            raise Refused(f"{u.name}: the source already has {PASSPORT_VOUCH}; the builder will not overwrite it")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_text(plan["vouchText"], encoding="utf-8")
+        print(f"  · {u.name}: {PASSPORT_VOUCH} (vouch {plan['vouchHash'][:12]}), and no key list: an exit is open")
+    else:
+        why = "the origin form" if plan["form"] == "origin" else "a text-only package carries no verifier to read a vouch"
+        print(f"  · {u.name}: an exit is open ({why}): no vouch and no key list; the exit rides inside {PASSPORT_FILE}")
+
+
+# ── S2 (spec-passport §5.2, batch 5b): no other key of the garden's list rides, in any encoding, in any file or archive of a package that travels ──────────────────────────────────────────────
+# The vouch carries three keys: the kin's, the root's, the gardener's. The garden's list holds more (the guardian's, every other shin's), and a package that leaves with an open exit carries none of those: not the
+# list (list-travels, by name and by bytes), and not one key of it alone, however it is written (key-travels). The search is for the PLAIN encodings: the 32 hex digits of a fingerprint and the 32 bytes of a public
+# key, each as raw bytes, hex (both cases), base64 and base64url (padded or not). It stops carelessness and accident; a list deliberately hidden or encrypted, or in a format the builder does not open, is the home
+# gardener's reading of the suitcase (Mori-shin, 5b: the limit is said where a stranger reads it, §9). An ARCHIVE in the package is opened and searched, and what cannot be opened is refused (archive-unread: its
+# content is unknown), never skipped:
+#   opened   zip, tar (plain), gzip, bzip2, xz (the standard library's), and a tar inside any of those; found by MAGIC, never by extension;
+#   refused  zstd, 7z, rar, lz4 and the other formats the builder knows and does not open;
+#   bounded  ARCHIVE_DEPTH levels (a tar.gz is one), ONE budget of inflated bytes for the whole package, counted as the bytes are read and never from a header's number, and ARCHIVE_MEMBERS members in all.
+# Nothing is extracted to disk: a member is read as a stream and its name is only text to search, so a member called `../../x` writes nothing anywhere; a link member is read as a name, never followed.
+# The numbers: the largest real package built so far is the bon-sai-team plugin, 32.1 MiB as the archive it ships; the budget is four times that, 128 MiB inflated for the whole package; a legitimate package
+# carries a handful of archives at most, so 10,000 members is far above any real one.
+ARCHIVE_DEPTH = 4
+ARCHIVE_BUDGET = 128 * 1024 * 1024
+ARCHIVE_MEMBERS = 10_000
+_ARCHIVE_CHUNK = 1 << 20
+_UNOPENED = (  # known, and not opened: unknown is unread
+    (b"\x28\xb5\x2f\xfd", "zstd"),
+    (b"7z\xbc\xaf\x27\x1c", "7z"),
+    (b"Rar!\x1a\x07", "rar"),
+    (b"\x04\x22\x4d\x18", "lz4"),
+    (b"LZIP", "lzip"),
+    (b"\x89LZO\x00\r\n\x1a\n", "lzop"),
+    (b"!<arch>\n", "ar"),
+    (b"070701", "cpio"),
+    (b"070702", "cpio"),
+    (b"MSCF\x00\x00\x00\x00", "cab"),
+)
+_BZIP2 = re.compile(rb"BZh[1-9](?:1AY&SY|\x17rE8P\x90)")
+
+
+class _Unread(Exception):
+    """An archive the search cannot open, or has no budget left to open: its content is unknown (archive-unread)."""
+
+
+def _archive_kind(data: bytes) -> str | None:
+    """What an archive is, by its MAGIC (never by its name): zip, gzip, bzip2, xz, tar, `unopened:<format>` for a format that is known and not opened, else None. Strong magics only: the kin's own
+    32-byte public key sits in a package as a binary file, and a two-byte magic would take one in 65,536 of them for a gzip."""
+    for magic, name in _UNOPENED:
+        if data.startswith(magic):
+            return f"unopened:{name}"
+    if data.startswith((b"PK\x03\x04", b"PK\x05\x06")):
+        return "zip"
+    if data.startswith(b"\x1f\x8b\x08"):
+        return "gzip"
+    if _BZIP2.match(data):
+        return "bzip2"
+    if data.startswith(b"\xfd7zXZ\x00"):
+        return "xz"
+    if data[257:262] == b"ustar":
+        return "tar"
+    return None
+
+
+class _KeySearch:
+    """One search over one package: the needles, the budget and the member count are the package's, shared by every file and every archive in it."""
+
+    def __init__(self, needles: list[tuple[str, str, bytes, bool]]):
+        self.needles = needles  # (role, encoding, bytes, case-insensitive)
+        self.budget = ARCHIVE_BUDGET
+        self.members = 0
+
+    def hit(self, data: bytes) -> tuple[str, str] | None:
+        low = None
+        for role, enc, needle, ci in self.needles:
+            if ci:
+                low = data.lower() if low is None else low
+                if needle in low:
+                    return role, enc
+            elif needle in data:
+                return role, enc
+        return None
+
+    def _count(self, n: int, where: str) -> None:
+        self.members += n
+        if self.members > ARCHIVE_MEMBERS:
+            raise _Unread(f"{where} brings the archives of this package past {ARCHIVE_MEMBERS:,} members")
+
+    def _read(self, fh, where: str) -> bytes:
+        """A member or a stream, read whole in chunks, every byte counted against the package's budget as it is inflated."""
+        out = bytearray()
+        while True:
+            chunk = fh.read(_ARCHIVE_CHUNK)
+            if not chunk:
+                return bytes(out)
+            self.budget -= len(chunk)
+            if self.budget < 0:
+                raise _Unread(f"{where} inflates past the budget of {ARCHIVE_BUDGET:,} bytes for a whole package (counted as it is read, not as an archive's header says)")
+            out += chunk
+
+    def scan(self, data: bytes, where: str, level: int = 0) -> tuple[str, str, str] | None:
+        """(role, encoding, where) of the first key found in `data` or in anything inside it, else None. `level` is how many archives deep `data` is (a file of the package is 0)."""
+        found = self.hit(data)
+        if found:
+            return (*found, where)
+        kind = _archive_kind(data)
+        if kind is None:
+            return None
+        if kind.startswith("unopened:"):
+            raise _Unread(f"{where} is {kind.split(':', 1)[1]}, a format the builder does not open")
+        if level >= ARCHIVE_DEPTH:
+            raise _Unread(f"{where} is an archive nested deeper than {ARCHIVE_DEPTH} levels")
+        try:
+            return self._open(kind, data, where, level + 1)
+        except _Unread:
+            raise
+        except Exception as e:  # encrypted, truncated, a bad checksum, not what its magic says, a compression method the standard library lacks
+            raise _Unread(f"{where} cannot be opened ({type(e).__name__}: {str(e)[:100]})") from None
+
+    def _open(self, kind: str, data: bytes, where: str, level: int) -> tuple[str, str, str] | None:
+        buf = io.BytesIO(data)
+        if kind == "zip":
+            with zipfile.ZipFile(buf) as z:
+                infos = z.infolist()
+                self._count(len(infos), where)
+                for zi in infos:  # a zip's names sit in the archive's own bytes, uncompressed, and the search of those bytes has read them
+                    at = f"{where}!{zi.filename}"
+                    if zi.is_dir():
+                        continue
+                    with z.open(zi) as fh:
+                        member = self._read(fh, at)
+                    found = self.scan(member, at, level)
+                    if found:
+                        return found
+            return None
+        if kind == "tar":
+            return self._tar(buf, where, level)
+        with (gzip.GzipFile(fileobj=buf) if kind == "gzip" else bz2.BZ2File(buf) if kind == "bzip2" else lzma.LZMAFile(buf)) as fh:
+            inner = self._read(fh, where)
+        if _archive_kind(inner) == "tar":  # a tarball is one level, not two
+            return self._tar(io.BytesIO(inner), where, level)
+        return self.scan(inner, where, level)
+
+    def _tar(self, buf: io.BytesIO, where: str, level: int) -> tuple[str, str, str] | None:
+        with tarfile.open(fileobj=buf, mode="r:") as tf:
+            for m in tf:
+                self._count(1, where)
+                at = f"{where}!{m.name}"
+                for text in (m.name, m.linkname):  # a tarball's names are compressed with it, so they are read here; a link is read as a name and never followed
+                    named = self.hit(text.encode("utf-8", "replace"))
+                    if named:
+                        return (*named, at)
+                if m.isreg():
+                    fh = tf.extractfile(m)
+                    found = self.scan(self._read(fh, at), at, level) if fh is not None else None
+                    if found:
+                        return found
+        return None
+
+
+def _key_needles(entries: list[tuple[str, str, str]]) -> list[tuple[str, str, bytes, bool]]:
+    """For each (role, fingerprint hex, public key base64): the fingerprint's 16 bytes and the public key's 32, each as raw bytes, hex (both cases: searched in lower case), base64 and base64url (unpadded:
+    the padded form begins with it). The fp8 is not searched: 32 bits will match by chance in hex text, and the full fingerprint is enough."""
+    out: list[tuple[str, str, bytes, bool]] = []
+
+    def encodings(role: str, what: str, raw: bytes) -> None:
+        out.append((role, f"the {what}, raw bytes", raw, False))
+        out.append((role, f"the {what}, hex", raw.hex().encode(), True))
+        out.append((role, f"the {what}, base64", base64.b64encode(raw).rstrip(b"="), False))
+        out.append((role, f"the {what}, base64url", base64.urlsafe_b64encode(raw).rstrip(b"="), False))
+
+    for role, fp, pk in entries:
+        try:
+            encodings(role, "fingerprint", bytes.fromhex(fp))
+        except ValueError:
+            out.append((role, "the fingerprint as written", fp.lower().encode(), True))
+        try:
+            encodings(role, "public key", base64.b64decode(pk, validate=True))
+        except ValueError:
+            out.append((role, "the public key as written", pk.encode(), False))
+    return out
+
+
+def _other_keys(pl: PackageList, root_name: str, keep: set[str], who: str) -> list[tuple[str, str, str]]:
+    """Every key of the pot's list for `root_name` but the three a vouch carries (the kin's, with a shared body's, in `keep`; the root's and the gardener's, read from the list itself): (role, fingerprint, public key).
+    No list in the root means nothing to protect (the origin's own garden has none, and a planted garden that holds none builds its vouch package without one, decision 5); a list that is there and cannot be
+    read REFUSES: a search that cannot be made is not a pass."""
+    root = pl.roots.get(root_name)
+    lst = (root / ATTESTATION) if root is not None else None
+    if lst is None or not lst.is_file():
+        return []
+    try:
+        body = json.loads(lst.read_text(encoding="utf-8"))["body"]
+        entries = [
+            ("the root's key", body["garden"]["root-fingerprint"], body["garden"]["root-public-key"]),
+            ("the guardian's key", body["guardian"]["fingerprint"], body["guardian"]["public-key"]),
+            ("the gardener's key", body["gardener"]["fingerprint"], body["gardener"]["public-key"]),
+            *((f"a shin's key (shin[{i}])", e["fingerprint"], e["public-key"]) for i, e in enumerate(body["shin"])),
+        ]
+        if not all(isinstance(x, str) for e in entries for x in e):
+            raise TypeError("a key entry is not text")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        raise Refused(f"{who}: {lst} cannot be read for its keys ({type(e).__name__}: {str(e)[:80]}): the search for them cannot be made, and a package that cannot be searched does not leave with an open exit; nothing is written") from None
+    allowed = {entries[0][1].lower(), entries[2][1].lower()} | keep
+    return [e for e in entries if e[1].lower() not in allowed]
+
+
+def _search_for_keys(who: str, stage: Path, pl: PackageList, root_names: Iterable[str], slugs: Iterable[str], plugin: str | None = None) -> None:
+    """The S2 gate, for a unit's stage and for a plugin's whole stage (one scan, so the two cannot read it differently): key-travels when a key of the list but the three is found, archive-unread when
+    an archive cannot be read or is past a bound. Both refuse, naming the file (and the member inside an archive) and the key's role, never the key."""
+    seen: dict[tuple[str, str], tuple[str, str, str]] = {}
+    for rn in dict.fromkeys(root_names):
+        keep = {a["fingerprint"].lower() for a in pl.registry(rn) if a.get("slug") in set(slugs) and isinstance(a.get("fingerprint"), str)}
+        for e in _other_keys(pl, rn, keep, who):
+            seen.setdefault((e[0], e[1].lower()), e)
+    if not seen:
+        return
+    search = _KeySearch(_key_needles(list(seen.values())))
+    leave = "this plugin leaves" if plugin else "this package leaves"
+    try:
+        for f in sorted(stage.rglob("*")):
+            if not f.is_file() or f.is_symlink():
+                continue
+            rel = f.relative_to(stage).as_posix()
+            named = search.hit(rel.encode("utf-8", "replace"))
+            found = (*named, rel) if named else search.scan(f.read_bytes(), rel)
+            if found:
+                role, enc, at = found
+                raise Refused(
+                    f"{who}: key-travels: {at} holds {role} ({enc}), and {leave} with an open exit: it carries the vouch's three keys (the kin's, the root's, the gardener's), "
+                    f"never another of the garden's list, in any encoding (spec-passport §5.2); nothing is written"
+                )
+    except _Unread as e:
+        raise Refused(
+            f"{who}: archive-unread: {e}; the file is an archive the builder cannot open, so its content is unknown, and {leave} with an open exit: a package is the whole archive, "
+            f"and the search for the garden's other keys cannot be made (spec-passport §5.2); nothing is written"
+        ) from None
+
+
+def _refuse_key_travels(u: Unit, stage: Path, pl: PackageList) -> None:
+    """S2 on a unit's stage (after the includes, beside list-travels): the kin's own keys are the kin's and their shared bodies'."""
+    _search_for_keys(u.name, stage, pl, (u.root_name,), [u.name, *(s for s, _ in _shared_bodies(pl, u.root_name, u.name))])
+
+
+def _refuse_key_travels_plugin(name: str, travellers: list[Unit], units: list[Unit], stage: Path, pl: PackageList, head_name: str) -> None:
+    """S2 on a plugin's whole stage, run when any unit travels (a package is the whole archive). The keys allowed are the three of the vouch and those of the plugin's OWN units (and their shared bodies): a plugin is a team the
+    gardener's list chose, and a sibling's identity and seals ride in it as they do (BP17c); the leak is a key of the list that is no unit of this archive, in a unit's file or in the plugin's own files."""
+    slugs = [x for t in units for x in (t.name, *(s for s, _ in _shared_bodies(pl, t.root_name, t.name)))]
+    _search_for_keys(name, stage, pl, [head_name, *(x.root_name for x in units)], slugs, plugin=name)
+
+
+def _list_in(stage: Path, pl: PackageList, root_names: Iterable[str]) -> str | None:
+    """The first file of `stage` (its path inside it) that is a garden's key list, or None. By its NAME anywhere (a file called garden-attestation…), and by its BYTES under any name
+    (the pot's own file of any root named, byte for byte). One scan, for a unit's stage and for a plugin's whole stage (M5), so the two cannot read it differently."""
+    lists = []
+    for rn in dict.fromkeys(root_names):
+        root = pl.roots.get(rn)
+        mine = (root / ATTESTATION) if root is not None else None
+        if mine is not None and mine.is_file():
+            lists.append(mine.read_bytes())
+    for f in sorted(stage.rglob("*")):
+        if not f.is_file():
+            continue
+        if "garden-attestation" in f.name or any(f.stat().st_size == len(d) and f.read_bytes() == d for d in lists):
+            return f.relative_to(stage).as_posix()
+    return None
+
+
+def _refuse_list_travels(u: Unit, stage: Path, pl: PackageList) -> None:
+    """spec-passport §5.2: a package that would hold the vouch (or no key at all) AND the garden's list is refused `list-travels`. The last gate, after the includes: the list is
+    found by its name anywhere in the package, and by its bytes under any name (the pot's own file, byte for byte)."""
+    rel = _list_in(stage, pl, (u.root_name,))
+    if rel is not None:
+        raise Refused(
+            f"{u.name}: list-travels: {rel} is the garden's key list, and this package leaves with an open exit: it carries the vouch (or, in the origin form, nothing), "
+            f"never the list (spec-passport §5.2)"
+        )
+
+
+def _refuse_list_travels_plugin(name: str, travellers: list[Unit], units: list[Unit], stage: Path, pl: PackageList, head_name: str) -> None:
+    """spec-passport §5.2, M5 (Mori-shin's R-green of batch 5): a package is the WHOLE ARCHIVE. A plugin is many units, each staged on its own, so the unit gate alone would build a kin with
+    an open exit as a vouch package and that kin's sibling of the same garden as P5, the sibling's list in the same archive: the archive would travel with the list. When ANY unit travels, the
+    same scan runs over the whole plugin stage (every unit, and the plugin's own files), and a list anywhere in it refuses the build, naming the file, the unit that holds it, and who travels.
+    The lists it knows are those of every root a unit comes from AND the plugin's own head root (A3, her second read): the plugin's own files come from there, and its list, copied under another
+    name among them, is a list that travels."""
+    rel = _list_in(stage, pl, [head_name, *(x.root_name for x in units)])
+    if rel is None:
+        return
+    parts = Path(rel).parts
+    holder = parts[1] if len(parts) > 2 and parts[0] == "skills" else None
+    who = ", ".join(t.name for t in travellers)
+    where = f"held by the unit {holder}" if holder else "among the plugin's own files"
+    raise Refused(
+        f"{name}: list-travels: {rel} is the garden's key list ({where}), and this plugin leaves with an open exit "
+        f"({who}): the traveller carries the vouch (or, in the origin form, nothing), never the list, and a package is the whole archive, so no unit beside it may hold the list either "
+        f"(spec-passport §5.2). Build {who} on its own, not inside a plugin"
+    )
+
+
+# The product's own names (A1, Mori-shin's second read of batch 5): "Bonsai Garden", "Bonsai-Garden", the site bon-sai.garden. They name the whole, not the guardian, and a kin's initial memory says them
+# as a matter of course. They are taken out (a space in their place) before the search; a bare "Bonsai" still names the guardian and is looked for.
+# A6 (Mori-shin's close of batch 5): the name strip is the product's OWN name and nothing after it. What follows `bonsai-garden-` stays in the text and is searched like any word, so `-core`, `-pot`, `-site` and `-runtime`
+# read as nothing, and a suffix that is a kin's word is read as that kin (`bonsai-garden-bonsai`, `bonsai-garden-core-tasai`; a repository may be named for a kin, `bonsai-garden-<slug>`:
+# a text that names it names the kin, and the kin cuts it in one edit). The gap between "Bonsai" and "Garden" is spaces or ONE line break at most, so a hard-wrapped product name is still the product's name and a
+# paragraph break is not (`Bonsai`, a blank line, `Garden` hid the guardian). No list of the repositories: a list is a second master of the repository set (the layers file and the repo registry hold it).
+_PRODUCT_NAMES = re.compile(r"bonsai(?:[ \t]+|[ \t]*\n[ \t]*|-)garden|bon-sai\.garden", re.I)
+# A6: the edge of a name is a Latin letter, a digit, an underscore or an accented letter, and nothing else. In Python `\w` is Unicode, so kana and kanji are word characters: with `\w` for the edge a Latin name stuck to
+# Japanese text (`Tasaiの教え`, `先生Tasai`) had an edge that blocked it, a false yes in the guard whose only job is to stop one. The ranges are À-Ö, Ø-ö, ø-ɏ (Latin-1 Supplement, Latin Extended-A and -B, IPA's first block) and Ḁ-ỿ (Latin Extended Additional).
+_WORD_EDGE = "[0-9A-Za-z_À-ÖØ-öø-ɏḀ-ỿ]"
+
+
+def _refuse_other_kin_in_initial_memory(u: Unit, stage: Path, pl: PackageList) -> None:
+    """spec-passport §4 and T2, on the builder's side (the named-exception row). The gate's NAMED exception lets a body carry `memory/initial/`; the exit tool
+    reads and hashes only the one suitcase the exit names (T9 refuses a suitcase that names another kin), so any other file of that folder rode as it was: the body's own gate exception
+    admitted it in a build that is not the suitcase. In a package that LEAVES with an open exit, a file there that names another kin of the garden (their slug, name, kanji, fingerprint or
+    fp8, as a word, not inside a longer one) is REFUSED, naming the file and the word. Refused rather than left out: what a kin carries across is the kin's to cut, not the builder's to edit
+    behind them. A package that stays home asks nothing of the folder (the garden's own people may be named in it). Not 'another kin': the kin's own words, and their shared bodies'; the
+    GARDENER (a registry row of `type: gardener`: a person, and the home gardener is named in the exit and reads the whole suitcase, §4); the product's own names (_PRODUCT_NAMES, the product's
+    name only, A6). The word edge is the Latin letters, the digits, the underscore and the accented ranges (_WORD_EDGE, A6): an accented letter is part of a word, and a kana or a kanji is not, so a
+    name stuck to Japanese text is found. A slug under three characters is never searched (a one-letter slug is a folder, `home/<slug>/`, and an abbreviation such as "w/" for "with"); a NAME under three characters
+    is, as the registry spells it, in that case, as a whole word (Mori-shin: a one-letter name standing alone as a word names that kin); that kin's fingerprint, fp8 and kanji are searched as for any other."""
+    mem = stage / "memory" / "initial"
+    if not mem.is_dir():
+        return
+    mine = {u.name} | {s for s, _ in _shared_bodies(pl, u.root_name, u.name)}
+    words: list[tuple[str, str, "re.Pattern[str]"]] = []
+    for a in pl.registry(u.root_name):
+        slug = a.get("slug")
+        if not slug or slug in mine:
+            continue
+        if a.get("type") == "gardener":
+            continue
+        for label in ("slug", "name", "kanji", "fingerprint", "fp8"):
+            val = a.get(label)
+            if not isinstance(val, str) or not val:
+                continue
+            short = label in ("slug", "name") and len(val) < 3
+            if short and label == "slug":
+                continue
+            edge = ("", "") if label == "kanji" else (f"(?<!{_WORD_EDGE})", f"(?!{_WORD_EDGE})")
+            words.append((slug, label, re.compile(edge[0] + re.escape(val) + edge[1], 0 if short else re.I)))
+    for f in sorted(mem.rglob("*")):
+        if not f.is_file():
+            continue
+        text = _PRODUCT_NAMES.sub(" ", f.read_text(encoding="utf-8", errors="replace"))
+        for slug, label, pat in words:
+            hit = pat.search(text)
+            if hit:
+                raise Refused(
+                    f"{u.name}: {f.relative_to(stage).as_posix()} names another kin of the garden ({slug}: their {label}, {hit.group(0)!r}), and this package leaves with an open exit: nothing of any "
+                    f"other kin travels (spec-passport T2; §4). Cut the file to what is the kin's own, or take it out of memory/initial/"
+                )
+
+
 def _stage_attestation(u: Unit, stage: Path, pl: PackageList, sealer: str) -> list[str] | None:
     """identity/garden-attestation.json: a planted garden's latest key list, the pot's file byte for byte (B10-66, spec §11).
 
@@ -2168,6 +2728,7 @@ def _stage_attestation(u: Unit, stage: Path, pl: PackageList, sealer: str) -> li
     seq, ends = said.get("sequence"), said.get("expires")
     end = "no end date" if not ends else f"ends {ends}" + (f" (lapsed {ends})" if ends < _today() else "")
     print(f"  · {u.name}: {BUNDLE_ENVELOPE} sequence {seq}, {end}")
+    print(f"  ! {u.name}: {WHOLE_LIST_LINE}")
     return list(said.get("keys") or [])
 
 
@@ -2407,14 +2968,24 @@ def _manifest(
 
 
 def _wake_check(
-    stage: Path, keys: str, root: Path, script: Path | None = None, unsealed: bool = False, newborn: bool = False
+    stage: Path,
+    keys: str,
+    root: Path,
+    script: Path | None = None,
+    unsealed: bool = False,
+    newborn: bool = False,
+    pl: PackageList | None = None,
 ) -> str | None:
     """None when the package's own check answers as it must, else what it said. Sealed, an owner's: ok. A newborn's,
     held by its guardian: guardian-ok, and nothing else (the gardener, 2026-10-25; an owner build never takes it, and a
     newborn build never takes ok: each word by name, never a prefix). Unsealed: UNSEALED with every file matching, exit
     1 (the integrity line stops on it); an ok there would mean an unsealed package passes."""
     script = script or stage / INTEGRITY_DIR / VERIFY_MANIFEST.name
-    rc, out = _node([str(script), "--dir", str(stage), "--keys", keys], root if keys == "garden" else None)
+    rc, out = _node(
+        [str(script), "--dir", str(stage), "--keys", keys],
+        root if keys == "garden" else None,
+        extra_env=key_home_env(stage, keys, root, pl),
+    )
     first = (out.splitlines() or ["no output"])[0]
     word = (first.split() or [""])[0]
     if unsealed:
@@ -3314,8 +3885,8 @@ def run_page_blocks(stage: Path, name: str) -> str | None:
     return None
 
 
-def _gate(args: list[str]) -> tuple[bool, str]:
-    r = subprocess.run([sys.executable, *args], capture_output=True, text=True)
+def _gate(args: list[str], extra_env: dict[str, str] | None = None) -> tuple[bool, str]:
+    r = subprocess.run([sys.executable, *args], capture_output=True, text=True, env={**os.environ, **(extra_env or {})})
     return r.returncode == 0, (r.stdout + r.stderr).rstrip()
 
 
@@ -3374,7 +3945,8 @@ def package_unit(u: Unit, out: Path, pl: PackageList, keys: str, review: bool) -
     ok, msg = _gate(
         [str(SKILL_GATE), "--packaged", str(stage), "--keys", keys]
         + (["--garden", str(u.root)] if keys == "garden" else [])
-        + (["--unsealed"] if pl.unsealed else [])
+        + (["--unsealed"] if pl.unsealed else []),
+        key_home_env(stage, keys, u.root, pl),  # the gate is told where the signer's key lives (2.24.8)
     )
     if not ok:
         raise Refused(f"{u.name}: skill gate FAIL\n{msg}")
@@ -3532,6 +4104,13 @@ def package_plugin(spec: dict, out: Path, pl: PackageList, keys: str, review: bo
                 raise Refused(f"{name}: skills/{u.name}: shintai gate FAIL\n{msg}")
         _within_file_ceiling(f"{name}: skills/{u.name}", stage / "skills" / u.name)
         summaries.append(s)
+    # M5: a plugin is ONE package. Each unit passed the last gate on its own stage; when any unit travels (an open exit), the gate runs again over the WHOLE plugin stage, so a sibling's list
+    # (a body of the same garden, built as P5 beside it) cannot ride in the archive that leaves with the vouch
+    head_name = cfg.get("root") or next(iter(pl.roots))  # where the plugin's own files and its owner come from
+    travellers = [x for x, sm in zip(units, summaries) if sm.get("travels")]
+    if travellers:
+        _refuse_list_travels_plugin(name, travellers, units, stage, pl, head_name)
+        _refuse_key_travels_plugin(name, travellers, units, stage, pl, head_name)  # S2 over the whole archive: a sibling's key is a key of the list that travels
     for problem in licence_plugin_findings(name, cfg, stage):
         raise Refused(problem)
     # 2.24.5: the plugin's own root names no other version of its line (a README that said v1.5.0 for four releases)
@@ -3542,7 +4121,7 @@ def package_plugin(spec: dict, out: Path, pl: PackageList, keys: str, review: bo
             + "; ".join(plugin_findings)
             + f" (the version is plugin.json's, one number: name none in a README, or the plugin's own; {cfg['plugin-json']})"
         )
-    head_root = pl.roots[cfg.get("root") or next(iter(pl.roots))]
+    head_root = pl.roots[head_name]
     top = _repo_top(head_root)
     build_id = f"{pj.get('version', '0.0.0')}-{_dt.datetime.now(_dt.timezone.utc).strftime('%Y%m%dT%H%MZ')}"
     source = f"{top.name}@{_git(top, 'rev-parse', '--short', 'HEAD')}" + (

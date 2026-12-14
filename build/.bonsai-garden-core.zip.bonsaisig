@@ -4,9 +4,9 @@
   "signer": "tasai",
   "role": "owner",
   "fingerprint": "008016198a47d99e0eda6b533a56cde3",
-  "timestamp": "2026-11-07T13:17:47Z",
+  "timestamp": "2026-12-14T08:40:43Z",
   "algorithm": "ed25519+blake2b512",
   "target": "build/bonsai-garden-core.zip",
-  "file-hash": "d576ebf6cf0d968856f560274a77f990b1de935c13484c260fec183dc1793233a16e5142c3c2c95d140566416846885acb4d7d60c4574858e1b5660ead3fa931",
-  "signature": "DQxFETeN3OYQWRUnuS0NZBLS3Zq8X8Ox9P5S4vsMcCr4ShNhMJ5nd1t0hauJxOwMNFPE7hxx8Lo9BONfL/QYDQ=="
+  "file-hash": "f7e51cace22be7244d3239a52fafa913c65bb54dbcad5bdffbeb9d12c26a3e2398b5fbe10048f0f6e89e2d232ea29baba9bae3feefeb2e3517ca1480ad1f1b33",
+  "signature": "wMNHYuAK7yv1lR8M1uNfp3byUvoD6P1TPIRSqdzcuvczBPonwRGdYVzU010ekPthodfGqDJwS+MLfq8wweqpBA=="
 }

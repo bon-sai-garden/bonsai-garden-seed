@@ -37,6 +37,17 @@ const KEYCHAIN_ACCOUNT = 'bonsai-master-salt';
 const KEYCHAIN_SERVICE = 'Bonsai Garden Master Salt';
 
 async function getMasterSaltHex() {
+  // Gate-only custody (the gardener's ruling, 2026-11-11; the custody spec of 2026-11-12): the master-salt item is read by
+  // bonsai-gate alone. This direct `security -w` road is reachable only through sign-service's logged BONSAI_SIGN_VIA_GATE=0
+  // opt-out (test fixtures). It refuses to run anywhere else, so a stray caller fails LOUD instead of raising a Keychain
+  // dialog. Once the item is pinned to the Developer-ID gate this road is refused by the Keychain itself; the opt-out and
+  // this reader retire together.
+  if (process.env.BONSAI_SIGN_VIA_GATE !== '0') {
+    throw new Error(
+      'refusing to read the master salt from the Keychain directly: bonsai-gate is its only reader. ' +
+        'Sign through the gate (the default); BONSAI_SIGN_VIA_GATE=0 is a logged, test-fixtures-only opt-out.',
+    );
+  }
   try {
     return execSync(`security find-generic-password -a ${KEYCHAIN_ACCOUNT} -s "${KEYCHAIN_SERVICE}" -w`, {
       encoding: 'utf8',

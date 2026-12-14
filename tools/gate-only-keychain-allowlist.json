@@ -1,0 +1,6 @@
+{
+  "_note": "Core's own allowlist for check-gate-only-keychain.py, proposed 2026-11-12 (the script lives in the workshop, one allowlist file per repo beside the repo). Keys are paths relative to this repo. Entry kinds (the custody ruling, 2026-11-12): `debt YYYY-MM-DD: reason` (the guard FAILS once the date passes) or `out-of-scope: reason` (no date).",
+  "skills/bonsai-garden-sign/custody/macos-keychain.mjs": "debt 2026-12-31: the direct `security -w` master-salt read; reachable only through the logged BONSAI_SIGN_VIA_GATE=0 opt-out and refuses otherwise; retire with the opt-out by 2026-12-31",
+  "skills/bonsai-garden-keys/lib/custody.mjs": "out-of-scope: not the workshop's master-salt item: a tenant garden's own per-garden item (account <garden>/master-salt); tenant custody is out of scope for gate-only for now (the custody ruling, 2026-11-12)",
+  "skills/bonsai-garden-keys/test-keys.mjs": "out-of-scope: test of the tenant garden's own per-garden item (same reason as lib/custody.mjs)"
+}

@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M6YB14G10SPPRQGEVWNP8QM5",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-13T08:39:28Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/fixtures-passport-enter.mjs",
+  "file-hash": "0f62f9ca4588340689aefe0f9423188706e98e066a67ea6bdb36a60a756db4e14d584c6a1402ccd4a3af7cbcb9a1d7bc524c8acad9fa2beb1b1da160f4656830",
+  "signature": "PFGGYv0/7b7C9Hvp3TGNbuiMQAD1120oN02KrueBlNCOV+yI509EM+vxuw6YGgGevKuMO1CMzHzgUuzYeA7aDg=="
+}
