@@ -607,8 +607,9 @@ def main():
     # a long name without the field still fails rather than passing on a guessed prefix. Bits
     # past n were never chosen: they are not decoded, shown or compared.
     n = reg.get("fp-attests", len(chars))
-    if not isinstance(n, int) or isinstance(n, bool) or not 2 <= n <= len(chars):
-        raise Refused(f"fp-attests {n!r} for {a.slug} is not a whole number from 2 to {len(chars)}")
+    # one is a real number: `keys.mjs identity --fp-attests 1` is the way past a capped signing search (2026-12-08)
+    if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= len(chars):
+        raise Refused(f"fp-attests {n!r} for {a.slug} is not a whole number from 1 to {len(chars)}")
     attested, name_only = "".join(chars[:n]), "".join(chars[n:])
     owed = "fp-attests" not in reg and len(chars) > 2
     # A name longer than two characters with no `fp-attests` fails closed, and it must not decode past

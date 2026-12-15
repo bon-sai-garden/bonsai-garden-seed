@@ -4,9 +4,9 @@
   "signer": "bonsai",
   "role": "owner",
   "fingerprint": "028019b7c448884c64b6332f5d7609c0",
-  "timestamp": "2026-10-20T17:19:54Z",
+  "timestamp": "2026-12-14T07:26:00Z",
   "algorithm": "ed25519+blake2b512",
   "target": "agents/bonsai/patterns.md",
-  "file-hash": "92a6e9edb2c80cecea471b3f830b8d8e71ee231c71d4f036fcacebbe807eb5d0ddd6cad5b8f3f708e1033b1cc21687f076220f0ccff3f571118a071a0dbc3be6",
-  "signature": "SVlo0NtDJWAunMyu9P8BvmGTgrf+3WZiKLoSpq6HFUb4iGBpSGnF5vRHDqBTnZjnuaIEgSCZupPjg4VvRBmODQ=="
+  "file-hash": "bcb7d01a2528403b95ac41602fc2f7506e4cd03296a83db2cf0b17bc08c31fcac7530210ec8bab691ac02bdb5e16f12bb2b39cb4d172871e800ea8e0fbd81c79",
+  "signature": "4ilgKlmQtLcLqEX9SrGH+65TKs1ZYVdPA+0iRp8BhZEWIkVpFwyWY1asgFyXxOXr6Zs99OjRvR0NhMEkKj21Bg=="
 }

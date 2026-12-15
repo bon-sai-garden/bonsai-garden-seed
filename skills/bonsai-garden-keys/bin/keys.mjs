@@ -131,6 +131,7 @@ const usage = (m) => new Exit(64, m);
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/;
 const NAME_RE = /^[a-z][a-z0-9-]{1,30}$/;
 const BOOL = new Set([
+  'no-guardian',
   'lab-preview',
   'passphrase-stdin',
   'check',
@@ -162,6 +163,7 @@ const KNOWN = new Set([
   'upgrade',
   'bonsai-entry',
   'keys',
+  'no-guardian',
   'lab-preview',
   'passphrase-stdin',
   'check',
@@ -225,6 +227,7 @@ const USAGE = `keys.mjs — the gardener's keys (spec-gardeners-keys.md), verbs 
   derive   <slug> --pot <dir>                       public key and fingerprint into the pot's identity layout
   derive   --all --pot <dir>                        the root and every locked entity, custody opened once
   seed     --pot <dir> --bonsai-entry <file>         the pot's agents/registry.json, in order, once the origin vouches
+           [--no-guardian]                           a garden with no guardian: no ID, no key and no row for the slot
   verify   --keys pot --pot <dir> --file <path>     a seal against the pot's own registry
   attest   --pot <dir> (--until <YYYY-MM-DD> | --no-end-date)
                                                     the call home: one envelope, no names, signed by the root, the guardian and every
@@ -1345,6 +1348,11 @@ async function cmdSeed(ctx) {
   const g = garden(ctx);
   needRoot(g);
   if (!g.namespace) throw refuse('this garden has no namespace yet: run namespace first');
+  // a garden may have no guardian (planting runbook 6.1). The choice is said, never inferred: a registry is written once, so a
+  // forgotten `identity` must not become a garden without one
+  const alone = !!ctx.f['no-guardian'];
+  if (alone && (readLocks(ctx.pot).agents['bonsai-shin'] || keyOnFile(ctx.pot, 'bonsai-shin')))
+    throw refuse('--no-guardian, but bonsai-shin already has an ID or a key in this pot; nothing written');
   if (!ctx.f['bonsai-entry'])
     throw refuse("Bonsai's seed entry is an input, the origin garden's published key: --bonsai-entry <file>");
   let be;
@@ -1373,7 +1381,10 @@ async function cmdSeed(ctx) {
   const tier = g['custody-tier'];
   const entry = (slug, type, extra = {}) => {
     const salt = slug === g.name ? rootSalt(g.garden) : locks.agents[slug]?.signing_salt;
-    if (!salt) throw refuse(`${slug} has no signing salt in this pot: run identity ${slug} first`);
+    if (!salt)
+      throw refuse(
+        `${slug} has no signing salt in this pot: run identity ${slug} first${slug === 'bonsai-shin' ? ' (or, for a garden with no guardian, seed --no-guardian)' : ''}`,
+      );
     const on = keyOnFile(ctx.pot, slug);
     if (!on) throw refuse(`no key on file for ${slug}: run derive ${slug} first`);
     const k = keyOf(hex, salt);
@@ -1401,7 +1412,7 @@ async function cmdSeed(ctx) {
       'fp-attests': be['fp-attests'] ?? 2,
       vouched,
     },
-    entry('bonsai-shin', 'shin', { parent: 'bonsai' }),
+    ...(alone ? [] : [entry('bonsai-shin', 'shin', { parent: 'bonsai' })]),
     ...shinsOf(g).map((s) => entry(s, 'shin')),
   ];
   // The gardener's ruling, 2026-10-11 ("option 2"): a garden keeps ONE registry, in the origin's shape; the key fields
@@ -1569,6 +1580,10 @@ function bonsaiOf(reg) {
 }
 
 function attestationBody(ctx, g, reg, locks, over) {
+  if (!(reg?.agents || []).some((a) => a.slug === GUARDIAN))
+    throw refuse(
+      "this garden has no guardian, and the key list that calls home is signed by one (spec §10): there is no call home for this garden yet; nothing written",
+    );
   const parent = bonsaiOf(reg);
   const salts = [[g.name, rootSalt(g.garden), g['root-public-key'], g['root-fingerprint']]];
   const entity = (slug) => {
@@ -2759,7 +2774,9 @@ async function cmdStatus(ctx) {
   const locks = readLocks(pot);
   const reg = readJson(P.registry(pot));
   const shins = shinsOf(g);
-  const slugs = [g.name, g.gardener, 'bonsai-shin', ...shins];
+  // a seeded registry without the slot is a garden with no guardian: nothing waits for one
+  const alone = !!reg && !(reg.agents || []).some((a) => a.slug === GUARDIAN);
+  const slugs = [g.name, g.gardener, ...(alone ? [] : [GUARDIAN]), ...shins];
   const derived = slugs.filter((s) => keyOnFile(pot, s));
   const steps = [
     ['id', true, `${g.garden} · ${g.name}`],
@@ -2774,7 +2791,7 @@ async function cmdStatus(ctx) {
     ['namespace', !!g.namespace, g.namespace ? g.namespace.kanji : 'none'],
     [
       'identity',
-      [g.gardener, ...shins].every((s) => locks.agents[s]) && !!locks.agents['bonsai-shin'],
+      [g.gardener, ...shins].every((s) => locks.agents[s]) && (alone || !!locks.agents[GUARDIAN]),
       Object.entries(locks.agents)
         .map(([s, e]) => `${s} ${e.identity_kanji}`)
         .join(', ') || 'none',

@@ -43,9 +43,12 @@ import { keyOf, keyOnFile, readJson, writeJson, today } from './garden.mjs';
 const CORE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 export const PASSPORT_FORMAT = 'bonsai-garden-passport/1';
 export const CERT_FORMAT = 'bonsai-garden-certificate/1';
+// a checkout keeps the codex at agents/shared/; the core plugin carries the same file at shared/, because a harness
+// reads a plugin's agents/ folder as subagent definitions (2026-12-08)
+const CODEX = [path.join(CORE, 'agents', 'shared', 'codex.md'), path.join(CORE, 'shared', 'codex.md')];
 export const DOCS = {
   covenant: { rel: 'lore/covenant.md', template: path.join(CORE, 'lore', 'human-covenant.md') },
-  codex: { rel: 'lore/codex.md', template: path.join(CORE, 'agents', 'shared', 'codex.md') },
+  codex: { rel: 'lore/codex.md', template: CODEX.find((f) => fs.existsSync(f)) ?? CODEX[0] },
 };
 export const ROLES = ['sponsor', 'agentic-teammate'];
 

@@ -18,6 +18,8 @@
     "tools/check-shintai-conformance.py": "core:tools/check-shintai-conformance.py",
     "tools/verify-many.mjs": "core:tools/verify-many.mjs",
     "tools/credit.py": "core:tools/credit.py",
+    "lore/human-covenant.md": "core:lore/human-covenant.md",
+    "shared/codex.md": "core:agents/shared/codex.md",
     "LICENSE": "core:LICENSE",
     "LICENSE-CC-BY-SA-4.0": "core:LICENSE-CC-BY-SA-4.0",
     "LICENSING.md": "core:LICENSING.md",

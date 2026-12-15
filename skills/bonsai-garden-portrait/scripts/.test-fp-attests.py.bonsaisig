@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M9BWM49KWT8WG48AK6M073JT",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-09T07:04:38Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-portrait/scripts/test-fp-attests.py",
+  "file-hash": "abc6197a41d8019c93d9a25814dc7436c5d8780cdc6054ff353c2ef6c60aa167546f6bcc5f7c801e417f9ca9d1db55d945e499d35fc3707083ab13de885bb819",
+  "signature": "DiZW4eI7q2ssiQXfoJl/KoylwzUK/C58sYrdfLHbrjk7slrONcHErrAUuNpvwnG+RdqtLGX+gloOmQOl3YvtAw=="
+}
