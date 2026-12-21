@@ -260,11 +260,12 @@ test('a ledger passport changed while its seal is checked is refused', async (t)
 });
 
 // ── the lineage an arrival brought: the parent's attestation in the ledger ──
-// accepted only when its seal verifies under the published keys, by the row's parent as owner, and it is, with its seal,
+// accepted only when its seal verifies under the published keys, as owner, by the parent the package's own record names, and it is, with its seal,
 // byte for byte the package's own identity/bunshin-attestation.md; not identical is a finding, never a waiver
 const LIN = 'ledger/passports/incoming/visitor/lineage/attestation.md';
 const LIN_SEAL = 'ledger/passports/incoming/visitor/lineage/.attestation.md.bonsaisig';
-const ATT = '---\ntitle: the bunshin attestation of visitor\n---\nelder vouches for visitor.\n';
+const attBody = (block) => `---\ntitle: the bunshin attestation of visitor\n---\nelder vouches for visitor.\n\n\`\`\`\nbunshin-attestation:\n${block}\n\`\`\`\n`;
+const ATT = attBody(`  parent: elder\n  parent_fingerprint: ${'a'.repeat(32)}\n  child: visitor\n  child_fingerprint: ${'b'.repeat(32)}`);
 const ATT_SEAL = '{"format":"bonsaisig/2","signer":"elder","role":"owner"}';
 const parentOk = async () => ({ status: 'ok', meta: { signer: 'elder', role: 'owner', fingerprint: 'a'.repeat(32) } });
 function lineageFixture(t, { ledger = ATT, ledgerSeal = ATT_SEAL, pkg = ATT, pkgSeal = ATT_SEAL } = {}) {
@@ -294,7 +295,7 @@ test("an arrival's attestation in the ledger is its own row's, by path; nothing 
 test("the attestation passes when it and its seal are the package's, in the index, sealed by the parent under the published keys", async (t) => {
   const f = lineageFixture(t);
   const r = await checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk });
-  assert.match(r.line, /^lineage ledger\/passports\/incoming\/visitor\/lineage\/attestation\.md [0-9a-f]{8} · the package's attestation, sealed by elder$/);
+  assert.match(r.line, /^lineage ledger\/passports\/incoming\/visitor\/lineage\/attestation\.md [0-9a-f]{8} · the package's attestation, sealed by elder, the parent the package names$/);
 });
 
 test('an attestation that is not byte for byte the package\'s, or whose seal is not, is a finding', async (t) => {
@@ -320,12 +321,99 @@ test('a seal by another signer, as custodian, unknown to the published keys, or 
   await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: async () => { throw new Error('offline'); } }), /offline/);
 });
 
-test('a row that names no parent has no one whose attestation this could be', async (t) => {
+// Mori-shin's option 2 (2026-12-21): the parent is the verified package's own record, which the arriving kin's seal binds,
+// never the row's word alone and never the attestation's seal alone; a row that names one must agree, a null row is fine
+test('a row that names no parent takes the parent from the package, and says so', async (t) => {
   const f = lineageFixture(t);
-  delete f.entry.parent;
+  f.entry.parent = null;
+  const r = await checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk });
+  assert.match(r.line, /sealed by elder, the parent the package names$/);
+});
+
+test("a row that names another parent than the package's is refused", async (t) => {
+  const f = lineageFixture(t);
+  f.entry.parent = 'someone';
+  await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }), /names someone, and the package names elder/);
+  const g = lineageFixture(t);
+  g.entry.parent = 'elder + other';
+  await assert.rejects(checkCarriedLineage(g.pot, g.entry, g.verified, { verifySeal: parentOk }), /names elder \+ other, and the package names elder/);
+  const h = lineageFixture(t);
+  h.entry.parent = null;
+  h.entry.parents = ['elder', 'other'];
+  await assert.rejects(checkCarriedLineage(h.pot, h.entry, h.verified, { verifySeal: parentOk }), /names elder, other, and the package names elder/);
+});
+
+test('a row parent in any shape but a name or a list of names is refused, never read as none', async (t) => {
+  for (const [k, v] of [['parents', 'someone'], ['parent', ['someone']], ['parent', { name: 'someone' }], ['parents', { a: 'someone' }],
+    ['parent', 7], ['parents', ['elder', 7]]]) {
+    const f = lineageFixture(t);
+    f.entry.parent = null;
+    f.entry[k] = v;
+    await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }), /names its parent in a shape/, JSON.stringify({ [k]: v }));
+  }
+});
+
+test('a second record in any fence, or a key written twice in any spelling, is refused, never picked', async (t) => {
+  const fp = 'a'.repeat(32);
+  const one = `  parent: elder\n  parent_fingerprint: ${fp}\n  child: visitor`;
+  const second = (fence, header = 'bunshin-attestation:') => `\n${fence}\n${header}\n  parent: other\n  child: visitor\n${fence}\n`;
+  for (const [att, why] of [
+    [ATT + second('~~~'), /two-parent arrival is not taken yet/],
+    [ATT + second('```', 'bunshin-attestation: '), /two-parent arrival is not taken yet/],
+    [ATT + second('```').replace(/\n/g, '\r\n'), /two-parent arrival is not taken yet/],
+    [ATT + second('    ```'), /two-parent arrival is not taken yet/],
+    [ATT + '\nbunshin-attestation:\n  parent: other\n', /two-parent arrival is not taken yet/],
+    [ATT + '\n> ```\n> bunshin-attestation:\n>   parent: other\n>   child: visitor\n> ```\n', /two-parent arrival is not taken yet/],
+    [ATT + second('```').replace(/\n/g, '\r'), /two-parent arrival is not taken yet/],
+    [attBody(`${one}\n  child: someone-else`), /names child more than once/],
+    [attBody(`${one}\n  parent_fingerprint: ${'c'.repeat(32)}`), /names parent_fingerprint more than once/],
+    [attBody(`${one}\n  parent : other`), /two-parent arrival is not taken yet/],
+    [attBody(`${one}\n  "parent": other`), /two-parent arrival is not taken yet/],
+  ]) {
+    const f = lineageFixture(t, { ledger: att, pkg: att });
+    f.entry.parent = null;
+    await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }), why, JSON.stringify(att.slice(-90)));
+  }
+});
+
+test('a record with two bunshin-attestation blocks is refused, never read as the first', async (t) => {
+  const two = ATT + attBody(`  parent: other\n  parent_fingerprint: ${'c'.repeat(32)}\n  child: visitor`).split('---\n').slice(2).join('---\n');
+  const f = lineageFixture(t, { ledger: two, pkg: two });
+  f.entry.parent = null;
+  await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }), /two-parent arrival is not taken yet/);
+});
+
+test('a package whose attestation names no parent, two, or another child is refused', async (t) => {
+  for (const [block, why] of [
+    ['  child: visitor', /names no parent/],
+    ['  parent:\n  child: visitor', /names no parent/],
+    ['  parent: elder + other\n  child: visitor', /two-parent arrival is not taken yet/],
+    ['  parent: elder, other\n  child: visitor', /two-parent arrival is not taken yet/],
+    ['  parents: [elder, other]\n  child: visitor', /two-parent arrival is not taken yet/],
+    ['  parent: elder\n  parent: other\n  child: visitor', /two-parent arrival is not taken yet/],
+    ['  parent: elder\n  parent_fingerprint: FP\n  child: someone-else', /names someone-else as the child, and this row is visitor/],
+    ['  parent: elder\n  parent_fingerprint: FP', /names no child/],
+    ['  parent: elder\n  child: visitor', /names no fingerprint for its parent/],
+    ['  parent: "elder"\n  parent_fingerprint: FP\n  child: visitor', /names a parent that is not one plain slug/],
+    ['  parent: elder # the anchor\n  parent_fingerprint: FP\n  child: visitor', /names a parent that is not one plain slug/],
+  ]) {
+    const att = attBody(block.replace('FP', 'a'.repeat(32)));
+    const f = lineageFixture(t, { ledger: att, pkg: att });
+    f.entry.parent = null;
+    await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }), why, block);
+  }
+  const plain = '---\ntitle: t\n---\nno block here\n';
+  const f = lineageFixture(t, { ledger: plain, pkg: plain });
   await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }), /names no parent/);
-  f.entry.parents = ['elder', 'other'];
-  assert.ok(await checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }));
+});
+
+test("an attestation sealed by another kin the published keys know, or by the parent's name under another key, is refused", async (t) => {
+  const f = lineageFixture(t);
+  f.entry.parent = null;
+  const other = async () => ({ status: 'ok', meta: { signer: 'other', role: 'owner', fingerprint: 'c'.repeat(32) } });
+  await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: other }), /not sealed by elder as owner/);
+  const elsewhere = async () => ({ status: 'ok', meta: { signer: 'elder', role: 'owner', fingerprint: 'c'.repeat(32) } });
+  await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: elsewhere }), /fingerprint c{32}, and the package's record names a{32}/);
 });
 
 test('an attestation not in the index as on disk, or changed while checked, is refused', async (t) => {

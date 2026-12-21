@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-12-16
-# updated: 2026-12-16
+# updated: 2026-12-21
 # copyright: © 2026 Bonsai Garden · bon-sai.garden
 # ---
 """
@@ -54,7 +54,9 @@ import secrets
 import signal
 import stat
 import subprocess
+import io
 import sys
+import zipfile
 import threading
 import time
 from collections import Counter
@@ -810,6 +812,50 @@ def _is_text(b: bytes, name: str = "") -> bool:
     return not name.lower().endswith(BINARY_EXT)
 
 
+ARCHIVE_EXT = (".zip", ".skill", ".plugin")
+
+
+def _texts(b: bytes, name: str, depth: int = 0, unscanned: list | None = None) -> list[tuple[str, bytes]]:
+    """What of a file is text to scan, each with its label. An archive (.zip, .skill, .plugin) is opened and its members
+    scanned, nested ones too, as `archive!member`: its compressed bytes are no text, and reading them as text both misses
+    a key inside and finds ones that are not there (2026-12-21, a userpass hit in a build's deflate stream). An archive
+    that does not open is read as it is (fail closed). What cannot be scanned is put in `unscanned` (label, why) for the
+    caller to say: an archive nested past four levels (a finding that refuses: read raw, its deflate would hide a key)
+    and a member over 16 MiB (counted aloud, as a loose blob over it is skipped). Known limit (Mori-shin's read): a member
+    whose own extension is binary (.png, .bin, .gz, .tgz…) is skipped as a loose file would be, and .gz, .tgz, .jar, .whl
+    and .docx are not opened. One member that fails to read sends the whole archive back to raw: closed, though the
+    members already read are dropped."""
+    if unscanned is None:
+        unscanned = []
+    if name.lower().endswith(ARCHIVE_EXT):
+        if depth >= 4:
+            unscanned.append((name, "nests past four levels of archive: not scanned, refused"))
+            return []
+        try:
+            z = zipfile.ZipFile(io.BytesIO(b))
+            out = []
+            for i in z.infolist():
+                if i.is_dir():
+                    continue
+                if i.file_size > 16 * 1024 * 1024:
+                    unscanned.append((f"{name}!{i.filename}", "over 16 MiB: not scanned"))
+                    continue
+                out += _texts(z.read(i), f"{name}!{i.filename}", depth + 1, unscanned)
+            return out
+        except (zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, NotImplementedError, OSError, EOFError):
+            return [(name, b)]
+    return [(name, b)] if _is_text(b, name) else []
+
+
+def _say_unscanned(unscanned: list) -> int:
+    """Print what could not be scanned; an archive past the depth limit counts as a finding, an oversized member only aloud."""
+    bad = 0
+    for label, why in unscanned:
+        print(f"{label}  unscanned  {why}")
+        bad += why.endswith("refused")
+    return bad
+
+
 def _layers_for(path: str, under: tuple[str, ...]) -> str:
     return NARROW if any(path.startswith(u) or f"/{u}" in path for u in under) else BROAD
 
@@ -828,17 +874,16 @@ def cmd_scan_file(args) -> int:
     rules, key, allow = load_rules(), host_key(), load_allow()
     bad = 0
     for f in args.paths:
-        p = Path(f)
-        b = p.read_bytes()
-        if not _is_text(b, f):
-            continue
-        if p.suffix == ".jsonl":
-            rep = scan_jsonl(b, rules, key)
-            for k, c in rep["counts_by_kind"].items():
-                print(f"{f}  {k} x{c}  lines={rep['changed_line_numbers'][:20]}")
-                bad += c
-        else:
-            bad += _emit(f, scan_lines(b.decode("utf-8", "replace"), rules, key, NARROW), allow)
+        skipped: list = []
+        for label, b in _texts(Path(f).read_bytes(), f, 0, skipped):
+            if label.endswith(".jsonl"):
+                rep = scan_jsonl(b, rules, key)
+                for k, c in rep["counts_by_kind"].items():
+                    print(f"{label}  {k} x{c}  lines={rep['changed_line_numbers'][:20]}")
+                    bad += c
+            else:
+                bad += _emit(label, scan_lines(b.decode("utf-8", "replace"), rules, key, NARROW), allow)
+        bad += _say_unscanned(skipped)
     print(f"scan: {bad} hit(s)", file=sys.stderr)
     return 1 if bad else 0
 
@@ -852,16 +897,18 @@ def cmd_scan_staged(args) -> int:
         if path == RULES_RELPATH:
             continue  # core's own rule table: the one file by full path, never by basename
         blob = _git(args.repo, "show", f":{path}")
-        if not _is_text(blob, path) or len(blob) > 16 * 1024 * 1024:
+        if len(blob) > 16 * 1024 * 1024:
             continue
-        text = blob.decode("utf-8", "replace")
-        if path.endswith(".jsonl"):
-            rep = scan_jsonl(blob, rules, key)
-            for k, c in rep["counts_by_kind"].items():
-                print(f"{path}  {k} x{c}")
-                bad += c
-            continue
-        bad += _emit(path, scan_lines(text, rules, key, _layers_for(path, under)), allow)
+        skipped: list = []
+        for label, b in _texts(blob, path, 0, skipped):
+            if label.endswith(".jsonl"):
+                rep = scan_jsonl(b, rules, key)
+                for k, c in rep["counts_by_kind"].items():
+                    print(f"{label}  {k} x{c}")
+                    bad += c
+                continue
+            bad += _emit(label, scan_lines(b.decode("utf-8", "replace"), rules, key, _layers_for(path, under)), allow)
+        bad += _say_unscanned(skipped)
     print(f"credentials: {bad} hit(s) in the staged files (a value is never printed)", file=sys.stderr)
     return 1 if bad else 0
 

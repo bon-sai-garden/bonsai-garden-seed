@@ -83,7 +83,7 @@ const MUTANTS = [
   M('staging-asks-nothing-of-a-carried-slug', VERBS, "if (!row || (!row.incoming && !row['carried-from'])) return [];", 'return [];', ['PV6']),
   M('a-link-is-never-asked-for-its-stamp', VERBS, "if (!row['carried-from'] && !row.incoming) continue;", 'continue;', ['PV6', 'PV8']),
   M('fill-bodies-stages-a-slug-without-its-records', FILL, 'if (sp.length) throw refuse(', 'if (false) throw refuse(', ['PV8']),
-  M('certificate-verify-does-not-ask-the-links', KEYS, 'for (const x of PV.linkProblems(ctx.pot, reg))', 'for (const x of [])', ['PV8']),
+  M('certificate-verify-does-not-ask-the-links', KEYS, 'for (const x of PV.linkProblems(ctx.pot, reg, { passports }))', 'for (const x of [])', ['PV8']),
   // the binary
   M('check-and-sign-may-be-both-or-neither', KEYS, 'if (checking === signing) throw usage(', 'if (false) throw usage(', ['PV7']),
   M('a-seat-signs-as-the-gardener-at-the-binary', KEYS, '      if (gardenerHand && !term.interactive)\n        throw refuse("the gardener signs by hand', '      if (false)\n        throw refuse("the gardener signs by hand', ['PV7']),

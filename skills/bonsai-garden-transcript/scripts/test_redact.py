@@ -628,6 +628,46 @@ def t_gate_fuji_evasions():
     assert "plus.txt" in r.stdout, "a '++ x' line blinded scan-range"
 
 
+def t_archives_scanned_by_member():
+    """A .skill or .plugin is a zip: its compressed bytes are no text, and reading them as text both misses a key inside and
+    finds keys that are not there (found 2026-12-21: a userpass hit in a build's deflate stream, no member holding one).
+    Every archive is scanned member by member, nested ones too; one that does not open is read as it is (fail closed)."""
+    import io, zipfile
+    repo = mkrepo("archives")
+    g = fake_ghp()
+    def arc(members, method=zipfile.ZIP_DEFLATED):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", method) as z:
+            for n, b in members.items():
+                z.writestr(n, b)
+        return buf.getvalue()
+    for name in ("k.skill", "k.plugin", "k.zip"):
+        (repo / name).write_bytes(arc({"pkg/notes.md": f"K = '{g}'\n" * 3, "pkg/a.png": b"\x89PNG"}))
+    (repo / "nested.plugin").write_bytes(arc({"skills/inner.skill": arc({"inner/x.py": f"K = '{g}'\n"})}))
+    noise = b"".join([b"https:/", b"/us", b"er:", b"pa", b"ss", b"@example.org/x\n"])  # built, so this source holds none
+    (repo / "noise.skill").write_bytes(arc({"pkg/blob.bin": noise * 4}, zipfile.ZIP_STORED))
+    (repo / "broken.skill").write_bytes(f"not a zip at all\nK = '{g}'\n".encode())
+    sh("git", "add", "-A", cwd=repo)
+    r = sh(sys.executable, str(PLANT / "redact.py"), "scan-staged", "--repo", str(repo))
+    out = r.stdout + r.stderr
+    assert r.returncode == 1 and g not in out, "scan-staged: a key inside an archive was missed, or printed"
+    for want in ("k.skill!pkg/notes.md", "k.plugin!pkg/notes.md", "k.zip!pkg/notes.md", "nested.plugin!skills/inner.skill!inner/x.py", "broken.skill:"):
+        assert want in r.stdout, f"scan-staged did not name {want}"
+    assert "noise.skill" not in r.stdout, "scan-staged read an archive's raw bytes as text"
+    # past the depth limit an archive is a loud finding, never skipped: a .zip read raw would hide its key in deflate
+    deep = arc({"in.txt": f"K = '{g}'\n"})
+    for i in range(5):
+        deep = arc({f"l{i}.zip": deep})
+    (repo / "deep.zip").write_bytes(deep)
+    sh("git", "add", "-A", cwd=repo)
+    r = sh(sys.executable, str(PLANT / "redact.py"), "scan-staged", "--repo", str(repo))
+    assert "unscanned" in r.stdout and "nests past" in r.stdout and "deep.zip!" in r.stdout, "an archive past the depth limit was skipped in silence"
+    (repo / "deep.zip").unlink()
+    sh("git", "add", "-A", cwd=repo)
+    r = sh(sys.executable, str(PLANT / "redact.py"), "scan-file", str(repo / "k.skill"), str(repo / "noise.skill"))
+    assert r.returncode == 1 and "k.skill!pkg/notes.md" in r.stdout and "noise.skill" not in r.stdout and g not in r.stdout + r.stderr, "scan-file and archives"
+
+
 def t_gate_broad_vs_narrow():
     repo = mkrepo("broad")
     (repo / "src").mkdir()
@@ -673,7 +713,7 @@ def unmutate(o):
 def main() -> int:
     plain = [t_A_header_in_escaped_json, t_A_cookie_userinfo_query, t_B_named_and_flags, t_C_prefixes_and_pem, t_D_command_results_and_read,
              t_F_entropy_in_command_only, t_walk_decodes_strings, t_tripwire_independent, t_idempotent_and_valid, t_tags, t_corpus_survives, t_fail_closed,
-             t_errors_carry_no_value, t_host_key_modes, t_speed, t_gate_staged_and_range, t_fuji_evasions_masked, t_layer_d_inside_shell_wrappers, t_fuji_false_positives_stay, t_gate_fuji_evasions, t_gate_broad_vs_narrow, t_tampered_rules_refuse_in_cli,
+             t_errors_carry_no_value, t_host_key_modes, t_speed, t_gate_staged_and_range, t_archives_scanned_by_member, t_fuji_evasions_masked, t_layer_d_inside_shell_wrappers, t_fuji_false_positives_stay, t_gate_fuji_evasions, t_gate_broad_vs_narrow, t_tampered_rules_refuse_in_cli,
              t_bounded_pem_tail_split_blocks, t_bounded_pem_tail_with_end_marker, t_bounded_record_budget_fails_closed, t_bounded_oversize_string_masked_whole,
              t_bounded_scan_lines_budget, t_pem_tail_separators_and_linear, t_bounded_first_pass_and_xml, t_sweep_is_incremental_and_bounded]
     failed = 0
@@ -704,7 +744,7 @@ def main() -> int:
                 b = p.read_text(errors="ignore")
             except OSError:
                 continue
-            if p.name in ("x.md", "b.py") or "fuji" in p.parts or "gate" in p.parts or "broad" in p.parts or "sweep-root" in p.parts:
+            if p.name in ("x.md", "b.py") or "fuji" in p.parts or "gate" in p.parts or "broad" in p.parts or "sweep-root" in p.parts or "archives" in p.parts:
                 continue  # the deliberately planted staging files
             leaked += sum(1 for v in PLANTED if v in b)
     if leaked:

@@ -195,18 +195,45 @@ function indexed(pot, rel, what) {
   return onDisk;
 }
 
+/** What a bunshin attestation records of its lineage: the fenced `bunshin-attestation:` block's parent, the parent's
+ * fingerprint and the child. More than one parent (a second block, a `parents:` line, two `parent:` lines, or a value joining two) is
+ * `two`, never a pick; one value that is not a plain slug (quoted, commented) is `malformed`, never cleaned up. */
+export function attestedLineage(bytes) {
+  const text = Buffer.isBuffer(bytes) ? bytes.toString('utf8') : String(bytes);
+  // one record, whatever its fence: every header anywhere in the text counts, not only at a line's start, so a second
+  // record cannot hide behind ~~~, an indent, a blockquote, a list marker, a trailing space, CRLF or a bare CR
+  // (the second and third reads of 0.14.2); each real record holds the word once
+  const headers = (text.match(/bunshin-attestation["']?\s*:/g) ?? []).length;
+  const blocks = [...text.matchAll(/^```[^\n]*\nbunshin-attestation:\n([\s\S]*?)^```/gm)].map((m) => m[1]);
+  const block = blocks[0] ?? '';
+  // a key is counted however it is spelled ("parent", parent :), and read only in its plain form
+  const lines = (k) => block.split('\n').filter((l) => new RegExp(`^\\s*["']?${k}["']?\\s*:`).test(l));
+  const field = (k) => lines(k).map((l) => l.replace(/^[^:]*:/, '').trim());
+  const ps = field('parent');
+  const one = ps.length === 1 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(ps[0]) && /^\s+parent:/.test(lines('parent')[0]) ? ps[0] : null;
+  const two = headers > 1 || blocks.length > 1 || field('parents').length > 0 || ps.length > 1 || (ps.length === 1 && /[+,&]|\sand\s/.test(ps[0]));
+  const once = (k) => (field(k).length > 1 ? `${k} more than once` : null);
+  return {
+    parent: one,
+    two,
+    malformed: !two && ps.length === 1 && ps[0] !== '' && !one,
+    twice: once('child') ?? once('parent_fingerprint'),
+    fingerprint: field('parent_fingerprint').length === 1 ? field('parent_fingerprint')[0] || null : null,
+    child: field('child').length === 1 ? field('child')[0] || null : null,
+  };
+}
+
 /** The parent's attestation an arrival brought, in the host's ledger. It is the parent's
  * word, so it keeps the parent's seal and is never re-sealed by the host; the host's keys do not know that parent. It is
  * taken only when (a) it and its seal are in the index as on disk, (b) both are byte for byte the package's own
  * identity/bunshin-attestation.md and its seal, in the package `verified` already checked under the published keys, and
- * (c) its seal verifies under the PUBLISHED keys, as owner, by the parent the row names. Not identical is a finding,
- * never a waiver. `verifySeal` is an in-process test seam, never a flag. */
+ * (c) its seal verifies under the PUBLISHED keys, as owner, by the one parent the package's own record names, under that
+ * parent's fingerprint where the record gives it; a row that names a parent must name the same one. Not identical is a
+ * finding, never a waiver. `verifySeal` is an in-process test seam, never a flag. */
 export async function checkCarriedLineage(pot, entry, verified, { verifySeal } = {}) {
   pot = path.resolve(pot);
   const rel = `${LEDGER_DIR}/${entry.slug}/lineage/attestation.md`;
   const sealRel = `${LEDGER_DIR}/${entry.slug}/lineage/.attestation.md.bonsaisig`;
-  const parents = [entry.parent, ...(Array.isArray(entry.parents) ? entry.parents : [])].filter((x) => typeof x === 'string' && x);
-  if (!parents.length) throw new Error(`the lineage attestation (${rel}): the row for ${entry.slug} names no parent whose word it could be`);
   const bytes = indexed(pot, rel, 'the lineage attestation');
   const sealBytes = indexed(pot, sealRel, "the lineage attestation's seal");
   const own = verified.files.get('identity/bunshin-attestation.md');
@@ -217,6 +244,28 @@ export async function checkCarriedLineage(pot, entry, verified, { verifySeal } =
     throw new Error(
       `the lineage attestation (${rel}) is not the package's attestation byte for byte, or its seal is not: a finding, not a waiver`,
     );
+  // the parent is the package's own record, which the arriving kin's owner seal on the manifest binds (Mori-shin, option 2)
+  const rec = attestedLineage(own);
+  const where = `the lineage attestation (${rel}): the package's record`;
+  if (rec.two) throw new Error(`${where} names more than one parent: a two-parent arrival is not taken yet`);
+  if (rec.twice) throw new Error(`${where} names ${rec.twice}: never a pick`);
+  if (rec.malformed) throw new Error(`${where} names a parent that is not one plain slug`);
+  if (!rec.parent) throw new Error(`${where} names no parent whose word it could be`);
+  // an arrival's record names its child and its parent's key: the parent's word is about one named child, and a signer
+  // slug is a name, not a key (Mori-shin's read of 0.14.2; every bunshin record in this garden carries both)
+  if (!rec.child) throw new Error(`${where} names no child`);
+  if (!rec.fingerprint) throw new Error(`${where} names no fingerprint for its parent`);
+  if (rec.child !== entry.slug)
+    throw new Error(`${where} names ${rec.child} as the child, and this row is ${entry.slug}`);
+  // a row's `parent` is one name or none, its `parents` a list of names or none; any other shape is refused, never read as none
+  const none = (x) => x === undefined || x === null;
+  const name = (x) => typeof x === 'string' && x !== '';
+  if (!(none(entry.parent) || name(entry.parent)) || !(none(entry.parents) || (Array.isArray(entry.parents) && entry.parents.every(name))))
+    throw new Error(`the lineage attestation (${rel}): the row for ${entry.slug} names its parent in a shape that is not a name or a list of names`);
+  const rowSays = [entry.parent, entry.parents].flat().filter((x) => typeof x === 'string' && x);
+  if (rowSays.length && (rowSays.length !== 1 || rowSays[0] !== rec.parent))
+    throw new Error(`the lineage attestation (${rel}): the row for ${entry.slug} names ${rowSays.join(', ')}, and the package names ${rec.parent}`);
+  const parents = [rec.parent];
   verifySeal ??= (await import(SIGN_VERIFY)).verifySidecarFilePublished;
   let v;
   try {
@@ -231,8 +280,12 @@ export async function checkCarriedLineage(pot, entry, verified, { verifySeal } =
       `the lineage attestation (${rel}) is not sealed by ${parents.join(' or ')} as owner under the published keys ` +
         `(${v?.status ?? 'no answer'}${v?.meta?.signer ? `, signer ${v.meta.signer}${v.meta.role ? ` as ${v.meta.role}` : ''}` : ''}${v?.reason ? `: ${v.reason}` : ''})`,
     );
+  if (v.meta?.fingerprint !== rec.fingerprint)
+    throw new Error(
+      `the lineage attestation (${rel}) is sealed by ${rec.parent} under the fingerprint ${v.meta?.fingerprint ?? 'none'}, and the package's record names ${rec.fingerprint}`,
+    );
   const sha8 = createHash('sha256').update(bytes).digest('hex').slice(0, 8);
-  return { rel, sha8, line: `lineage ${rel} ${sha8} · the package's attestation, sealed by ${v.meta.signer}` };
+  return { rel, sha8, line: `lineage ${rel} ${sha8} · the package's attestation, sealed by ${v.meta.signer}, the parent the package names` };
 }
 
 /** The git index must contain every verified byte, and only regular files in this
