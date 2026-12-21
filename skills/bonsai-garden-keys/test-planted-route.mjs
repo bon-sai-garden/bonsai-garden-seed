@@ -4,7 +4,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-12-07
-// updated: 2026-12-07
+// updated: 2026-12-21
 // ---
 //
 // test-planted-route.mjs: a CLOSED garden is one whose Keychain item trusts its own signing gate and nothing else. Core learns
@@ -608,7 +608,7 @@ const MUTANT_LIST = [
   ['P7 readMaster does not stop by name', KEYS, '  ctx.stopIfClosed(g.garden); // readMaster', '  // readMaster', ['derive, attest, recover export']],
   ['P8 the backends are not wrapped', KEYS, 'if (garden) stopIfClosed(garden); // every backend', '// every backend', ['detect and mint ask the keystore nothing']],
   ['P9 a list that cannot be believed reads as open', KEYS, 'throw refuse(`the closed-garden list cannot be believed', 'return false; throw refuse(`the closed-garden list cannot be believed', ['a list that cannot be believed: refused', 'seal-staged under a list that cannot be believed']],
-  ['P10 the environment\'s opt-outs reach the gate', KEYS, 'const env = gateEnv(process.env);', 'const env = process.env;', ['no opt-out reaches a closed garden']],
+  ['P10 the environment\'s opt-outs reach the gate', KEYS, 'function gateSealer(ctx, g, slug, salt, entry) {\n  const env = gateEnv(process.env);', 'function gateSealer(ctx, g, slug, salt, entry) {\n  const env = process.env;', ['no opt-out reaches a closed garden']],
   ['P11 the owner is not checked', CHECKER, 'if (st.uid !== 0)', 'if (false)', ['that root does not own']],
   ['P12 the write bits are not checked', CHECKER, 'if (st.mode & 0o022)', 'if (false)', ['group-writable or other-writable']],
   ['P13 a link is followed', CHECKER, 'if (st.isSymbolicLink())', 'if (false)', ['a link is refused']],

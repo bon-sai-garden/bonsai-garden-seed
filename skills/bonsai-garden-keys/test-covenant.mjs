@@ -404,6 +404,47 @@ t('the-statement-is-canonical-whatever-key-order-the-file-holds', () => {
   return [checks(w).length === 0, JSON.stringify(checks(w))];
 });
 
+// ── an arrival whose body is a sealed package: the host's accepted passport is read where the host gives it ──
+// the package's own passport is the one that travelled (consent and exit, no certificate of this garden); the accepted one is
+// the ledger's, checked by the caller under the published keys and handed in as `passports` (the gardener's option 1)
+t('an-arrivals-accepted-passport-is-read-where-the-host-gives-it-never-the-package', () => {
+  const w = fresh();
+  certified(w);
+  const acceptedPass = pass(w, 'fixture-shin');
+  putPass(w, 'fixture-shin', { format: acceptedPass.format, slug: 'fixture-shin', certificates: [] });
+  const rel = 'ledger/passports/incoming/fixture-shin/passport.json';
+  const without = C.verify(w.pot, { g: w.g, reg: w.reg });
+  const given = C.verify(w.pot, { g: w.g, reg: w.reg, passports: { 'fixture-shin': { rel, passport: acceptedPass } } });
+  return [
+    without.some((x) => x.check === 'passport' && /no certificate of this garden/.test(x.why)) && given.length === 0,
+    JSON.stringify({ without: without.map((x) => x.why), given: given.map((x) => x.why) }).slice(0, 240),
+  ];
+});
+t('an-accepted-passport-that-did-not-check-is-a-passport-finding-that-names-the-ledger-copy', () => {
+  const w = fresh();
+  certified(w);
+  const rel = 'ledger/passports/incoming/fixture-shin/passport.json';
+  const why = `the accepted passport (${rel}) is not sealed by fixture-shin as owner with the accepted key under the published keys (unknown-signer)`;
+  const c = C.verify(w.pot, { g: w.g, reg: w.reg, passports: { 'fixture-shin': { rel, error: why } } });
+  return [c.length === 1 && c[0].check === 'passport' && c[0].why.includes(rel) && c[0].why.includes('unknown-signer'), JSON.stringify(c).slice(0, 240)];
+});
+t('a-finding-on-an-accepted-passport-names-the-ledger-copy-not-the-package', () => {
+  const w = fresh();
+  certified(w);
+  const acceptedPass = pass(w, 'fixture-shin');
+  acceptedPass.certificates[0].signatures['agentic-teammate'] = acceptedPass.certificates[0].signatures['agentic-teammate'].replace(/^./, (ch) => (ch === 'A' ? 'B' : 'A'));
+  const rel = 'ledger/passports/incoming/fixture-shin/passport.json';
+  const c = C.verify(w.pot, { g: w.g, reg: w.reg, passports: { 'fixture-shin': { rel, passport: acceptedPass } } });
+  return [c.length > 0 && c.every((x) => x.why.startsWith(rel)), JSON.stringify(c).slice(0, 240)];
+});
+
+t('an-accepted-passport-error-that-does-not-name-its-file-is-prefixed-with-it', () => {
+  const w = fresh();
+  certified(w);
+  const rel = 'ledger/passports/incoming/fixture-shin/passport.json';
+  const c = C.verify(w.pot, { g: w.g, reg: w.reg, passports: { 'fixture-shin': { rel, error: 'offline' } } });
+  return [c.length === 1 && c[0].why === `${rel}: offline`, JSON.stringify(c).slice(0, 240)];
+});
 const failed = results.filter((x) => !x).length;
 console.log(
   `\n${results.length - failed}/${results.length} passed${failed ? ` — ${failed} FAILED` : ''}   (scratch: ${SCRATCH})`,

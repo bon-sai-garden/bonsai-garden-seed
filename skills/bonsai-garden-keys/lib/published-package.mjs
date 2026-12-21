@@ -171,7 +171,68 @@ export async function checkAcceptedPassport(pot, entry, { verifySeal } = {}) {
       throw new Error(`the package's own passport and the accepted passport (${rel}) disagree on the exit: one of them is not this crossing's`);
   }
   const sha8 = createHash('sha256').update(bytes).digest('hex').slice(0, 8);
-  return { rel, sha8, line: `passport ${rel} ${sha8}` };
+  return { rel, sha8, passport: ledger, line: `passport ${rel} ${sha8}` };
+}
+
+/** The ledger copy of an arrival's lineage attestation, by path: `<LEDGER_DIR>/<slug>/lineage/attestation.md` for a row
+ * that carries `carried-from`; else null. Only that one file: a lineage record or a note beside it keeps the pot's own
+ * per-file check. */
+export function lineageEntryFor(rel, registry) {
+  const m = new RegExp(`^${LEDGER_DIR}/([a-z0-9]+(?:-[a-z0-9]+)*)/lineage/attestation\\.md$`).exec(rel);
+  if (!m) return null;
+  const entries = Array.isArray(registry) ? registry : registry.agents;
+  if (!Array.isArray(entries)) throw new Error('unreadable host registry');
+  return entries.find((a) => a.slug === m[1] && a['carried-from']) ?? null;
+}
+
+/** A file and its seal, each in the index as it is on disk (a seal checked on disk alone could be left out of the commit). */
+function indexed(pot, rel, what) {
+  const onDisk = fs.existsSync(path.join(pot, rel)) ? fs.readFileSync(path.join(pot, rel)) : null;
+  const staged = spawnSync('git', ['-C', pot, 'ls-files', '--stage', '-z', '--', rel], { encoding: 'utf8' });
+  const m = /^100644 ([0-9a-f]+) 0\t/.exec(staged.stdout ?? '');
+  const blob = m && spawnSync('git', ['-C', pot, 'cat-file', 'blob', m[1]]).stdout;
+  if (!onDisk || !blob || !Buffer.from(blob).equals(onDisk)) throw new Error(`${what} (${rel}) is not in the index as it is on disk`);
+  return onDisk;
+}
+
+/** The parent's attestation an arrival brought, in the host's ledger. It is the parent's
+ * word, so it keeps the parent's seal and is never re-sealed by the host; the host's keys do not know that parent. It is
+ * taken only when (a) it and its seal are in the index as on disk, (b) both are byte for byte the package's own
+ * identity/bunshin-attestation.md and its seal, in the package `verified` already checked under the published keys, and
+ * (c) its seal verifies under the PUBLISHED keys, as owner, by the parent the row names. Not identical is a finding,
+ * never a waiver. `verifySeal` is an in-process test seam, never a flag. */
+export async function checkCarriedLineage(pot, entry, verified, { verifySeal } = {}) {
+  pot = path.resolve(pot);
+  const rel = `${LEDGER_DIR}/${entry.slug}/lineage/attestation.md`;
+  const sealRel = `${LEDGER_DIR}/${entry.slug}/lineage/.attestation.md.bonsaisig`;
+  const parents = [entry.parent, ...(Array.isArray(entry.parents) ? entry.parents : [])].filter((x) => typeof x === 'string' && x);
+  if (!parents.length) throw new Error(`the lineage attestation (${rel}): the row for ${entry.slug} names no parent whose word it could be`);
+  const bytes = indexed(pot, rel, 'the lineage attestation');
+  const sealBytes = indexed(pot, sealRel, "the lineage attestation's seal");
+  const own = verified.files.get('identity/bunshin-attestation.md');
+  const ownSeal = verified.files.get('identity/.bunshin-attestation.md.bonsaisig');
+  if (!own || !ownSeal)
+    throw new Error(`the lineage attestation (${rel}): the package carries no bunshin attestation with its seal to match it against`);
+  if (!own.equals(bytes) || !ownSeal.equals(sealBytes))
+    throw new Error(
+      `the lineage attestation (${rel}) is not the package's attestation byte for byte, or its seal is not: a finding, not a waiver`,
+    );
+  verifySeal ??= (await import(SIGN_VERIFY)).verifySidecarFilePublished;
+  let v;
+  try {
+    v = await verifySeal(path.join(pot, rel));
+  } catch (e) {
+    v = { status: 'error', reason: e.message };
+  }
+  if (!fs.readFileSync(path.join(pot, rel)).equals(bytes) || !fs.readFileSync(path.join(pot, sealRel)).equals(sealBytes))
+    throw new Error(`the lineage attestation (${rel}) changed while it was checked`);
+  if (v?.status !== 'ok' || !parents.includes(v.meta?.signer) || v.meta?.role !== 'owner')
+    throw new Error(
+      `the lineage attestation (${rel}) is not sealed by ${parents.join(' or ')} as owner under the published keys ` +
+        `(${v?.status ?? 'no answer'}${v?.meta?.signer ? `, signer ${v.meta.signer}${v.meta.role ? ` as ${v.meta.role}` : ''}` : ''}${v?.reason ? `: ${v.reason}` : ''})`,
+    );
+  const sha8 = createHash('sha256').update(bytes).digest('hex').slice(0, 8);
+  return { rel, sha8, line: `lineage ${rel} ${sha8} · the package's attestation, sealed by ${v.meta.signer}` };
 }
 
 /** The git index must contain every verified byte, and only regular files in this

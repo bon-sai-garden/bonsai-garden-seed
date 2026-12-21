@@ -38,6 +38,18 @@ const MUTANTS = [
   ['a custodian seals the ledger copy', "v.meta?.role !== 'owner' ||", ""],
   ['any signer seals the ledger copy', "v.meta?.signer !== entry.slug ||", ""],
   ['an entry-less ledger copy passes', "if (certsOf(ledger, 'bonsai-garden-entry/1').length !== 1)", "if (false)"],
+  ['a lineage attestation that differs from the package passes', 'if (!own.equals(bytes) || !ownSeal.equals(sealBytes))', 'if (false)'],
+  ['a lineage seal that differs from the package passes', '!own.equals(bytes) || !ownSeal.equals(sealBytes)', '!own.equals(bytes)'],
+  ['any signer seals the lineage attestation', '!parents.includes(v.meta?.signer) ||', 'false ||'],
+  ['a custodian seals the lineage attestation', "|| v.meta?.role !== 'owner')", ')'],
+  ['an unverified lineage seal passes', "if (v?.status !== 'ok' || !parents", 'if (!parents'],
+  ['a row with no parent takes any attestation', 'if (!parents.length) throw', 'if (false) throw'],
+  ['a package with no attestation passes', "if (!own || !ownSeal)\n    throw", "if (false)\n    throw"],
+  ['the lineage attestation need not be in the index', "const bytes = indexed(pot, rel, 'the lineage attestation');", "const bytes = fs.readFileSync(path.join(pot, rel));"],
+  ['a lineage attestation changed while checked passes', "throw new Error(`the lineage attestation (${rel}) changed while it was checked`);", ''],
+  ['any row takes the lineage path', "a.slug === m[1] && a['carried-from']", 'a.slug === m[1]'],
+  ['the accepted passport is not handed back', 'passport: ledger, line:', 'passport: null, line:'],
+  ["the lineage attestation's seal need not be in the index", "const sealBytes = indexed(pot, sealRel, \"the lineage attestation's seal\");", 'const sealBytes = fs.readFileSync(path.join(pot, sealRel));'],
   ['an exit-less ledger copy passes', "if (!exits.length) throw", "if (false) throw"],
   ['a ledger copy of another kin passes', "if (ledger.slug !== entry.slug) throw", "if (false) throw"],
   ['the package passport may disagree on the exit', "if (!isDeepStrictEqual(certsOf(pkg, 'bonsai-garden-exit/1'), exits))", "if (false)"],
@@ -66,16 +78,23 @@ for (const [name, from, to] of MUTANTS) {
     fs.rmSync(copy, { force: true });
   }
 }
-// the gate's half: keys.mjs without the deletion pass, as a copy beside it
-{
+// the gate's half: keys.mjs with one pass taken out, as a copy beside it
+for (const [name, from, to] of [
+  ['a deletion inside a package is never a target', "for (const rel of stagedIn(pot, 'D')) {", 'for (const rel of []) {'],
+  ["an arrival's attestation goes to the pot's own keys", '      if (lin) {', '      if (false) {'],
+  ['a refused ledger passport outside the signing kin is silence', "      if (x.error && !p.some((f) => f.check === 'passport' && f.why.includes(x.rel)))", '      if (false)'],
+  ['a non-package arrival is read on the ledger', "      if (!fs.existsSync(path.join(ctx.pot, row.path || `agents/${row.slug}`, 'MANIFEST.json'))) continue;", ''],
+  ['--for asks after every arrival', "if (!row['carried-from'] || (kinSlug && row.slug !== kinSlug)) continue;", "if (!row['carried-from']) continue;"],
+  ['certificate verify reads the package passport', 'only: kinSlug || null, passports });', 'only: kinSlug || null });'],
+  ['the link check reads the package passport', 'PV.linkProblems(ctx.pot, reg, { passports })', 'PV.linkProblems(ctx.pot, reg)'],
+  ['a packaged arrival is not asked for their ledger passport', "    for (const row of reg.agents ?? []) {\n      if (!row['carried-from'] || (kinSlug && row.slug !== kinSlug)) continue;", "    for (const row of []) {\n      if (!row['carried-from'] || (kinSlug && row.slug !== kinSlug)) continue;"],
+]) {
   const KEYS = path.join(HERE, 'bin', 'keys.mjs');
   const src = fs.readFileSync(KEYS, 'utf8');
-  const from = "for (const rel of stagedIn(pot, 'D')) {";
-  const name = 'a deletion inside a package is never a target';
   if (src.split(from).length !== 2) console.log(`BROKEN   ${name}`);
   else {
-    const copy = path.join(HERE, 'bin', '.mutant-deletions.mjs');
-    fs.writeFileSync(copy, src.replace(from, "for (const rel of []) {"));
+    const copy = path.join(HERE, 'bin', '.mutant-keys.mjs');
+    fs.writeFileSync(copy, src.replace(from, to));
     try {
       const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', path.join(HERE, 'test-published-package.mjs')], {
         encoding: 'utf8',
@@ -88,6 +107,32 @@ for (const [name, from, to] of MUTANTS) {
     }
   }
   MUTANTS.push([name]);
+}
+// the libraries the verify path reads through: covenant (its own suite) and the link check (this suite)
+for (const [name, lib, env, suite, from, to] of [
+  ['covenant reads the package passport when the host hands one in', 'covenant.mjs', 'COVENANT_LIB', 'test-covenant.mjs', 'passport = given ? given.passport : readPassport(pot, kin);', 'passport = readPassport(pot, kin);'],
+  ["covenant's finding does not name the ledger copy", 'covenant.mjs', 'COVENANT_LIB', 'test-covenant.mjs', 'why: given.error.includes(at) ? given.error : `${at}: ${given.error}`', 'why: given.error'],
+  ['covenant passes an accepted passport that did not check', 'covenant.mjs', 'COVENANT_LIB', 'test-covenant.mjs', 'if (given?.error) {', 'if (false) {'],
+  ["covenant names the package's path in an arrival's finding", 'covenant.mjs', 'COVENANT_LIB', 'test-covenant.mjs', 'const at = given ? given.rel : passportRel(kin);', 'const at = passportRel(kin);'],
+  ['the link check reads the package passport when one is handed in', 'passport-verbs.mjs', 'PASSPORT_VERBS_TEST_LIB', 'test-published-package.mjs', 'passport = given ? given.passport : passportOf(pot, row.slug);', 'passport = passportOf(pot, row.slug);'],
+  ['the link check reads again an accepted passport that did not check', 'passport-verbs.mjs', 'PASSPORT_VERBS_TEST_LIB', 'test-published-package.mjs', 'if (given?.error) continue;', ''],
+]) {
+  MUTANTS.push([name]);
+  const src = fs.readFileSync(path.join(HERE, 'lib', lib), 'utf8');
+  if (src.split(from).length !== 2) {
+    console.log(`BROKEN   ${name}`);
+    continue;
+  }
+  const copy = path.join(HERE, 'lib', `.mutant-${lib}`);
+  fs.writeFileSync(copy, src.replace(from, to));
+  try {
+    const args = suite === 'test-covenant.mjs' ? [path.join(HERE, suite)] : ['--test', '--test-reporter=tap', path.join(HERE, suite)];
+    const r = spawnSync(process.execPath, args, { encoding: 'utf8', env: { ...process.env, [env]: copy } });
+    if (r.status !== 0) caught++;
+    console.log(`${r.status !== 0 ? 'caught  ' : 'SURVIVED'} ${name}`);
+  } finally {
+    fs.rmSync(copy, { force: true });
+  }
 }
 console.log(`${caught} of ${MUTANTS.length} mutants caught`);
 process.exitCode = caught === MUTANTS.length ? 0 : 1;

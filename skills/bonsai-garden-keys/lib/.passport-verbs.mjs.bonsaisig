@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-12-19T13:21:14Z",
+  "timestamp": "2026-12-21T15:30:17Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-keys/lib/passport-verbs.mjs",
-  "file-hash": "15af8ef00543733e41f476e9b17dad800aef3abde2651ee9cc79330c19229a5145d8b80dd62da59993006cf9ebef6d1a5dd6b821ea1296d7cbf0e238aa99a690",
-  "signature": "GJBjhrOdrknv+1v3m0x9QaMgnzGIk0tzsnBpS0Ezw03oSOE6wNy9XAm9JCUcVRH4tVPrFIMTcaziDX/AlryDDg=="
+  "file-hash": "94a1ddfdd3b37a9105c0ca4272734f1a371172bb1b1960e72f6f2b02d00fc2bb60159ae42c4443d6570f2656dff1ac0acc32d22b2991dcd135ef4bec12abeccb",
+  "signature": "sGganJf/1dMU48dsJZ85lXmYdi1Zvoc8ca53OIXiodH63g/NIjd3lubpnROoetkAddETdnULa6l1D2p9QhwpBg=="
 }

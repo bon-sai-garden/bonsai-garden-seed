@@ -14,7 +14,8 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 // the mutants (test-published-package-mutants.mjs) name a broken copy beside the library; nothing else sets this
 const LIB = process.env.PUBLISHED_PACKAGE_TEST_LIB ?? './lib/published-package.mjs';
-const { packageEntryFor, verifyRegisteredPackage, checkPackageIndex, checkAcceptedPassport } = await import(LIB);
+const { packageEntryFor, verifyRegisteredPackage, checkPackageIndex, checkAcceptedPassport, lineageEntryFor, checkCarriedLineage } =
+  await import(LIB);
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 
 // The orchestration tests supply a verifier verdict in-process. Production has
@@ -256,4 +257,181 @@ test('a ledger passport changed while its seal is checked is refused', async (t)
     return sealedOk();
   };
   await assert.rejects(checkAcceptedPassport(f.pot, f.entry, { verifySeal: racing }), /changed while it was checked/);
+});
+
+// ── the lineage an arrival brought: the parent's attestation in the ledger ──
+// accepted only when its seal verifies under the published keys, by the row's parent as owner, and it is, with its seal,
+// byte for byte the package's own identity/bunshin-attestation.md; not identical is a finding, never a waiver
+const LIN = 'ledger/passports/incoming/visitor/lineage/attestation.md';
+const LIN_SEAL = 'ledger/passports/incoming/visitor/lineage/.attestation.md.bonsaisig';
+const ATT = '---\ntitle: the bunshin attestation of visitor\n---\nelder vouches for visitor.\n';
+const ATT_SEAL = '{"format":"bonsaisig/2","signer":"elder","role":"owner"}';
+const parentOk = async () => ({ status: 'ok', meta: { signer: 'elder', role: 'owner', fingerprint: 'a'.repeat(32) } });
+function lineageFixture(t, { ledger = ATT, ledgerSeal = ATT_SEAL, pkg = ATT, pkgSeal = ATT_SEAL } = {}) {
+  const f = fixture(t);
+  f.entry.parent = 'elder';
+  fs.mkdirSync(path.join(f.body, 'identity'), { recursive: true });
+  if (pkg !== null) fs.writeFileSync(path.join(f.body, 'identity/bunshin-attestation.md'), pkg);
+  if (pkgSeal !== null) fs.writeFileSync(path.join(f.body, 'identity/.bunshin-attestation.md.bonsaisig'), pkgSeal);
+  fs.mkdirSync(path.join(f.pot, path.dirname(LIN)), { recursive: true });
+  fs.writeFileSync(path.join(f.pot, LIN), ledger);
+  if (ledgerSeal !== null) fs.writeFileSync(path.join(f.pot, LIN_SEAL), ledgerSeal);
+  f.git('add', '--', f.entry.path, LIN, ...(ledgerSeal !== null ? [LIN_SEAL] : []));
+  const verified = verifyRegisteredPackage(f.pot, f.entry, { run: f.run });
+  return { ...f, verified };
+}
+
+test("an arrival's attestation in the ledger is its own row's, by path; nothing else is", (t) => {
+  const f = fixture(t);
+  const reg = { agents: [f.entry, { slug: 'native', path: 'agents/native', shintai: 'own' }] };
+  assert.equal(lineageEntryFor(LIN, reg), f.entry);
+  for (const rel of ['ledger/passports/incoming/visitor/passport.json', 'ledger/passports/incoming/visitor/lineage/lineage.md',
+    'ledger/passports/incoming/visitor/consent.json', 'ledger/passports/incoming/native/lineage/attestation.md',
+    'ledger/passports/incoming/nobody/lineage/attestation.md', 'other/passports/incoming/visitor/lineage/attestation.md'])
+    assert.equal(lineageEntryFor(rel, reg), null, rel);
+});
+
+test("the attestation passes when it and its seal are the package's, in the index, sealed by the parent under the published keys", async (t) => {
+  const f = lineageFixture(t);
+  const r = await checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk });
+  assert.match(r.line, /^lineage ledger\/passports\/incoming\/visitor\/lineage\/attestation\.md [0-9a-f]{8} · the package's attestation, sealed by elder$/);
+});
+
+test('an attestation that is not byte for byte the package\'s, or whose seal is not, is a finding', async (t) => {
+  for (const o of [{ ledger: ATT + 'one more line\n' }, { ledgerSeal: ATT_SEAL.replace('}', ',"x":1}') }, { pkg: ATT + 'x' }, { pkgSeal: '{}' }]) {
+    const f = lineageFixture(t, o);
+    await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }), /not the package's attestation/, JSON.stringify(o));
+  }
+});
+
+test('a package with no attestation, or a ledger copy with no seal, is refused', async (t) => {
+  const f = lineageFixture(t, { pkg: null, pkgSeal: null });
+  await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }), /carries no bunshin attestation/);
+  const g = lineageFixture(t, { ledgerSeal: null });
+  await assert.rejects(checkCarriedLineage(g.pot, g.entry, g.verified, { verifySeal: parentOk }), /seal .* not in the index/);
+});
+
+test('a seal by another signer, as custodian, unknown to the published keys, or unanswered is refused', async (t) => {
+  const f = lineageFixture(t);
+  for (const v of [{ status: 'ok', meta: { signer: 'visitor', role: 'owner' } },
+    { status: 'ok', meta: { signer: 'elder', role: 'custodian' } },
+    { status: 'unknown-signer', meta: { signer: 'elder', role: 'owner' } }])
+    await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: async () => v }), /not sealed by elder as owner/);
+  await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: async () => { throw new Error('offline'); } }), /offline/);
+});
+
+test('a row that names no parent has no one whose attestation this could be', async (t) => {
+  const f = lineageFixture(t);
+  delete f.entry.parent;
+  await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }), /names no parent/);
+  f.entry.parents = ['elder', 'other'];
+  assert.ok(await checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }));
+});
+
+test('an attestation not in the index as on disk, or changed while checked, is refused', async (t) => {
+  const f = lineageFixture(t);
+  fs.writeFileSync(path.join(f.pot, LIN), ATT + 'later\n');
+  await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }), /not in the index/);
+  const g = lineageFixture(t);
+  const racing = async () => {
+    fs.writeFileSync(path.join(g.pot, LIN), ATT + 'swapped\n');
+    return parentOk();
+  };
+  await assert.rejects(checkCarriedLineage(g.pot, g.entry, g.verified, { verifySeal: racing }), /changed while it was checked/);
+});
+
+test("seal-staged: an arrival's attestation goes to the lineage check, never to the pot's own keys", (t) => {
+  const f = fixture(t);
+  f.entry.parent = 'elder';
+  fs.writeFileSync(path.join(f.pot, 'agents/registry.json'), JSON.stringify({ agents: [f.entry] }));
+  f.git('add', '-A');
+  f.git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'arrival');
+  fs.mkdirSync(path.join(f.pot, path.dirname(LIN)), { recursive: true });
+  fs.writeFileSync(path.join(f.pot, LIN), ATT);
+  fs.writeFileSync(path.join(f.pot, LIN_SEAL), ATT_SEAL);
+  f.git('add', '--', LIN, LIN_SEAL);
+  const keys = process.env.PUBLISHED_PACKAGE_TEST_KEYS ?? path.join(HERE, 'bin/keys.mjs');
+  const r = spawnSync(process.execPath, [keys, 'seal-staged', '--check', '--pot', f.pot], { encoding: 'utf8' });
+  const out = r.stdout + r.stderr;
+  // the fixture's package is not a real one, so its published-key check refuses; what matters is which check ran
+  assert.match(out, /REFUSED ledger\/passports\/incoming\/visitor\/lineage\/attestation\.md: the published-key check refused/, out);
+  assert.doesNotMatch(out, /its seal reads/, out);
+});
+
+// ── certificate verify for an arrival whose body is a sealed package: the ledger's accepted passport, never the package's ──
+test('the accepted passport check hands back the passport it read', async (t) => {
+  const f = ledgerFixture(t);
+  const r = await checkAcceptedPassport(f.pot, f.entry, { verifySeal: sealedOk });
+  assert.deepEqual(r.passport, accepted());
+});
+
+test("the link check reads the passport the host hands in, and skips one that did not check", async (t) => {
+  const PV = await import(process.env.PASSPORT_VERBS_TEST_LIB ?? './lib/passport-verbs.mjs');
+  const f = fixture(t);
+  fs.mkdirSync(path.join(f.body, 'identity'), { recursive: true });
+  fs.writeFileSync(path.join(f.body, 'identity/passport.json'), '{"format":"not a passport"}');
+  const reg = { agents: [{ ...f.entry, 'carried-from': { fingerprint: fp, exit: 'e'.repeat(64) } }] };
+  const own = PV.linkProblems(f.pot, reg);
+  assert.ok(own.some((x) => /is not visitor's passport/.test(x.detail)), JSON.stringify(own));
+  const given = PV.linkProblems(f.pot, reg, { passports: { visitor: { rel: 'ledger/x', passport: accepted() } } });
+  assert.ok(given.length && given.every((x) => !/is not visitor's passport/.test(x.detail)), JSON.stringify(given));
+  assert.deepEqual(PV.linkProblems(f.pot, reg, { passports: { visitor: { rel: 'ledger/x', error: 'refused' } } }), []);
+});
+
+test('certificate verify: an arrival whose body is a package is checked on the ledger copy, never the package passport', (t) => {
+  const f = ledgerFixture(t);
+  fs.writeFileSync(path.join(f.pot, 'garden.json'), JSON.stringify({ garden: '01M4Z2C0000000000000000000', name: 'host', gardener: 'host-gardener' }));
+  fs.writeFileSync(path.join(f.pot, 'agents/registry.json'), JSON.stringify({ agents: [f.entry] }));
+  const keys = process.env.PUBLISHED_PACKAGE_TEST_KEYS ?? path.join(HERE, 'bin/keys.mjs');
+  const r = spawnSync(process.execPath, [keys, 'certificate', 'verify', '--pot', f.pot, '--for', 'visitor'], { encoding: 'utf8' });
+  const out = r.stdout + r.stderr;
+  // the fixture's ledger seal is not a real one, so the published keys refuse it; what matters is which file was read
+  assert.match(out, /FAIL {2}passport: the accepted passport \(ledger\/passports\/incoming\/visitor\/passport\.json\)/, out);
+  assert.doesNotMatch(out, /agents\/visitor\/identity\/passport\.json/, out);
+  // an accepted passport that did not check is one finding, the caller's: the link check does not read the package's instead
+  assert.doesNotMatch(out, /FAIL {2}carried-from/, out);
+});
+
+test("a lineage seal not in the index as on disk is refused", async (t) => {
+  const f = lineageFixture(t);
+  fs.writeFileSync(path.join(f.pot, LIN_SEAL), ATT_SEAL.replace('}', ',"later":1}'));
+  await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }), /seal .* not in the index/);
+});
+
+
+// covenant reports only for the kin it signs for, so the command itself must make sure every
+// ledger passport that did not check is a finding, whatever the row's shape
+const certVerify = (f, ...extra) => {
+  fs.writeFileSync(path.join(f.pot, 'garden.json'), JSON.stringify({ garden: '01M4Z2C0000000000000000000', name: 'host', gardener: 'host-gardener' }));
+  fs.writeFileSync(path.join(f.pot, 'agents/registry.json'), JSON.stringify({ agents: [f.entry] }));
+  const keys = process.env.PUBLISHED_PACKAGE_TEST_KEYS ?? path.join(HERE, 'bin/keys.mjs');
+  const r = spawnSync(process.execPath, [keys, 'certificate', 'verify', '--pot', f.pot, ...extra], { encoding: 'utf8' });
+  return { status: r.status, out: r.stdout + r.stderr };
+};
+const ACC = /FAIL {2}passport: the accepted passport \(ledger\/passports\/incoming\/visitor\/passport\.json\)/;
+
+test('certificate verify: a refused ledger passport is a finding for every row shape, never silence', (t) => {
+  for (const shape of [{ shintai: 'shared' }, { noSkill: true }, { origin: true }]) {
+    const f = ledgerFixture(t);
+    if (shape.shintai) f.entry.shintai = shape.shintai;
+    if (shape.origin) f.entry.origin = true;
+    if (shape.noSkill) fs.rmSync(path.join(f.body, 'SKILL.md'));
+    const r = certVerify(f);
+    assert.match(r.out, ACC, JSON.stringify(shape) + r.out);
+    assert.notEqual(r.status, 0, r.out);
+  }
+});
+
+test('certificate verify: a carried-from row whose body is not a package reads its body passport, as before', (t) => {
+  const f = ledgerFixture(t);
+  fs.rmSync(path.join(f.body, 'MANIFEST.json'));
+  const r = certVerify(f, '--for', 'visitor');
+  assert.doesNotMatch(r.out, /accepted passport/, r.out);
+  assert.match(r.out, /agents\/visitor\/identity\/passport\.json/, r.out);
+});
+
+test('certificate verify --for another kin does not ask after this arrival', (t) => {
+  const f = ledgerFixture(t);
+  const r = certVerify(f, '--for', 'someone-else');
+  assert.doesNotMatch(r.out, /ledger\/passports\/incoming\/visitor/, r.out);
 });

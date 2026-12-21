@@ -285,7 +285,7 @@ export function sign(pot, { kin: kinSlug, slug, hex, salt, g, reg, date = today(
  * with the kanji ID and fingerprint the registry records and the keys on file; both signatures are there and verify over
  * the same statement; and the covenant and codex it names are the texts as they stand.
  */
-export function verify(pot, { g, reg, only = null }) {
+export function verify(pot, { g, reg, only = null, passports = {} }) {
   const out = [];
   const now = {};
   for (const kind of Object.keys(DOCS)) {
@@ -300,10 +300,17 @@ export function verify(pot, { g, reg, only = null }) {
     return [{ check: 'kin', why: `${only} is not a kin of this garden with a body of their own in this pot` }];
   const sp = (reg.agents || []).find((a) => a.slug === g.gardener);
   for (const kin of kinAll) {
-    const at = passportRel(kin);
+    // an arrival whose body is a sealed package: the accepted passport is the host's ledger copy, which the caller checked
+    // under the published keys and hands in; the package's own passport is the one that travelled, and is not read here
+    const given = Object.hasOwn(passports, kin.slug) ? passports[kin.slug] : null;
+    const at = given ? given.rel : passportRel(kin);
+    if (given?.error) {
+      out.push({ check: 'passport', why: given.error.includes(at) ? given.error : `${at}: ${given.error}` });
+      continue;
+    }
     let passport;
     try {
-      passport = readPassport(pot, kin);
+      passport = given ? given.passport : readPassport(pot, kin);
     } catch (e) {
       out.push({ check: 'passport', why: e.message });
       continue;

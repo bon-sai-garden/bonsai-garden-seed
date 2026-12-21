@@ -95,7 +95,15 @@ import { makeOrigin, countProblem } from '../../bonsai-garden-mark/origin.mjs';
 import { v2SchemaProblem } from '../../bonsai-garden-sign/lib/seal-v2.mjs';
 import { signData, verifySignature } from '../../bonsai-garden-sign/lib/derive-key.mjs';
 import { potVerdict, NOT_LAB_NOTE, labNote } from '../lib/pot-verdict.mjs';
-import { packageEntryFor, verifyRegisteredPackage, checkPackageIndex, checkAcceptedPassport } from '../lib/published-package.mjs';
+import {
+  packageEntryFor,
+  verifyRegisteredPackage,
+  checkPackageIndex,
+  checkAcceptedPassport,
+  LEDGER_DIR,
+  lineageEntryFor,
+  checkCarriedLineage,
+} from '../lib/published-package.mjs';
 import { newUlid, whyBad } from '../../bonsai-garden-sign/lib/ulid-rule.mjs';
 import { creditInfo, sealRole } from '../../bonsai-garden-sign/lib/credit.mjs';
 import { readSealPolicy, prepareV2, nowUtc, v2Payload, V2_OPTIONAL } from '../../bonsai-garden-sign/lib/seal-v2.mjs';
@@ -269,6 +277,8 @@ const USAGE = `keys.mjs — the gardener's keys (spec-gardeners-keys.md), verbs 
                                                     the kin's certificate in their identity/passport.json: one statement (garden, sponsor,
                                                     agentic-teammate, covenant and codex by id and sha256, date), signed by both
   certificate verify --pot <dir> [--for <kin>]      both signatures, both keys the registry's, the texts as they stand (exit 1)
+                                                    (an arrival whose body is a sealed package: the ledger's accepted passport,
+                                                    held as the commit gate holds it, so it must be in the index as on disk)
   passport consent --pot <dir> --kin <slug> --to <name> --to-root <32 hex> --residence <both|moves> --account <file> --words <text>
                    [--host-slug <slug>] [--suitcase <file>] (--check | --sign --expect consent=<hash>)
                                                     the kin's yes (spec-passport §3.2a), signed by the kin's key alone through custody
@@ -2133,7 +2143,7 @@ async function cmdSealStaged(ctx) {
               const accepted = await checkAcceptedPassport(pot, pkg);
               const verified = verifyRegisteredPackage(pot, pkg);
               checkPackageIndex(pot, pkg, verified);
-              packages.set(pkg.path, true);
+              packages.set(pkg.path, verified);
               console.log(`  ${verified.line} · ${accepted.line}`);
             } catch (e) {
               packages.set(pkg.path, false);
@@ -2144,6 +2154,30 @@ async function cmdSealStaged(ctx) {
         }
       } catch (e) {
         problems.push(`${rel}: ${e.message}`);
+        continue;
+      }
+      // an arrival's lineage attestation is the parent's word, sealed in a garden whose keys this pot does not hold: it is
+      // taken only as the verified package's own attestation, byte for byte, under the published keys
+      let lin = null;
+      try {
+        lin = lineageEntryFor(rel, reg);
+      } catch (e) {
+        problems.push(`${rel}: ${e.message}`);
+        continue;
+      }
+      if (lin) {
+        try {
+          let verified = packages.get(lin.path);
+          if (verified === false) throw new Error(`its package ${lin.path} was refused above`);
+          if (!verified) {
+            verified = verifyRegisteredPackage(pot, lin);
+            checkPackageIndex(pot, lin, verified);
+            packages.set(lin.path, verified);
+          }
+          console.log(`  ${(await checkCarriedLineage(pot, lin, verified)).line}`);
+        } catch (e) {
+          problems.push(`${rel}: ${e.message}`);
+        }
         continue;
       }
       const abs = path.join(pot, rel);
@@ -2502,14 +2536,36 @@ async function cmdCertificate(ctx, sub) {
     reg = potRegistry(ctx);
   const kinSlug = ctx.f.for;
   if (sub === 'verify') {
+    // an arrival whose body is a sealed package keeps in that body the passport that travelled with them; the one this garden accepted is the
+    // ledger copy, checked as the commit gate checks it: in the index, owner-sealed by the accepted key under the published keys
+    const passports = {};
+    for (const row of reg.agents ?? []) {
+      if (!row['carried-from'] || (kinSlug && row.slug !== kinSlug)) continue;
+      // by the disk here, unlike the gate, which decides by the registry: an arrival whose body is not a package, a copied body that
+      // `passport enter` wrote the entry into, keeps reading that body's passport; one whose manifest was taken away still
+      // fails the link check if that passport holds no entry
+      if (!fs.existsSync(path.join(ctx.pot, row.path || `agents/${row.slug}`, 'MANIFEST.json'))) continue;
+      try {
+        const a = await checkAcceptedPassport(ctx.pot, row);
+        passports[row.slug] = { rel: a.rel, passport: a.passport };
+        console.log(`  read  ${row.slug}: the accepted passport, ${a.line}`);
+      } catch (e) {
+        passports[row.slug] = { rel: `${LEDGER_DIR}/${row.slug}/passport.json`, error: e.message };
+      }
+    }
     let p;
     try {
-      p = verifyCertificates(ctx.pot, { g, reg, only: kinSlug || null });
+      p = verifyCertificates(ctx.pot, { g, reg, only: kinSlug || null, passports });
     } catch (e) {
       throw libExit(e);
     }
+    // covenant says a refused ledger passport only for the kin it signs for; whatever the row's shape, one that did not check
+    // is a finding here, once, and never silence
+    for (const [slug, x] of Object.entries(passports))
+      if (x.error && !p.some((f) => f.check === 'passport' && f.why.includes(x.rel)))
+        p.push({ check: 'passport', why: x.error.includes(x.rel) ? x.error : `${x.rel}: ${x.error}`, slug });
     // a row with a link or a mark rests on a stamp in the kin's passport that reads clean (spec-passport §3.4, T11)
-    for (const x of PV.linkProblems(ctx.pot, reg)) if (!kinSlug || x.detail.startsWith(`${kinSlug}:`)) p.push({ check: 'carried-from', why: x.detail });
+    for (const x of PV.linkProblems(ctx.pot, reg, { passports })) if (!kinSlug || x.detail.startsWith(`${kinSlug}:`)) p.push({ check: 'carried-from', why: x.detail });
     for (const x of p) console.log(`  FAIL  ${x.check}: ${x.why}`);
     console.log(
       `certificate verify: ${p.length ? `${p.length} finding(s)` : `ok — ${kinSlug || 'every kin'}: sponsor and agentic-teammate signed one statement over the texts as they stand`}`,

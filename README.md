@@ -2,7 +2,7 @@
 
 This repository is the seed of a Bonsai Garden. Bonsai Garden is a cultivation framework for AI-native teams, and the seed holds the method and its lore, the rites, the design system, the tools that seal and check files, and Bonsai, the guardian spirit who walks a new gardener in.
 
-> [!note] Release candidate 0.9.8-rc, not 1.0 yet
+> [!note] Release candidate 0.9.12-rc, not 1.0 yet
 > It works from first install to a garden of its own, and it is still being tested before 1.0. The runtime it installs, [bonsai-garden-rt](https://github.com/bon-sai-garden/bonsai-garden-rt), is public and shares its version line: a number only one of them needed is skipped by the other.
 
 **Jump to:** [Before you begin](#before-you-begin) · [Start here](#start-here) · [What this is](#what-this-is) · [Trust, and how to check it](#trust-and-how-to-check-it) · [Where the rest lives](#where-the-rest-lives) · [Philosophy](#philosophy) · [License](#license)
@@ -21,9 +21,11 @@ Bonsai wakes in **Claude Code**, in the Claude desktop app or in a terminal, whe
 
 Without them, Bonsai cannot check himself, introduce himself properly, or plant your garden. The first four are free; Claude Code needs a Claude plan.
 
-Install the newest version of each. The commands below download the installers; then you open or run each one yourself.
+Install the newest version of each. On every computer it goes in three steps: **download** the installers, **install** them one by one, then **check** all five. Step 2 is where the work is; do not skip from the downloads to the check.
 
-**On a Mac.** Open **Terminal** (press ⌘ and Space, type *Terminal*, press Return). Copy these six lines into it, pressing Return after each:
+### On a Mac
+
+**Step 1 · Download.** Open **Terminal** (press ⌘ and Space, type *Terminal*, press Return). Copy these five lines into it, pressing Return after each:
 
 ```
 cd ~/Downloads
@@ -31,12 +33,36 @@ curl -O https://nodejs.org/dist/v26.15.1/node-v26.15.1.pkg
 curl -O https://www.python.org/ftp/python/3.15.3/python-3.15.3-macos11.pkg
 curl -LsSf https://astral.sh/uv/0.14.0/install.sh -o uv-install.sh
 curl -fsSL https://claude.ai/install.sh -o claude-install.sh
-open node-v26.15.1.pkg
 ```
 
-The Node.js installer opens: click through it, keeping every default. Then type `open python-3.15.3-macos11.pkg`, press Return, and do the same for Python. When the Python installer has finished, a folder opens: double-click **Install Certificates.command** in it. Next, Git: type `xcode-select --install` and press Return. A window from Apple offers the "command line developer tools", which bring Git: click **Install** and wait until it has finished. On a Mac this is the one way to get Git that is still kept up to date, by Apple, through Software Update. Last, type `sh uv-install.sh` and then `bash claude-install.sh`, pressing Return after each and waiting for each to finish. If your Mac asks for your password, that is an installer asking for permission.
+**Step 2 · Install, one at a time.** In the same Terminal window, type each line below, press Return, and let it finish before the next. If your Mac asks for your password, that is an installer asking for permission.
 
-**On Windows.** Open **Command Prompt** (open Start, type *cmd*, press Enter). Copy these seven lines into it, pressing Enter after each:
+1. **Node.js.** An installer opens: click through it, keeping every default.
+   ```
+   open node-v26.15.1.pkg
+   ```
+2. **Python.** Click through it the same way. When it has finished, a folder opens: double-click **Install Certificates.command** in it.
+   ```
+   open python-3.15.3-macos11.pkg
+   ```
+3. **Git.** A window from Apple offers the "command line developer tools", which bring Git: click **Install** and wait until it has finished. On a Mac this is the one way to get Git that is still kept up to date, by Apple, through Software Update.
+   ```
+   xcode-select --install
+   ```
+4. **uv.** It prints a few lines and ends.
+   ```
+   sh uv-install.sh
+   ```
+5. **Claude Code.** It prints a few lines and ends.
+   ```
+   bash claude-install.sh
+   ```
+
+**Step 3 · Check all five**, below.
+
+### On Windows
+
+**Step 1 · Download.** Open **Command Prompt** (open Start, type *cmd*, press Enter). Copy these six lines into it, pressing Enter after each:
 
 ```
 cd %USERPROFILE%\Downloads
@@ -45,12 +71,40 @@ curl -O https://www.python.org/ftp/python/3.15.3/python-3.15.3-amd64.exe
 curl -LO https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/Git-2.56.1.2-64-bit.exe
 curl -LsSf https://astral.sh/uv/0.14.0/install.ps1 -o uv-install.ps1
 curl -fsSL https://claude.ai/install.cmd -o claude-install.cmd
-start node-v26.15.1-x64.msi
 ```
 
-Click through the Node.js installer, keeping every default. Then type `start python-3.15.3-amd64.exe` and press Enter. On the Python installer's first screen, **tick "Add python.exe to PATH"**, then click **Install Now**. Then type `start Git-2.56.1.2-64-bit.exe` and click through the Git installer, keeping every default. Last, type `powershell -ExecutionPolicy ByPass -File uv-install.ps1` and then `claude-install.cmd`, pressing Enter after each and waiting for each to finish.
+**Step 2 · Install, one at a time.** In the same window, type each line below, press Enter, and let it finish before the next.
 
-**Check all five.** Open a new Terminal or Command Prompt window. Type these five lines, pressing Return after each:
+1. **Node.js.** Click through the installer, keeping every default.
+   ```
+   start node-v26.15.1-x64.msi
+   ```
+2. **Python.** On the installer's first screen, **tick "Add python.exe to PATH"**, then click **Install Now**.
+   ```
+   start python-3.15.3-amd64.exe
+   ```
+3. **Git.** Click through the installer, keeping every default.
+   ```
+   start Git-2.56.1.2-64-bit.exe
+   ```
+4. **uv.** It prints a few lines and ends.
+   ```
+   powershell -ExecutionPolicy ByPass -File uv-install.ps1
+   ```
+5. **Claude Code.** It prints a few lines and ends.
+   ```
+   claude-install.cmd
+   ```
+
+**Step 3 · Check all five**, below.
+
+### On Linux
+
+Install the newest Node.js (26 or higher), the newest Python (3.9 or higher works) and Git from your distribution's packages. Then download uv and Claude Code with the Mac's two lines for them (step 1), and install each with the Mac's command for it (step 2, items 4 and 5). Then check all five.
+
+### Check all five
+
+Open a **new** Terminal or Command Prompt window. Type these five lines, pressing Return after each:
 
 ```
 node --version
@@ -61,8 +115,6 @@ claude --version
 ```
 
 You are ready when the first answers `v26` or higher, the second `Python 3.9` or higher, the third `git version 2` and a number, and the last two each answer with a version number. Bonsai runs on any Python from 3.9 up, but take the newest when you install. On Windows, if `python3` is not found, type `python --version` instead. If a command is not found, restart the computer once and try again.
-
-On Linux, install the newest Node.js (26 or higher), the newest Python (3.9 or higher works) and Git from your distribution's packages. Then download uv and Claude Code with the Mac's two lines for them, and run each with the same command as on a Mac.
 
 ---
 

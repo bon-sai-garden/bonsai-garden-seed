@@ -831,13 +831,17 @@ export function stagingProblems(pot, row) {
 }
 
 /** What `certificate verify` asks of every row with a link: its stamp is in the kin's passport and reads clean. */
-export function linkProblems(pot, reg) {
+export function linkProblems(pot, reg, { passports = {} } = {}) {
   const out = [];
   for (const row of reg.agents ?? []) {
     if (!row['carried-from'] && !row.incoming) continue;
+    // an arrival whose body is a sealed package: the accepted passport is the ledger copy the caller checked and hands in;
+    // one that did not check is already a finding of the caller's, and is not read again here
+    const given = Object.hasOwn(passports, row.slug) ? passports[row.slug] : null;
+    if (given?.error) continue;
     let passport;
     try {
-      passport = passportOf(pot, row.slug);
+      passport = given ? given.passport : passportOf(pot, row.slug);
     } catch (e) {
       out.push({ reason: 'carried-from', detail: `${row.slug}: ${e.message}` });
       continue;
