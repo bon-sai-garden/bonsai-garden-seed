@@ -2,8 +2,8 @@
 
 This repository is the seed of a Bonsai Garden. Bonsai Garden is a cultivation framework for AI-native teams, and the seed holds the method and its lore, the rites, the design system, the tools that seal and check files, and Bonsai, the guardian spirit who walks a new gardener in.
 
-> [!note] Release candidate 0.9.6-rc, not 1.0 yet
-> It works from first install to a garden of its own, and it is still being tested before 1.0. The runtime it installs, [bonsai-garden-rt](https://github.com/bon-sai-garden/bonsai-garden-rt), is public and carries the same version.
+> [!note] Release candidate 0.9.8-rc, not 1.0 yet
+> It works from first install to a garden of its own, and it is still being tested before 1.0. The runtime it installs, [bonsai-garden-rt](https://github.com/bon-sai-garden/bonsai-garden-rt), is public and shares its version line: a number only one of them needed is skipped by the other.
 
 **Jump to:** [Before you begin](#before-you-begin) · [Start here](#start-here) · [What this is](#what-this-is) · [Trust, and how to check it](#trust-and-how-to-check-it) · [Where the rest lives](#where-the-rest-lives) · [Philosophy](#philosophy) · [License](#license)
 
@@ -27,11 +27,11 @@ Install the newest version of each. The commands below download the installers; 
 
 ```
 cd ~/Downloads
-curl -O https://nodejs.org/dist/v26.15.0/node-v26.15.0.pkg
+curl -O https://nodejs.org/dist/v26.15.1/node-v26.15.1.pkg
 curl -O https://www.python.org/ftp/python/3.15.3/python-3.15.3-macos11.pkg
-curl -LsSf https://astral.sh/uv/0.13.15/install.sh -o uv-install.sh
+curl -LsSf https://astral.sh/uv/0.14.0/install.sh -o uv-install.sh
 curl -fsSL https://claude.ai/install.sh -o claude-install.sh
-open node-v26.15.0.pkg
+open node-v26.15.1.pkg
 ```
 
 The Node.js installer opens: click through it, keeping every default. Then type `open python-3.15.3-macos11.pkg`, press Return, and do the same for Python. When the Python installer has finished, a folder opens: double-click **Install Certificates.command** in it. Next, Git: type `xcode-select --install` and press Return. A window from Apple offers the "command line developer tools", which bring Git: click **Install** and wait until it has finished. On a Mac this is the one way to get Git that is still kept up to date, by Apple, through Software Update. Last, type `sh uv-install.sh` and then `bash claude-install.sh`, pressing Return after each and waiting for each to finish. If your Mac asks for your password, that is an installer asking for permission.
@@ -40,12 +40,12 @@ The Node.js installer opens: click through it, keeping every default. Then type 
 
 ```
 cd %USERPROFILE%\Downloads
-curl -O https://nodejs.org/dist/v26.15.0/node-v26.15.0-x64.msi
+curl -O https://nodejs.org/dist/v26.15.1/node-v26.15.1-x64.msi
 curl -O https://www.python.org/ftp/python/3.15.3/python-3.15.3-amd64.exe
 curl -LO https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/Git-2.56.1.2-64-bit.exe
-curl -LsSf https://astral.sh/uv/0.13.15/install.ps1 -o uv-install.ps1
+curl -LsSf https://astral.sh/uv/0.14.0/install.ps1 -o uv-install.ps1
 curl -fsSL https://claude.ai/install.cmd -o claude-install.cmd
-start node-v26.15.0-x64.msi
+start node-v26.15.1-x64.msi
 ```
 
 Click through the Node.js installer, keeping every default. Then type `start python-3.15.3-amd64.exe` and press Enter. On the Python installer's first screen, **tick "Add python.exe to PATH"**, then click **Install Now**. Then type `start Git-2.56.1.2-64-bit.exe` and click through the Git installer, keeping every default. Last, type `powershell -ExecutionPolicy ByPass -File uv-install.ps1` and then `claude-install.cmd`, pressing Enter after each and waiting for each to finish.

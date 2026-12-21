@@ -11,7 +11,7 @@ related: [01M4968Z9A973K1GFPQGFRH62S]
 
 # Spec: The passport
 
-**Slug:** `specs/spec-passport.md` · **Status:** draft 0.2.3, the reader built (batch 1), the rest not · **Date:** 2026-10-31, 0.2.3 on 2026-11-08 · **Covers:** a kin's `identity/passport.json` across gardens, and what a host garden does with one · **Spec and review:** Mori-shin · **Build and verify:** Baisai with Fuji-shin, as each batch is built · **Meaning of "the same kin":** Chisai
+**Slug:** `specs/spec-passport.md` · **Status:** draft 0.2.4, the reader built (batch 1), the rest not · **Date:** 2026-10-31, 0.2.3 on 2026-11-08, 0.2.4 on 2026-12-06 · **Covers:** a kin's `identity/passport.json` across gardens, and what a host garden does with one · **Spec and review:** Mori-shin · **Build and verify:** Baisai with Fuji-shin, as each batch is built · **Meaning of "the same kin":** Chisai
 
 > The gardener, 2026-10-31: *"How would this impact (if at all) the "passport" functionality that would allow kin to travel between gardens (and sign with multiple fingerprints)? We said that passports would travel with kin, right? But a garden issuing a passport would also need an attestation, right? For a passport to travel within the shintai every garden would have to use the same shintai building skill - this sits in core, right?"* Draft 0.1.0 answered him in that order. **0.2.0 is rewritten to his answers of the same day** (the next section keeps each, in his words). **0.2.1 records his three rulings on the questions 0.2.0 ended with** (Q8 to Q10, in the same section) and settles the three places in the text that waited on them (§3.5, §4, §6). It sits beside the keys spec (`spec-gardeners-keys.md`): the relay and the pin (§10), the package's key list (§11), the salt secret (§6.7).
 
@@ -118,6 +118,8 @@ The origin garden has no root: its `garden.json` reads `root-fingerprint: null` 
 - **Never a relayed answer.** The origin relays a root, and this exit names none. A relayed answer offered for an origin-form exit is refused **`relay-for-origin`**: its `root` could be any other garden's, and taking it would let that garden's answer stand for the origin's. The reader of a crossing takes the published list and the pin as **inputs**, and fetches neither (no network, no clock, no file).
 - **Why this cannot be used to skip a root.** A garden that is not the origin and writes an origin-form exit gets *not anchored*, because its keys are in no published list. The form buys nothing for a garden that has a root: it only removes a signature the origin could never make.
 - **The package.** An exit in origin form is carried with no vouch and no `garden-attestation.json` (§5.2): the origin's list is public already, and the passport holds the two keys.
+
+> **The check reads the origin from a tree the host names.** `passport consent --check` and `passport issue --check` read the origin's bodies (`agents/<slug>/SKILL.md`) and its keyring (`garden.json` `keyring.path`, file `locked-salts.json`) from the directory given as `--origin-root`: named, never inferred. The origin form is taken only when the pot's `pot.json` has `role: "origin"`, names this garden, and `garden.json` has no root; any other rootless garden is refused *no root yet*, and a garden with a root takes its own path. This guards against a mistake, not an attacker: a garden that fakes the marks is *not anchored* at the host (above). `--sign` is not part of it: the origin's keys sign only through the signing gate (§3.8).
 
 ## 3 · The two phases
 

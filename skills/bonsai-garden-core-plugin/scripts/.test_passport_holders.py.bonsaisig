@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MABSPAYZXDGNNHJ7YREM42C5",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-21T13:01:39Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-core-plugin/scripts/test_passport_holders.py",
+  "file-hash": "8075a349e676acd586176fe1a696cc66ea067303ffc7426713d3123e5fb7b1e0ba37d2641ed0b3f2d9e63b38da813f645aebf2914cc098b8bd695fae3fb924f2",
+  "signature": "L5T0izibSe1sevXP+plGKLC1CzWLusMLTVSDWVR3ujqtBmTUKQEoprHyFb2QDH9OKUebEp8s466RBIvC8OR3Cw=="
+}

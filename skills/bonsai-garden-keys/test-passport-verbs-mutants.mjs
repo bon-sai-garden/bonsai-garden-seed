@@ -5,7 +5,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-11-09
-// updated: 2026-11-09
+// updated: 2026-12-19
 // ---
 //
 // test-passport-verbs-mutants.mjs: "a row no mutant can break is not a row" (Mori-shin's build order). The same method as test-passport-mutants.mjs: a scratch
@@ -40,11 +40,11 @@ const MUTANTS = [
   M('a-seat-is-a-hand', VERBS, 'input.home.gardener.fingerprint, { hand })', 'input.home.gardener.fingerprint, { hand: true })', ['PV2']),
   M('a-books-failure-forgets-the-exit', VERBS, '`the exit ${plan.hashes.exit} is signed and in', '`the exit is signed and in', ['PV4']),
   M('a-books-failure-is-swallowed', VERBS, 'return { failed: `the exit', 'return { paths: [], failed: undefined, was: `the exit', ['PV4']),
-  M('the-passport-is-not-written-after-the-sign', VERBS, 'putPassport(pot, flags.kin, result.passport);\n  const plan = I.issuePlan', 'const plan = I.issuePlan', ['PV2']),
+  M('the-passport-is-not-written-after-the-sign', VERBS, 'putPassport(home, flags.kin, result.passport);\n  const plan = I.issuePlan', 'const plan = I.issuePlan', ['PV2']),
   // the enter
   M('the-mark-is-not-made', VERBS, 'reg.agents[i] = E.beginEntry(reg.agents[i], exit, hostReg);', 'void 0;', ['PV5']),
   M('the-link-is-written-with-a-half-missing', VERBS, "if (!result.pending.length && !reg.agents[i]['carried-from']) {", "if (!reg.agents[i]['carried-from']) {", ['PV5']),
-  M('the-hosts-own-passport-is-not-kept', VERBS, '      passport = own;', '      void 0;', ['PV5']),
+  M('the-hosts-own-passport-is-not-kept', VERBS, '    passport = mergeCarried(passportOf(pot, slugOf), passport);', '    void 0;', ['PV5', 'PV37']),
   M('the-hosts-refusals-are-not-heard', VERBS, 'problems: r.refusals ?? []', 'problems: []', ['PV5']),
   // F4-1: the attestation against an anchor the host holds for another reason; three states
   M('the-attestation-anchor-is-back-to-nothing', VERBS, 'v = verify(file, { pot: potTrust(hostPot) });', 'v = verify(file, {});', ['PV9']),
@@ -75,7 +75,7 @@ const MUTANTS = [
   M('enter-expect-is-not-held-before-the-screen', KEYS, 'const stale = PV.expectChanged(chk.plan.hashes, expect);\n    if (stale) throw refuse(stale);\n    for (const l of chk.screen) term.say(l);', 'for (const l of chk.screen) term.say(l);', ['PV12']),
   M('issue-kin-first-is-not-called', KEYS, 'const early = PV.kinFirstIssue(chk.plan, roles);\n      if (early) throw refuse(early);', 'const early = null;', ['PV12']),
   M('issue-expect-is-not-held-before-the-screen', KEYS, 'const stale = PV.expectChanged(chk.plan.hashes, expect);\n      if (stale) throw refuse(stale);\n      // the screen and the hashes come BEFORE', '// the screen and the hashes come BEFORE', ['PV12']),
-  M('the-consent-asks-custody-before-it-plans', KEYS, 'const cplan = PV.consentPlan(ctx.pot, c, ctx.f);\n      if (cplan.problems.length) throw refuse(`${cplan.problems[0].reason}: ${cplan.problems[0].detail}; nothing signed`);\n      const stale = PV.consentChanged(cplan, expect);\n      if (stale) throw refuse(stale);\n      const { hex } = await readMaster(ctx, g);', 'const { hex } = await readMaster(ctx, g);', ['PV12']),
+  M('the-consent-asks-custody-before-it-plans', KEYS, 'const cplan = PV.consentPlan(ctx.pot, c, ctx.f);\n      if (cplan.problems.length) throw refuse(', 'if (!origin) await readMaster(ctx, g);\n      const cplan = PV.consentPlan(ctx.pot, c, ctx.f);\n      if (cplan.problems.length) throw refuse(', ['PV12']),
   M('a-kept-key-kin-reads-the-hosts-custody', KEYS, "if (roles.includes('gardener') || (roles.includes('kin') && !kept)) {", "if (roles.includes('gardener') || roles.includes('kin')) {", ['PV12']),
   M('the-enter-signers-need-no-salt', KEYS, "if (roles.includes('gardener') && !gs) throw refuse(", "if (false) throw refuse(", ['PV12']),
   M('the-lineage-is-not-written-into-the-pot', VERBS, '    fs.writeFileSync(abs, f.text);\n  }\n  const reg = ctx.reg;', '  }\n  const reg = ctx.reg;', ['PV5']),
@@ -101,6 +101,88 @@ const MUTANTS = [
   M('the-flags-are-not-known-to-the-binary', KEYS, "  'pin-root',\n  'pins',\n  'published-keys',\n", "  'pin-root',\n", ['PV17']),
   M('the-published-route-is-never-asked', KEYS, "if (ctx.f['published-keys']) {", 'if (false) {', ['PV17']),
   M('the-signing-run-forgets-the-published-list', KEYS, 'opts: { keptFrom: kept, readings, published } });', 'opts: { keptFrom: kept, readings } });', ['PV17']),
+  // the origin garden as a home: the root guard lifted for the origin only, the read of its layout, and no signing
+  M('the-root-guard-is-gone', KEYS, 'if (!origin) needRoot(g);', 'void 0;', ['PV23']),
+  M('the-enter-is-let-past-the-root-guard', KEYS, "origin = sub === 'enter' ? null : PV.originHomeOf(ctx.pot, g, ctx.f);", 'origin = PV.originHomeOf(ctx.pot, g, ctx.f);', ['PV23']),
+  M('any-pot-without-a-root-is-the-origin', VERBS, "pj?.role === 'origin' && typeof pj.garden === 'string' && pj.garden !== '' && pj.garden === g?.garden", 'true', ['PV23']),
+  M('the-origin-need-not-say-so', VERBS, "pj?.role === 'origin' && typeof pj.garden", "typeof pj?.garden", ['PV23']),
+  M('the-pot-may-name-another-garden', VERBS, "&& pj.garden === g?.garden;", '&& true;', ['PV23']),
+  M('a-rooted-garden-that-says-origin-is-the-origin', VERBS, "  if (g?.['root-fingerprint'] || ", '  if (', ['PV27']),
+  // the origin's signers (15 Dec): the gate's statement verb, never a master salt; what the gate answers is checked; both ends of the passport are the tree's
+  M('the-origin-takes-a-master-salt', VERBS, '  if (hex !== null && hex !== undefined) no(ORIGIN_HEX_REFUSAL);\n', '', ['PV22']),
+  M('the-origin-needs-no-gate', VERBS, "  if (hex !== null && hex !== undefined) no(ORIGIN_HEX_REFUSAL);\n  if (typeof ask !== 'function') no(ORIGIN_SIGN_REFUSAL);\n", "  if (hex !== null && hex !== undefined) no(ORIGIN_HEX_REFUSAL);\n", ['PV22']),
+  M('the-gates-signature-is-believed', VERBS, "!/^[A-Za-z0-9+/]{86}==$/.test(signature) || pub.length !== 32 || !verifySignature(pub.toString('hex'), bytes, signature)", 'false', ['PV39', 'PV31']),
+  M('the-gates-signature-is-checked-for-shape-alone', VERBS, " || pub.length !== 32 || !verifySignature(pub.toString('hex'), bytes, signature)", '', ['PV31']),
+  M('the-gates-refusal-is-swallowed', VERBS, "no(`${String(e?.message ?? e).split('\\n')[0]}; nothing written`);", "signature = '';", ['PV31']),
+  M('the-yes-goes-into-the-pot', VERBS, 'const home = viaGate ? ctx.origin.root : pot;\n  putPassport(home, plan.kin.slug', 'const home = pot;\n  putPassport(home, plan.kin.slug', ['PV22']),
+  M('the-exit-goes-into-the-pot', VERBS, 'const home = viaGate ? ctx.origin.root : pot;\n  putPassport(home, flags.kin', 'const home = pot;\n  putPassport(home, flags.kin', ['PV30']),
+  M('the-kin-signs-in-the-gardeners-role', VERBS, "{ slug: flags.kin, role: 'kin', entity: kinEntity }", "{ slug: flags.kin, role: 'gardener', entity: kinEntity }", ['PV30']),
+  M('the-origin-gardener-is-a-hand-without-one', VERBS, "{ slug: g.gardener, role: 'gardener', entity: input.home.gardener, hand }", "{ slug: g.gardener, role: 'gardener', entity: input.home.gardener, hand: true }", ['PV30']),
+  M('the-gardener-signs-with-the-kins-salt', VERBS, "originSigner(ask, ctx.origin, { slug: g.gardener,", "originSigner(ask, ctx.origin, { slug: flags.kin,", ['PV30']),
+  M('the-gate-is-handed-another-slugs-salt', VERBS, 'const s = ring?.agents?.[slug]?.signing_salt;', 'const s = Object.values(ring?.agents ?? {})[0]?.signing_salt;', ['PV22']),
+  M('a-salt-of-any-shape-goes-to-the-gate', VERBS, " || !/^[\\x21-\\x7e]{1,256}$/.test(s)", '', ['PV32']),
+  M('the-gate-is-handed-this-processs-levers', KEYS, 'const env = gateEnv(process.env);\n  return (args, stdin) => askGate(', 'const env = process.env;\n  return (args, stdin) => askGate(', ['PV22']),
+  M('the-gate-is-not-pinned', KEYS, "askGate(args, stdin, env, { bin: ctx.gateBin, caller: 'keys passport (bonsai-garden-keys)' })", "askGate(args, stdin, env, { caller: 'keys passport (bonsai-garden-keys)' })", ['PV22']),
+  M('the-yes-at-the-binary-asks-no-gate', KEYS, 'PV.consentSign(ctx.pot, c, ctx.f, expect, null, { ask: originAsk(ctx) })', 'PV.consentSign(ctx.pot, c, ctx.f, expect, null, {})', ['PV22']),
+  M('the-origin-tree-need-not-be-named', VERBS, "if (typeof given !== 'string' || !given) no(", "if (false) no(", ['PV24']),
+  M('the-origin-tree-need-be-no-directory', VERBS, "if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) no(", "if (false) no(", ['PV24']),
+  M('the-keyring-path-may-leave-the-tree', VERBS, "!rel || path.isAbsolute(rel) || rel.split('/').includes('..')", 'false', ['PV24']),
+  M('a-missing-keyring-is-no-refusal', VERBS, 'if (!fs.existsSync(keyring)) no(', 'if (false) no(', ['PV24']),
+  M('a-keyring-that-does-not-parse-is-no-refusal', VERBS, "no(`the origin's keyring (${origin.keyring}) cannot be read", "void (`the origin's keyring (${origin.keyring}) cannot be read", ['PV24']),
+  M('the-bodies-are-read-from-the-pot', VERBS, 'signingKin(reg, g, origin ? origin.root : pot)', 'signingKin(reg, g, pot)', ['PV20', 'PV25']),
+  M('the-passport-is-read-from-the-pot', VERBS, 'passportOf(origin ? origin.root : pot, flags.kin)', 'passportOf(pot, flags.kin)', ['PV21']),
+  M('the-id-is-three-kanji', VERBS, 'fpIndices(sha256(Buffer.from(identitySalt, \'utf8\')), 4)', 'fpIndices(sha256(Buffer.from(identitySalt, \'utf8\')), 3)', ['PV20', 'PV25']),
+  M('a-key-that-attests-nothing-is-listed', VERBS, '  if (!attests) return null;\n', '', ['PV25']),
+  M('one-kanji-attested-reads-as-two', VERBS, "renders(2) === id.slice(0, 2).join('') ? 2 : renders(1) === id[0] ? 1 : 0", "renders(2) === id.slice(0, 2).join('') ? 2 : renders(1) === id[0] ? 2 : 0", ['PV25']),
+  M('two-keys-for-one-kin-are-read', VERBS, "if (fs.existsSync(body) && !fs.readFileSync(body).equals(on.raw)) {", 'if (false) {', ['PV25']),
+  M('a-drift-in-another-kin-blocks', VERBS, "slug === g.gardener || focus.includes(slug)", 'true', ['PV25']),
+  M('a-drift-in-the-kin-asked-about-is-let-by', VERBS, "slug === g.gardener || focus.includes(slug)", 'false', ['PV25']),
+  M('the-origin-flag-is-not-known', KEYS, "  'published-keys',\n  'origin-root',\n", "  'published-keys',\n", ['PV26', 'PV20']),
+  M('a-keyring-with-no-agents-is-let-by', VERBS, "if (!ring || typeof ring !== 'object' || !ring.agents || typeof ring.agents !== 'object') no(", 'if (false) no(', ['PV24']),
+  // the follow-up after the independent read (2 Dec): the root asked before the pot.json, the origin's marks, the keyring held as identity salts alone, the home read's guards, the screen's words
+  // the first commit's order: the pot.json read and parsed first and the root asked last (with the guarded read alone the order is no behaviour, so both faults go in together)
+  M('the-origin-test-reads-the-pot-before-the-root', VERBS, ["  if (g?.['root-fingerprint'] || g?.['root-public-key'] || (g?.['custody-tier'] ?? null) !== null) return false;\n", "pj.garden === g?.garden;","  try {\n    pj = readJson(P.pot(pot));\n  } catch {\n    return false;\n  }\n"], ['', "pj.garden === g?.garden && !g?.['root-fingerprint'];", '  pj = readJson(P.pot(pot));\n'], ['PV27']),
+  M('a-pot-json-that-is-not-json-halts-a-rootless-garden', VERBS, "  try {\n    pj = readJson(P.pot(pot));\n  } catch {\n    return false;\n  }\n", '  pj = readJson(P.pot(pot));\n', ['PV27']),
+  M('an-empty-garden-id-is-an-origin', VERBS, " && pj.garden !== ''", '', ['PV27']),
+  M('a-garden-id-that-is-no-string-is-an-origin', VERBS, "typeof pj.garden === 'string' && ", '', ['PV27']),
+  M('a-keyring-is-held-whole', VERBS, "return { agents: Object.fromEntries(Object.entries(ring.agents).map(([slug, a]) => [slug, { identity_salt: a?.identity_salt }])) };", 'return ring;', ['PV28']),
+  M('an-identity-salt-that-is-no-string-is-read', VERBS, "typeof l?.identity_salt !== 'string' || ", '', ['PV28']),
+  M('a-keyring-path-that-is-no-string-is-read', VERBS, "typeof rel !== 'string' || ", '', ['PV28']),
+  M('an-agents-map-that-is-no-object-is-let-by', VERBS, " || typeof ring.agents !== 'object'", '', ['PV28']),
+  M('a-kin-with-no-key-in-the-pot-is-read', VERBS, 'if (!on || typeof l', 'if (typeof l', ['PV28']),
+  M('a-drift-in-the-gardener-is-let-by', VERBS, "slug === g.gardener || focus.includes(slug)", 'focus.includes(slug)', ['PV28']),
+  M('a-drifted-kin-stays-on-the-list', VERBS, "    return null;\n  }\n  const id = [...originIdOf", "  }\n  const id = [...originIdOf", ['PV28']),
+  M('the-issue-takes-no-focus', VERBS, "origin, [flags.kin]);\n  if (!flags.kin) no('passport issue needs --kin; nothing done');", "origin);\n  if (!flags.kin) no('passport issue needs --kin; nothing done');", ['PV28']),
+  M('the-origin-screen-says-no-more-than-no-root', VERBS, "\"(no root: the origin garden's published keys)\"", "'root none'", ['PV21']),
+  // the second follow-up, after the reader's read of the first: the half-minted garden, the home line, the held entry, the parse error, the consent plan's passport
+  M('an-origin-may-hold-a-root-public-key', VERBS, " || g?.['root-public-key']", '', ['PV27']),
+  M('an-origin-may-hold-a-custody-tier', VERBS, " || (g?.['custody-tier'] ?? null) !== null", '', ['PV27']),
+  M('the-home-line-hides-a-root-the-exit-names', VERBS, 'const behind = root ? ', 'const behind = false ? ', ['PV29']),
+  M('the-home-line-says-the-origin-for-every-home-without-a-root', VERBS, " : shown.form === 'origin' ? ", ' : true ? ', ['PV29']),
+  M('a-keyring-parse-error-is-quoted', VERBS, "${e?.code ? ` (${e.code})` : ' as JSON'}", ': ${e.message}', ['PV24']),
+  M('the-held-entry-inherits-the-keyring-entry', VERBS, '[slug, { identity_salt: a?.identity_salt }]', '[slug, Object.assign(Object.create(a ?? null), { identity_salt: a?.identity_salt })]', ['PV28']),
+  M('the-consent-plan-takes-the-passport-from-the-pot', VERBS, 'passport: passportOf(origin ? origin.root : pot, kin.slug) };', 'passport: passportOf(pot, kin.slug) };', ['PV28']),
+  // the keyring's declared home (Mori-shin's ruling of 2026-12-19, 01MA6TKC0X5N4WG8QX88TWN6CV)
+  // one body, one passport (Mori-shin, 2026-12-19, 01MA76M7M6B50JK25BTYZ2JP2A §1). The guard in enterSignRun alone is an equivalent mutant while the merge works
+  // (nothing reaches it to drop), so it is watched with the merge off: the-hosts-own-passport-is-not-kept goes red on the guard's refusal.
+  M('the-arriving-passport-is-written-over-the-hosts', VERBS, ['  if (slugOf && fs.existsSync(path.join(pot, passportRel({ slug: slugOf })))) {', '    if (dropped) no(`${dropped}; nothing written`);'], ['  if (false) {', '    if (false) no(`${dropped}; nothing written`);'], ['PV37']),
+  M('a-dropped-item-is-not-seen', VERBS, '    if (!n) return `the write would drop certificates', '    if (false) return `the write would drop certificates', ['PV38']),
+  M('a-dropped-signature-is-not-seen', VERBS, '    for (const [k, v] of sigsOf(it)) if (ns.get(k) !== v) return', '    for (const [k, v] of sigsOf(it)) if (false) return', ['PV38']),
+  M('a-carried-signature-goes-into-any-item', VERBS, '    if ((fmt === FORMATS.exit || fmt === FORMATS.entry) && Array.isArray(items[i]?.signatures)', '    if (Array.isArray(items[i]?.signatures)', ['PV38']),
+  M('a-carried-signature-is-not-added', VERBS, '      if (add.length) items[i] = { ...items[i], signatures:', '      if (false) items[i] = { ...items[i], signatures:', ['PV38']),
+  // debt B2 (2026-12-19): an origin kin's half of an entry on the kept key signs through the gate
+  M('the-kept-origin-key-reads-custody', KEYS, 'signers.kin = PV.keptOriginSigner(kept, hg, ctx.f, chk.input.kin, originAsk(ctx)) ?? undefined;', 'signers.kin = undefined;', ['PV35', 'PV36']),
+  M('a-kept-origin-key-needs-no-gate', VERBS, "  if (!origin) return null;\n  if (typeof ask !== 'function') no(ORIGIN_SIGN_REFUSAL);\n", '  if (!origin) return null;\n', ['PV36']),
+  M('every-kept-home-is-the-gates', VERBS, 'const origin = originHomeOf(kept, hg, flags);\n  if (!origin) return null;', 'const origin = originHomeOf(kept, hg, flags) ?? { root: kept, keyring: kept };\n  if (!origin) return null;', ['PV36']),
+  M('the-kept-home-is-not-asked-if-closed', KEYS, '      ctx.stopIfClosed(hg.garden);\n      signers.kin = PV.keptOriginSigner(', '      signers.kin = PV.keptOriginSigner(', ['PV36']),
+  M('the-kept-origin-kin-signs-in-the-gardeners-role', VERBS, "return originSigner(ask, origin, { slug: kin?.slug, role: 'kin', entity: kin });", "return originSigner(ask, origin, { slug: kin?.slug, role: 'gardener', entity: kin });", ['PV35']),
+  // PV39: crossings that name --keyring-root wait on a --sign row through it (Mori-shin). The sign side reads its salt from the keyring home, never the bodies' tree.
+  M('the-signing-salt-is-read-from-the-bodies-tree', VERBS, "    ring = JSON.parse(fs.readFileSync(origin.keyring, 'utf8'));\n  } catch (e) {\n    no(`at --sign", "    ring = JSON.parse(fs.readFileSync(path.join(origin.root, 'tools', 'keyring', 'locked-salts.json'), 'utf8'));\n  } catch (e) {\n    no(`at --sign", ['PV39']),
+  M('the-keyring-home-is-ignored', VERBS, '    ringRoot = path.resolve(ringGiven);\n', '    void path.resolve(ringGiven);\n', ['PV39', 'PV33']),
+  M('a-keyring-home-need-be-no-directory', VERBS, 'if (!fs.existsSync(ringRoot) || !fs.statSync(ringRoot).isDirectory()) no(', 'if (false) no(', ['PV33']),
+  M('an-empty-keyring-home-is-the-origin-root', VERBS, "if (typeof ringGiven !== 'string' || !ringGiven) no(", 'if (false) no(', ['PV33']),
+  M('the-refusal-names-the-origin-root-for-the-keyring-home', VERBS, "    ringFlag = '--keyring-root';\n", '', ['PV33']),
+  M('the-keyring-flag-is-not-known', KEYS, "  'keyring-root',\n", '', ['PV34', 'PV33']),
 ];
 
 const onlyNames = process.argv[2] === '--only' ? process.argv[3].split(',') : null;
@@ -149,7 +231,9 @@ const every = Object.keys(control.rows);
 say(control.status === 0 && every.length >= 9 && every.every((k) => control.rows[k] === 'PASS'), `control: an unbroken copy is green on all ${every.length} rows`);
 fs.rmSync(path.join(TMP, 'control'), { recursive: true, force: true });
 
-for (const m of onlyNames ? MUTANTS.filter((x) => onlyNames.includes(x.name)) : MUTANTS) {
+const picked = onlyNames ? MUTANTS.filter((x) => onlyNames.includes(x.name)) : MUTANTS;
+for (const n of onlyNames ?? []) if (!MUTANTS.some((x) => x.name === n)) say(false, `${n}: no such mutant (a name that is not in the list runs nothing)`);
+for (const m of picked) {
   const real = path.join(SKILLS, m.file);
   const source = fs.readFileSync(real, 'utf8');
   const n = m.edits.map(([f]) => occurrences(source, f)).find((k) => k !== 1) ?? 1;
@@ -171,5 +255,5 @@ for (const m of onlyNames ? MUTANTS.filter((x) => onlyNames.includes(x.name)) : 
 }
 
 fs.rmSync(TMP, { recursive: true, force: true });
-console.log(`\n${failed ? `${failed} guard(s) NOT watched to fail` : `all ${MUTANTS.length} planted faults caught, the control green`}`);
+console.log(`\n${failed ? `${failed} guard(s) NOT watched to fail` : `all ${picked.length} planted faults that ran were caught${onlyNames ? ` (of ${MUTANTS.length}; --only)` : ''}, the control green`}`);
 process.exit(failed ? 1 : 0);

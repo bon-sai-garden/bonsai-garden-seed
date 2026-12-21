@@ -163,7 +163,7 @@ def plugin_with_file(g: Path, name: str, data: bytes) -> None:
     (g / "plugin.json").write_text(json.dumps({"name": PP.PLUGIN, "version": "0.0.1", "description": "planted"}), encoding="utf-8")
     (g / "guardian.txt").write_bytes(data)
     T.commit(g)
-    T.list_(g, name, "roll.md", [{"kind": "plugin", "name": PP.PLUGIN, "owner": SLUG, "root": "f", "plugin-json": "f:plugin.json", "files": {"data/guardian.txt": "f:guardian.txt"}, "bodies": [{"slug": SLUG, "root": "f"}]}])
+    T.list_(g, name, "roll.md", [{"kind": "plugin", "name": PP.PLUGIN, "owner": SLUG, "root": "f", "plugin-json": "f:plugin.json", "files": {"data/guardian.txt": "f:guardian.txt"}, "bodies": [{"slug": SLUG, "root": "f"}]}] + PP.PASSPORT_BODY)
 
 
 def main() -> int:

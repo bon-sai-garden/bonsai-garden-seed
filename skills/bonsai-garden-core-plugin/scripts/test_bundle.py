@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-10-31
-# updated: 2026-11-01
+# updated: 2026-12-19
 # ---
 """test_bundle.py: the package and the pin (B10-66; spec-gardeners-keys §11 and §13, A32 to A37; Mori-shin's build order P5).
 
@@ -25,6 +25,9 @@ shin the envelope lists, fixother's the guardian's, root and gardener are throwa
       gardener's: no `consent`), one that does not list the package's own sealing key, one whose guardian's `parent` is not the
       registry's Bonsai, a planted garden (garden.json) with no envelope at all; the origin's own garden (no garden.json) builds
       and carries none; a list past its end date is written and said (`lapsed`), never refused
+  A32o the origin's own garden WITH garden.json (pot.json role origin, its id; core's isOriginPot, asked through origin-of.mjs) builds
+      and carries no envelope; an origin that holds a list is refused; unclear is planted (another garden's id, another role, a
+      pot.json that does not parse, a root fingerprint in garden.json): each refused for want of its list (Mori-shin, 2026-12-19)
   A33 `--keys bundle` on a package whose envelope fails a reader row, or whose shin signature is made under another key: refused
       by the row's name, before any seal is asked (the manifest is made consistent so only the order shows it)
   A34 a custodian manifest (a newborn's first package) under `--keys bundle`: refused, naming the pot route, before any key or pin
@@ -190,9 +193,14 @@ def make_envelope(tmp: Path, out: Path, garden: str, parent: str, **spec) -> Non
     assert rc == 0, o
 
 
-def planted(base: Path, tmp: Path, name: str, *, envelope: bool = True, garden_json: bool = True, newborn: bool = False, **spec):
+def planted(
+    base: Path, tmp: Path, name: str, *, envelope: bool = True, garden_json: bool = True, newborn: bool = False,
+    pot_json: str | dict | None = None, garden_extra: dict | None = None, **spec,
+):
     """A copy of the planted garden that is a PLANTED garden (garden.json, and the pot's garden-attestation.json), its package
-    list naming fixkin; returns (garden, garden id)."""
+    list naming fixkin; returns (garden, garden id). `pot_json`: a pot.json beside garden.json, as a dict (`"garden": "@"` is
+    this garden's id) or as raw text; "origin" is the origin's own (role origin, this garden's id). `garden_extra`: fields
+    added to garden.json (a root fingerprint, say)."""
     g = X.fresh(base, tmp / name)
     if newborn:
         rc, o = N.write_line(g, "--newborn")
@@ -202,7 +210,12 @@ def planted(base: Path, tmp: Path, name: str, *, envelope: bool = True, garden_j
     reg = json.loads((g / "agents" / "registry.json").read_text())
     bonsai = next(a["fingerprint"] for a in reg["agents"] if a["slug"] == "bonsai")
     if garden_json:
-        (g / "garden.json").write_text(json.dumps({"garden": gid, "lab-preview": bool(spec.get("lab"))}), encoding="utf-8")
+        (g / "garden.json").write_text(json.dumps({"garden": gid, "lab-preview": bool(spec.get("lab")), **(garden_extra or {})}), encoding="utf-8")
+    if pot_json is not None:
+        pj = {"role": "origin", "garden": "@"} if pot_json == "origin" else pot_json
+        if isinstance(pj, dict):
+            pj = json.dumps({k: (gid if v == "@" else v) for k, v in pj.items()})
+        (g / "pot.json").write_text(pj, encoding="utf-8")
     if envelope:
         make_envelope(tmp, g / "garden-attestation.json", gid, bonsai, **spec)
     T.commit(g)
@@ -337,6 +350,45 @@ def main() -> int:
             "A32 the origin's own garden (no garden.json) builds and carries no envelope; --keys bundle on it is [no-bundle]",
             rc == 0 and p2 is not None and not (p2 / ENV).exists() and rc2 == 1 and "[no-bundle]" in out2,
             f"build rc={rc}, package={p2 is not None}, envelope present={bool(p2 and (p2 / ENV).exists())}, {out[-300:]} || wake rc={rc2}: {out2}",
+        )
+        # ── A32o the origin that carries garden.json (Mori-shin's ruling 01MA6TKC0X5N4WG8QX88TWN6CV, 2026-12-19) ───────────────
+        # core's one predicate (isOriginPot): pot.json role origin, its garden the garden.json's, no root field. Unclear is planted.
+        gg, _ = planted(base, tmp, "a32o-origin", envelope=False, pot_json="origin")
+        rc, out, p2 = build_pkg(gg, tmp, "a32o-x0")
+        T.expect(
+            "A32o the origin's own garden WITH garden.json (pot.json role origin, its id) builds and carries no envelope",
+            rc == 0 and p2 is not None and not (p2 / ENV).exists(),
+            f"build rc={rc}, package={p2 is not None}, {out[-400:]}",
+        )
+        gg, _ = planted(base, tmp, "a32o-list", pot_json="origin")
+        rc, out, p2 = build_pkg(gg, tmp, "a32o-list-x")
+        T.expect(
+            "A32o an origin that holds a garden-attestation.json is refused, naming the origin and the list, and no package is written",
+            rc != 0 and "origin" in out and "garden-attestation.json" in out and p2 is None,
+            out[-400:],
+        )
+        for tag, kw in (
+            ("pot.json names another garden", {"pot_json": {"role": "origin", "garden": "01AAAAAAAAAAAAAAAAAAAAAAAA"}}),
+            ("pot.json's role is not origin", {"pot_json": {"role": "planted", "garden": "@"}}),
+            ("pot.json does not parse", {"pot_json": "{ not json"}),
+            ("garden.json carries a root fingerprint", {"pot_json": "origin", "garden_extra": {"root-fingerprint": "00" * 16}}),
+        ):
+            gg, _ = planted(base, tmp, f"a32o-{abs(hash(tag)) % 10**6}", envelope=False, **kw)
+            rc, out, p2 = build_pkg(gg, tmp, f"a32o-x-{abs(hash(tag)) % 10**6}")
+            T.expect(
+                f"A32o unclear is planted: {tag}, no list: refused, naming attest consent",
+                rc != 0 and "attest consent" in out and p2 is None,
+                out[-400:],
+            )
+        # a planted garden that CLAIMS origin (pot.json role origin, its own id) builds with no list: the claim opens nothing,
+        # because the package then has no list to wake from (the ruling's fail-safe, Fuji-shin's row)
+        gg, _ = planted(base, tmp, "a32o-claim", envelope=False, pot_json="origin")
+        rc, out, p2 = build_pkg(gg, tmp, "a32o-claim-x")
+        rc2, out2 = wake(p2, home) if p2 else (0, "no package")
+        T.expect(
+            "A32o a planted garden that claims origin builds with no list, and its package under --keys bundle is [no-bundle], never garden-ok",
+            rc == 0 and p2 is not None and rc2 == 1 and "[no-bundle]" in out2 and word(out2) != "garden-ok",
+            f"build rc={rc}; wake rc={rc2}: {out2[-300:]}",
         )
         gg, gid_l = planted(base, tmp, "a32-lapsed", created="2020-01-01", expires="2020-06-01")
         rc, out, p3 = build_pkg(gg, tmp, "a32l")
@@ -603,11 +655,21 @@ def main() -> int:
             zz = gg / "out" / "fixkin.zip"
             pm = T.extract(zz, tmp / "m-nowrite-x") if zz.is_file() else None
             T.expect("M the builder writes the envelope: a copy that does not leaves the package without it", pm is not None and not (pm / ENV).exists(), out)
-            m = builder_mutant("noenvelope", ("    src = root / ATTESTATION\n    if not src.is_file():\n        raise Refused(", "    src = root / ATTESTATION\n    if False:\n        raise Refused("))
+            m = builder_mutant("noenvelope", ("    if not src.is_file():\n        raise Refused(\n            f\"{u.name}: {u.root_name!r} is a planted garden", "    if False:\n        raise Refused(\n            f\"{u.name}: {u.root_name!r} is a planted garden"))
             made.append(m)
             gg, _ = planted(base, tmp, "m-noenv", envelope=False)
             rc, out = T.build(gg, "coded.json", pkg=m)
             T.expect("M the builder refuses a planted garden with no list, naming attest and consent: a copy without that refusal no longer names them", "attest consent" not in out, out)
+            m = builder_mutant("origin-always", ("    origin = _is_origin(root)\n", "    origin = True\n"))
+            made.append(m)
+            gg, _ = planted(base, tmp, "m-origin-always", envelope=False, pot_json={"role": "origin", "garden": "01AAAAAAAAAAAAAAAAAAAAAAAA"})
+            rc, out = T.build(gg, "coded.json", pkg=m)
+            T.expect("M the builder asks core's predicate: a copy that calls every garden the origin builds a planted one with no list", rc == 0 and (gg / "out" / "fixkin.zip").is_file(), out)
+            m = builder_mutant("origin-list", ("    if origin and src.is_file():\n", "    if False:\n"))
+            made.append(m)
+            gg, _ = planted(base, tmp, "m-origin-list", pot_json="origin")
+            rc, out = T.build(gg, "coded.json", pkg=m)
+            T.expect("M the builder refuses a list at the origin: a copy without that refusal builds it", rc == 0 and (gg / "out" / "fixkin.zip").is_file(), out)
         finally:
             for m in made:
                 m.unlink(missing_ok=True)

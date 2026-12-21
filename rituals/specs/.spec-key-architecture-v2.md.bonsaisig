@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MABMC0P2Y219MFFNF1F0E334",
+  "signer": "mori-shin",
+  "role": "owner",
+  "fingerprint": "3b4054bab2e8f668fdec615d8d67287e",
+  "timestamp": "2026-12-21T12:55:27Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "rituals/specs/spec-key-architecture-v2.md",
+  "file-hash": "d5b17b2fdeba0b8609edcacb08eb8e90d8e97601e0e865c0e8154437403a723ae0d0bea0e80cfcd948a08ee0c3b3044d93a5008211913c00ca1d83de2c8c5bf8",
+  "signature": "8BnAk77s6YftJUVAIAQt5vx417y8lQf6IdL6HzDoF0vBJ8wcohcNaxCrO7oDYLvEjVL2TAhBrqQ5gCtV05puDw=="
+}

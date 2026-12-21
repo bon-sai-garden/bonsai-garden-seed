@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-12-14T08:27:33Z",
+  "timestamp": "2026-12-21T11:03:52Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-core-plugin/scripts/test_passport_wake.py",
-  "file-hash": "9e333b562ee8016f4bb1cce4087ed9074df697ff9687d3a4badef9544dec9ea6bb772a04d8fd617bc1e4d79fa6a24f262a29256c1151b870d8fc15126947df29",
-  "signature": "NbLf5Ejoe8l1t6ghGJKPvu84RNzBKiqT9WQytKluUvWYr7g+NmHfENdDfWN4oFQhtCHPGPD7KCfqcQyPW6tuDg=="
+  "file-hash": "4ca473d52d7d6a259f449b1cc6dac98b8f09c8ea7ed347f3c65eaa385cecf0773c5e070b46cd62508859e56199c501ecd4a1bd94d13f1b60462a23f2a523bd79",
+  "signature": "WsIpUGKfnTBDPxVC3XcU4GmfyHSAt+VcZn5eNTIztSAIrmfG5LQaegs0dSeeE9fJLILzpBm1ML88/AoekfF/AQ=="
 }

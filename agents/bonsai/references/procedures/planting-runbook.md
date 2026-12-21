@@ -4,8 +4,8 @@ title: "Planting runbook — the technical sequence, stage 5 to the first waking
 type: procedure
 tended-by: bonsai
 created: 2026-10-11
-updated: 2026-11-07
-version: 0.12.5-draft
+updated: 2026-12-19
+version: 0.12.6-draft
 status: draft
 tags: [garden-walk, planting, runbook, bunshin, keys, rt]
 ---
@@ -409,3 +409,12 @@ The numbers are the rehearsal's own gap log, which stays with the walk (intel, o
 | 90 | The conformance checker failed its own exec guard | reported to Baisai |
 | 95 | Three skills to be limited to some kin | advice blocks shipped; the harness gates open (outside the planting) |
 | 98 | Stale MCP, the validator without its schema, invented types, the filename audit | fixed in core (schema copy, audit exemptions); here: 7b (types from the enum) |
+
+## What a planting by a Codex guardian taught (2026-11-08 to 2026-12-19)
+
+- **A guardian steered headless cannot seal.** Codex's `workspace-write` sandbox cannot see the login keychain: `security find-generic-password` exits 44 there, and `seal-staged` halts: no offered backend holds the garden root's salt, though the item exists. The edit can run headless; **every seal runs in the gardener's own terminal or his own Codex seat**, by a pinned script that writes a result file. A prompt for a Keychain allow is his hand, and I tell him first, in one line. Widening the sandbox is his decision, never mine.
+- **`--add-dir <pot>/.git`** lets a sandboxed Codex `git add`; it also lets it commit, so the prompt forbids it and I read `git log` after. Run it with `PYTHONDONTWRITEBYTECODE=1` (a stray `__pycache__` in the rt breaks `rt doctor`) and from the pot, not the pod. Name the MCP in every prompt: the pot's AGENTS.md says `<name>-garden`, which can be an older service of the same name.
+- **A word that reads two ways is asked before anything is touched.** *"Drop and apply custodianship"*: dropping `author:` from a file the guardian tends makes the seal **owner** (core `credit.py`: no conflict); `seal-staged` has no `--role`, so custodian cannot be forced after the drop. He ruled *owner seal*. A custodian seal in the guardian's own body stays a conformance WARN (7h, open).
+- **An editor side-effect to watch:** the guardian's edit also added a trailing newline to each file. Prove an edit with `git diff` against the index and say what else moved.
+- **The garden's law is sealed by the gardener, not found sealed.** `lore/covenant.md` and `lore/codex.md` arrived with no sidecars though a handover said they were sealed; check with `ls -a lore/`. Seal `--as <gardener>` in his terminal, commit under his identity.
+- **Order that worked:** read state and write done/left down first; ask the one fork; edit by the guardian; he seals by script; check (`seal-staged --check`, roles, pinned conformance, `certificate verify`); commit by named path (the kin's own files as the kin, the gardener's seals as him); then tell the passport thread the destination `name`, root fingerprint and gardener key, each read from `garden.json` and the registry.

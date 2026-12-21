@@ -6,7 +6,7 @@ tended-by: bonsai
 author: hissai
 created: 2026-09-02
 updated: 2026-12-13
-version: 3.3.7-rc
+version: 3.3.9-rc
 status: final
 for: bonsai
 sparring-partner: eisai

@@ -114,6 +114,10 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Source checkout and emitted package are explicit layouts of the same verifier.
+// Host tooling uses the source copy, so no code from the package is executed.
+const SOURCE = path.basename(HERE) === 'scripts' && path.basename(path.dirname(HERE)) === 'bonsai-garden-core-plugin';
+const SIGN_HOME = SOURCE ? path.resolve(HERE, '../../bonsai-garden-sign') : path.join(HERE, 'bonsai-garden-sign');
 // the manifest's own seal, under either name: the Node finder in bonsai-garden-sign/lib/sidecar-format.mjs
 // is the one rule, asked in main() for both of its names; this set only keeps the seal out of
 // "every byte", and builds no sidecar name of its own
@@ -181,10 +185,10 @@ async function main() {
   const pkg = a.dir ? path.resolve(a.dir) : findPackage(HERE);
   if (!pkg || !fs.existsSync(path.join(pkg, 'MANIFEST.json'))) fail('no MANIFEST.json — this is not a sealed package');
 
-  const libVerify = path.join(HERE, 'bonsai-garden-sign', 'lib', 'verify.mjs');
+  const libVerify = path.join(SIGN_HOME, 'lib', 'verify.mjs');
   if (!fs.existsSync(libVerify)) fail(`no verifier at ${path.relative(pkg, libVerify) || libVerify}`);
   const verify = await import(pathToFileURL(libVerify).href);
-  const finder = await import(pathToFileURL(path.join(HERE, 'bonsai-garden-sign', 'lib', 'sidecar-format.mjs')).href);
+  const finder = await import(pathToFileURL(path.join(SIGN_HOME, 'lib', 'sidecar-format.mjs')).href);
   const manifestFile = path.join(pkg, 'MANIFEST.json');
   for (const p of [finder.sidecarPathFor(manifestFile), finder.legacySidecarPathFor(manifestFile)])
     OWN.add(path.basename(p));
@@ -235,7 +239,7 @@ async function main() {
   // ships (pot-keys.mjs); a pot that contains this package, or sits inside it, is no key source at all
   let pot = null;
   if (a.keys === 'pot' && !unsealed) {
-    const potLib = await import(pathToFileURL(path.join(HERE, 'bonsai-garden-sign', 'lib', 'pot-keys.mjs')).href);
+    const potLib = await import(pathToFileURL(path.join(SIGN_HOME, 'lib', 'pot-keys.mjs')).href);
     const real = (p) => {
       try {
         return fs.realpathSync(p);
@@ -285,7 +289,7 @@ async function main() {
   // gardener's pin, all before the seal is asked and by the one lib the package ships (bonsai-garden-sign/lib/bundle-keys.mjs)
   let bundle = null;
   if (a.keys === 'bundle' && !unsealed) {
-    const bundleLib = await import(pathToFileURL(path.join(HERE, 'bonsai-garden-sign', 'lib', 'bundle-keys.mjs')).href);
+    const bundleLib = await import(pathToFileURL(path.join(SIGN_HOME, 'lib', 'bundle-keys.mjs')).href);
     const sc = finder.findSidecar(manifestFile);
     if (sc.status !== 'ok') fail(`manifest seal: ${sc.status}`);
     let claim = {};
@@ -327,7 +331,7 @@ async function main() {
       if (!rel.startsWith('..') && !path.isAbsolute(rel))
         fail(`$BONSAI_GARDEN (${root}) contains this package; its keys would be the package's own`);
       const { resolveGardenRoot } = await import(
-        pathToFileURL(path.join(HERE, 'bonsai-garden-sign', 'lib', 'garden-root.mjs')).href
+        pathToFileURL(path.join(SIGN_HOME, 'lib', 'garden-root.mjs')).href
       );
       const r = resolveGardenRoot(null);
       if (path.resolve(r) !== root) fail(`garden root resolved to ${r}, not $BONSAI_GARDEN`);
@@ -340,7 +344,7 @@ async function main() {
       if (kh) {
         const keyHome = path.resolve(kh.replace(/^~(?=$|\/)/, process.env.HOME || '~'));
         const want = custodian ? m.custodian : m.owner;
-        const gr = await import(pathToFileURL(path.join(HERE, 'bonsai-garden-sign', 'lib', 'garden-root.mjs')).href);
+        const gr = await import(pathToFileURL(path.join(SIGN_HOME, 'lib', 'garden-root.mjs')).href);
         let key;
         try {
           key = gr.loadPublicKey(keyHome, want);

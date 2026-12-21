@@ -301,12 +301,38 @@ def put_initial(g: Path, text: str) -> None:
     T.commit(g)
 
 
+# The gardener's rule of 2026-12-21 (package.py, passport_holders_unnamed): a kin whose body holds a passport is also named as their own
+# body, or no run passes. The planted fixkin holds one in these rows, so every plugin list here names them too; the plugin is what is tested.
+PASSPORT_BODY = [{"kind": "body", "slug": SLUG, "root": "f"}]
+
+
+def _plugin_only(build):
+    """A run of a list that holds a plugin builds the plugin alone (--only), unless the row names its own --only: the passport
+    holder's single package, now named in every such list, is not what these rows test, and would write an archive of its own."""
+
+    @functools.wraps(build)
+    def run(g, lst, *extra, **kw):
+        try:
+            entries = json.loads((Path(g) / lst).read_text(encoding="utf-8")).get("packages", [])
+        except (OSError, ValueError, AttributeError):
+            entries = []
+        names = [e.get("name") for e in entries if isinstance(e, dict) and e.get("kind") == "plugin"]
+        if names and "--only" not in extra:
+            extra = (*extra, "--only", *names)
+        return build(g, lst, *extra, **kw)
+
+    return run
+
+
+T.build = _plugin_only(T.build)
+
+
 def plugin_list(g: Path, name: str = "plug.json", bodies: tuple = (SLUG, "fixother")) -> None:
     """A list that builds the named bodies of the planted garden as ONE plugin (units under skills/<slug>/). A body is a slug, or a dict that adds to its entry (the text-only fields)."""
     (g / "plugin.json").write_text(json.dumps({"name": PLUGIN, "version": "0.0.1", "description": "planted"}), encoding="utf-8")
     T.commit(g)
     T.list_(g, name, "roll.md", [{"kind": "plugin", "name": PLUGIN, "owner": SLUG, "root": "f", "plugin-json": "f:plugin.json",
-                                  "bodies": [b if isinstance(b, dict) else {"slug": b, "root": "f"} for b in bodies]}])
+                                  "bodies": [b if isinstance(b, dict) else {"slug": b, "root": "f"} for b in bodies]}] + PASSPORT_BODY)
 
 
 def plugin_dir(g: Path, tmp: Path, into: str) -> Path | None:
@@ -365,7 +391,9 @@ def head_root_plugin(g: Path, tmp: Path, copy: bool) -> str:
     entry = {"kind": "plugin", "name": PLUGIN, "owner": SLUG, "root": "h", "plugin-json": "h:plugin.json", "bodies": [{"slug": SLUG, "root": "f"}]}
     if copy:
         entry["files"] = {HEAD_COPY: "h:garden-attestation.json"}
-    p = T.list_(g, "head.json", "roll.md", [entry])
+    # h is a copy of the planted garden, so its registry holds fixkin's passport too: the rule asks every root with a
+    # registry, so that body is named from h as well (built from neither, as the wrapper builds the plugin alone)
+    p = T.list_(g, "head.json", "roll.md", [entry] + PASSPORT_BODY + [{"kind": "body", "slug": SLUG, "root": "h"}])
     d = json.loads(p.read_text(encoding="utf-8"))
     d["roots"]["h"] = str(h)
     p.write_text(json.dumps(d, indent=2), encoding="utf-8")

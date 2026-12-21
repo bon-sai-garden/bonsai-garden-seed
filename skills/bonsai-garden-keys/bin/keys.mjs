@@ -5,7 +5,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-06
-// updated: 2026-12-07
+// updated: 2026-12-19
 // ---
 //
 // keys.mjs — spec-gardeners-keys.md §2: detect, id, mint, recover, namespace, identity, derive,
@@ -95,6 +95,7 @@ import { makeOrigin, countProblem } from '../../bonsai-garden-mark/origin.mjs';
 import { v2SchemaProblem } from '../../bonsai-garden-sign/lib/seal-v2.mjs';
 import { signData, verifySignature } from '../../bonsai-garden-sign/lib/derive-key.mjs';
 import { potVerdict, NOT_LAB_NOTE, labNote } from '../lib/pot-verdict.mjs';
+import { packageEntryFor, verifyRegisteredPackage, checkPackageIndex, checkAcceptedPassport } from '../lib/published-package.mjs';
 import { newUlid, whyBad } from '../../bonsai-garden-sign/lib/ulid-rule.mjs';
 import { creditInfo, sealRole } from '../../bonsai-garden-sign/lib/credit.mjs';
 import { readSealPolicy, prepareV2, nowUtc, v2Payload, V2_OPTIONAL } from '../../bonsai-garden-sign/lib/seal-v2.mjs';
@@ -198,6 +199,8 @@ const KNOWN = new Set([
   'pin-root',
   'pins',
   'published-keys',
+  'origin-root',
+  'keyring-root',
   'attest-keys',
   'attest-root',
 ]);
@@ -273,6 +276,9 @@ const USAGE = `keys.mjs — the gardener's keys (spec-gardeners-keys.md), verbs 
                    [--consent <hash>] (--check | --sign [--as kin|gardener|both] --expect exit=<hash>,consent=<hash>,vouch=<hash>)
                                                     the vouch and the exit at home. --check reads and writes nothing; --sign signs only the hashes --check printed.
                                                     The gardener's half is his hand, at a terminal of his own
+  passport consent|issue … [--origin-root <dir>]    for the origin garden (pot.json role "origin", no root): the tree that holds its bodies (agents/<slug>/) and its keyring (garden.json's
+                                                    keyring.path, tools/keyring). --check reads them and writes nothing; --sign asks the signing gate's statement verb (never custody) and writes the passport into that tree
+  passport consent|issue … [--keyring-root <dir>]   the origin's keyring kept apart from its bodies: the tree that holds garden.json's keyring.path (default: --origin-root)
   passport enter   --pot <dir> --passport <file> [--exit <hash>] [--slug <slug>] [--package <dir>] [--home-pot <dir>] [--pin-root <32 hex>]
                    [--pins <slug>=<32 hex>,...] [--published-keys]
                    [--attest-keys published|pot|garden] [--attest-root <dir>]
@@ -2092,6 +2098,15 @@ async function cmdSealStaged(ctx) {
       throw usage('seal-staged --check --pot <dir> takes no --as and no paths: it checks the whole commit');
     const staged = stagedIn(pot);
     const targets = new Set(staged.filter((r) => !isSidecar(r)));
+    // a deletion inside a registered package's body makes that package a target: removing a file is a change to it
+    for (const rel of stagedIn(pot, 'D')) {
+      try {
+        const pkg = packageEntryFor(pot, rel, reg);
+        if (pkg) targets.add(rel);
+      } catch (e) {
+        targets.add(`${rel} (${e.message})`);
+      }
+    }
     for (const sc of staged.filter(isSidecar)) {
       // a seal staged alone: its file is checked too
       try {
@@ -2104,7 +2119,33 @@ async function cmdSealStaged(ctx) {
     const problems = [];
     let custodyRefused = 0,
       labSoftened = 0;
+    // Installed arrivals are authenticated as complete owner-sealed packages,
+    // not re-sealed as host source files. Each package is checked once per run.
+    const packages = new Map();
     for (const rel of [...targets].sort()) {
+      let pkg;
+      try {
+        pkg = packageEntryFor(pot, rel, reg);
+        if (pkg) {
+          if (!packages.has(pkg.path)) {
+            try {
+              // the accepted passport in the ledger first: the record before the body
+              const accepted = await checkAcceptedPassport(pot, pkg);
+              const verified = verifyRegisteredPackage(pot, pkg);
+              checkPackageIndex(pot, pkg, verified);
+              packages.set(pkg.path, true);
+              console.log(`  ${verified.line} · ${accepted.line}`);
+            } catch (e) {
+              packages.set(pkg.path, false);
+              problems.push(`${pkg.path}: ${e.message}`);
+            }
+          }
+          continue; // a rejected package stays rejected; no per-file fallback
+        }
+      } catch (e) {
+        problems.push(`${rel}: ${e.message}`);
+        continue;
+      }
       const abs = path.join(pot, rel);
       if (!fs.existsSync(abs)) {
         problems.push(`${rel}: a seal is staged for a file that is not here`);
@@ -2511,6 +2552,15 @@ async function cmdCertificate(ctx, sub) {
 
 // ── passport: the kin's yes, the issue at home, the entry at the host (spec-passport 0.2.3 §3.8) ─────────────
 
+/**
+ * The origin's one question to its signing gate, for a passport statement: the gate at the account's fixed place (`ctx.gateBin`, never $HOME, a flag or the environment), with no opt-out
+ * and no test lever of this process's environment passed to it (gateEnv). The gate reads the origin's master from its own Keychain item and asks the person for the gardener's hand.
+ */
+function originAsk(ctx) {
+  const env = gateEnv(process.env);
+  return (args, stdin) => askGate(args, stdin, env, { bin: ctx.gateBin, caller: 'keys passport (bonsai-garden-keys)' });
+}
+
 /** The three verbs. `--check` reads and writes nothing; `--sign` signs only the hashes `--check` printed. The rules are the pure modules'; see lib/passport-verbs.mjs. */
 async function cmdPassport(ctx, sub) {
   if (!['consent', 'issue', 'enter'].includes(sub))
@@ -2519,9 +2569,20 @@ async function cmdPassport(ctx, sub) {
   const signing = ctx.f.sign === true;
   if (checking === signing) throw usage(`passport ${sub} takes --check or --sign, one of the two`);
   const g = garden(ctx);
-  needRoot(g);
+  // The origin garden has no root (spec §2.3). For the home's two verbs its exit has the origin form, read from the tree --origin-root names (its bodies and its keyring are outside its pot),
+  // and --sign asks the signing gate's statement verb (originAsk): custody is never read for the origin. A planted garden with no root has not minted, and still refuses; so does the enter, whose
+  // pot is a host.
+  let origin = null;
+  let locks;
+  try {
+    origin = sub === 'enter' ? null : PV.originHomeOf(ctx.pot, g, ctx.f);
+    if (!origin) needRoot(g);
+    locks = origin ? PV.originLocks(origin) : readLocks(ctx.pot);
+  } catch (e) {
+    throw libExit(e);
+  }
   const reg = potRegistry(ctx);
-  const c = { g, reg, locks: readLocks(ctx.pot), date: ctx.today() };
+  const c = { g, reg, locks, date: ctx.today(), origin };
   const term = ctx.terminal;
   const as = ctx.f.as ?? 'both';
   if (signing && sub !== 'consent' && !['kin', 'gardener', 'both'].includes(as)) throw usage('--as is kin, gardener or both');
@@ -2546,10 +2607,11 @@ async function cmdPassport(ctx, sub) {
       if (cplan.problems.length) throw refuse(`${cplan.problems[0].reason}: ${cplan.problems[0].detail}; nothing signed`);
       const stale = PV.consentChanged(cplan, expect);
       if (stale) throw refuse(stale);
-      const { hex } = await readMaster(ctx, g);
-      const r = PV.consentSign(ctx.pot, c, ctx.f, expect, hex);
+      const r = origin
+        ? PV.consentSign(ctx.pot, c, ctx.f, expect, null, { ask: originAsk(ctx) })
+        : PV.consentSign(ctx.pot, c, ctx.f, expect, (await readMaster(ctx, g)).hex);
       console.log(r.wrote ? `signed  ${r.rel}: the kin's yes ${r.hash.slice(0, 12)}` : `already signed: the kin's yes ${r.hash.slice(0, 12)}; nothing written`);
-      if (r.wrote) unsealedNote(ctx.pot, [r.rel]);
+      if (r.wrote) unsealedNote(r.root, [r.rel]);
       return;
     }
     if (sub === 'issue') {
@@ -2582,15 +2644,19 @@ async function cmdPassport(ctx, sub) {
         const typed = String((await term.ask("Type the kin's pair, the first two kanji of their ID, to sign; anything else stops:")) ?? '').trim();
         if (typed !== [...kin.id].slice(0, 2).join('')) throw refuse("what was typed is not the kin's pair; nothing signed");
       }
-      const { hex } = await readMaster(ctx, g);
-      const r = await PV.issueSignRun(ctx.pot, c, ctx.f, expect, { roles, hex, hand: gardenerHand && term.interactive });
+      const hand = gardenerHand && term.interactive;
+      const r = origin
+        ? await PV.issueSignRun(ctx.pot, c, ctx.f, expect, { roles, hex: null, hand, ask: originAsk(ctx) })
+        : await PV.issueSignRun(ctx.pot, c, ctx.f, expect, { roles, hex: (await readMaster(ctx, g)).hex, hand });
       console.log(`signed  ${r.rel} as ${r.signed.join(' and ') || 'no one new'} · ${r.pending.length ? `still owed: ${r.pending.join(', ')}` : 'the exit is complete: both sides signed'}`);
       const wrote = [r.rel];
+      if (r.root !== ctx.pot) unsealedNote(r.root, [r.rel]);
       if (r.books?.paths) {
         console.log(`the home's books: ${r.books.paths.join(', ')}`);
         wrote.push(...r.books.paths);
       }
-      unsealedNote(ctx.pot, wrote);
+      const inPot = r.root === ctx.pot ? wrote : wrote.slice(1);
+      if (inPot.length) unsealedNote(ctx.pot, inPot);
       if (r.books?.failed) throw halt(r.books.failed);
       return;
     }
@@ -2644,10 +2710,16 @@ async function cmdPassport(ctx, sub) {
       }
     }
     if (kept && roles.includes('kin')) {
-      // a kept key (§3.5): the original key signs here, from the home's custody within reach of this terminal
-      const hctx = { ...ctx, pot: kept, f: { ...ctx.f, pot: kept } };
+      // a kept key (§3.5): the original key signs here. The closed list is asked first. An origin home's key is the gate's (debt B2, 2026-12-19): the statement verb, as consent and issue,
+      // and its master salt is never read; any other home's signs from its own custody within reach of this terminal.
       const hg = readJson(P.garden(kept));
       if (!hg) throw refuse(`no garden.json in ${kept}; nothing signed`);
+      ctx.stopIfClosed(hg.garden);
+      signers.kin = PV.keptOriginSigner(kept, hg, ctx.f, chk.input.kin, originAsk(ctx)) ?? undefined;
+    }
+    if (kept && roles.includes('kin') && !signers.kin) {
+      const hctx = { ...ctx, pot: kept, f: { ...ctx.f, pot: kept } };
+      const hg = readJson(P.garden(kept));
       const { hex: hhex } = await readMaster(hctx, hg);
       const hs = readLocks(kept).agents[chk.input.kin.slug]?.signing_salt;
       if (!hs) throw refuse(`custody: ${chk.input.kin.slug} has no signing salt in the home pot; nothing signed`);

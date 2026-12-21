@@ -2,11 +2,11 @@
   "format": "bonsaisig/2",
   "id": "01M3BS42KPT7BTQZ8BWF6MNDT2",
   "signer": "baisai",
-  "role": "custodian",
+  "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-12-13T10:22:46Z",
+  "timestamp": "2026-12-21T13:33:04Z",
   "algorithm": "ed25519+blake2b512",
   "target": "README.md",
-  "file-hash": "4823c42f02053c55675b431604bc4d712df35344e66c6abd073102d321be8743d866a9143b3223679453c4148116791767bb4ea3a9cf2dd939b36c18fb8fc59b",
-  "signature": "7Qs8cRnA+uFWQeBGTNTtAn+kDeA+8z7GvlkcA2v/Qh6Vdazv/ehNKocWwH179VWwFCcGXgBuGDZNxzD4CJ88AQ=="
+  "file-hash": "602587c9443e825036fde9436fce99130f9bf15c9ce472503345e57ec7ef5cd441ed3a03905c3b0fc0bd261135b8f36b14f8aefb532a8778b8e0558f0fc95c66",
+  "signature": "fPLz4Tfn4GPTDEuFrpOLxSRUEy7seg3DWFXWuvt4fFWOGJRE+Wu86glrvI656ydxyZmCDAqShaIvZKp34tqfAw=="
 }

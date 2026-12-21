@@ -67,7 +67,78 @@ export const PUBLISHED_WITHDRAW_URL = 'https://bon-sai.garden/attest/withdraw';
  */
 export const WORKSHOP_VERIFY_PK = 'nC0eCKpG+TXJhDQu1eQx9YHUQ3GaCpqUAt3s7H0adj0=';
 
-const TIMEOUT_MS = 15000;
+/**
+ * The retry (the gardener, 2026-12-19: "Yes, add a retry"; Eisai's seat failed to start twice on one slow and one garbled
+ * answer, and the same check passed minutes later). A bounded retry for the TRANSIENT only: no answer in time, a connection
+ * error, HTTP 5xx or 429, and an answer that is not JSON or not the /verify contract (truncated, garbled). Three attempts in
+ * all, a short backoff with jitter between them, and a wall-clock cap on the whole: no attempt is started that the cap
+ * cannot hold, and each attempt's own timeout is clipped to what is left. A DEFINITIVE answer is never retried: a
+ * well-formed `ok:false` (unknown signer, bad signature, withdrawn), an unsigned or forged answer, any other HTTP status, and
+ * every verdict drawn after the answer (a fingerprint or payload mismatch). Fail closed: after the last attempt the status is
+ * the one a single attempt would have given, and the reason names the last error and the number of attempts.
+ *
+ * `retry` is a parameter for the tests only (fast delays, short timeouts); like `fetchImpl` and `pinnedKey` it has no
+ * environment variable, and nothing here can turn the retry into a way to believe an answer: every attempt is judged alone.
+ */
+export const RETRY = Object.freeze({ attempts: 3, delaysMs: [500, 1500], jitter: 0.25, timeoutMs: 10000, capMs: 30000 });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const transientStatus = (s) => s === 429 || (s >= 500 && s <= 599);
+
+/**
+ * POST `body` to `url` and return the parsed /verify-shaped JSON, retrying the transient. `words` holds the wording of the
+ * four failures (each a function), so that the two callers keep the lines they always had.
+ *   { json } | { status: 'keys-unreachable' | 'answer-malformed', reason }
+ */
+async function fetchAnswer({ url, body, fetchImpl, retry = RETRY, words }) {
+  const cfg = { ...RETRY, ...retry };
+  const t0 = Date.now();
+  let last = null;
+  let n = 0;
+  for (let i = 0; i < cfg.attempts; i++) {
+    if (i > 0) {
+      const base = cfg.delaysMs[Math.min(i - 1, cfg.delaysMs.length - 1)] ?? 0;
+      const wait = Math.max(0, Math.round(base * (1 + cfg.jitter * (Math.random() * 2 - 1))));
+      if (Date.now() - t0 + wait >= cfg.capMs - 50) break; // no attempt that the cap cannot hold
+      await sleep(wait);
+    }
+    n++;
+    const left = cfg.capMs - (Date.now() - t0);
+    last = await attemptOnce({ url, body, fetchImpl, timeoutMs: Math.min(cfg.timeoutMs, left), words });
+    if (!last.transient) break;
+  }
+  if (last.json) return { json: last.json };
+  const { status, reason } = last;
+  return { status, reason: n > 1 ? `${reason} (after ${n} attempts)` : reason };
+}
+
+async function attemptOnce({ url, body, fetchImpl, timeoutMs, words }) {
+  let resp;
+  try {
+    resp = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      redirect: 'error', // never followed: the address is the constant's, and a redirect would send the bytes on to a host it never named
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (err) {
+    return { status: 'keys-unreachable', reason: words.unreachable(err), transient: true };
+  }
+  if (resp.status !== 200) {
+    return { status: 'keys-unreachable', reason: words.http(resp.status), transient: transientStatus(resp.status) };
+  }
+  let answer;
+  try {
+    answer = await resp.json();
+  } catch {
+    return { status: 'answer-malformed', reason: words.notJson(), transient: true };
+  }
+  if (!answer || typeof answer !== 'object' || typeof answer.ok !== 'boolean') {
+    return { status: 'answer-malformed', reason: words.notContract(), transient: true };
+  }
+  return { json: answer };
+}
 
 /** The worker's canonical form: keys sorted, response_sig excluded. */
 export function canonicalAnswer(obj) {
@@ -98,37 +169,22 @@ export async function answerSigHolds(answer, pinnedB64) {
  * Returns { answer } for a vouched `ok:true`, else { status, reason } — one of
  * keys-unreachable · answer-malformed · rejected · answer-unsigned · answer-forged.
  */
-async function askSite(body, { fetchImpl, pinnedKey, url }) {
-  let resp;
-  try {
-    resp = await fetchImpl(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      redirect: 'error', // never followed: the address is the constant's, and a redirect would send the bytes on to a host it never named
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  } catch (err) {
-    return {
-      status: 'keys-unreachable',
-      reason: `cannot reach the published keys at ${url} (${err.name === 'TimeoutError' ? 'timed out' : err.message}); not verified`,
-    };
-  }
-  if (resp.status !== 200) {
-    return {
-      status: 'keys-unreachable',
-      reason: `the published keys at ${url} answered HTTP ${resp.status}; not verified`,
-    };
-  }
-  let answer;
-  try {
-    answer = await resp.json();
-  } catch {
-    return { status: 'answer-malformed', reason: `${url} did not answer JSON; not verified` };
-  }
-  if (!answer || typeof answer !== 'object' || typeof answer.ok !== 'boolean') {
-    return { status: 'answer-malformed', reason: `${url} did not answer the /verify contract; not verified` };
-  }
+async function askSite(body, { fetchImpl, pinnedKey, url, retry }) {
+  const got = await fetchAnswer({
+    url,
+    body,
+    fetchImpl,
+    retry,
+    words: {
+      unreachable: (err) =>
+        `cannot reach the published keys at ${url} (${err.name === 'TimeoutError' ? 'timed out' : err.message}); not verified`,
+      http: (st) => `the published keys at ${url} answered HTTP ${st}; not verified`,
+      notJson: () => `${url} did not answer JSON; not verified`,
+      notContract: () => `${url} did not answer the /verify contract; not verified`,
+    },
+  });
+  if (!got.json) return got;
+  const answer = got.json;
   if (answer.ok !== true) {
     return {
       status: 'rejected',
@@ -169,6 +225,7 @@ export async function adjudicatePublished({
   fetchImpl = fetch,
   pinnedKey = WORKSHOP_VERIFY_PK,
   url = PUBLISHED_VERIFY_URL,
+  retry,
 }) {
   const signer = meta.signer || '';
   const storedHash = meta['body-hash'] || '';
@@ -207,6 +264,7 @@ export async function adjudicatePublishedV2({
   fetchImpl = fetch,
   pinnedKey = WORKSHOP_VERIFY_PK,
   url = PUBLISHED_VERIFY_URL,
+  retry,
 }) {
   const meta = { ...data };
   const say = (status, reason) => ({ status, meta, reason });
@@ -215,7 +273,7 @@ export async function adjudicatePublishedV2({
   const payload = v2Payload(data);
   const r = await askSite(
     { format: V2_FORMAT, signer: data.signer, payload: payload.toString('utf8'), signature: data.signature },
-    { fetchImpl, pinnedKey, url },
+    { fetchImpl, pinnedKey, url, retry },
   );
   if (!r.answer) return say(r.status, r.reason);
   const a = r.answer;
@@ -337,33 +395,25 @@ export async function lookupFingerprint({
   fetchImpl = fetch,
   pinnedKey = WORKSHOP_VERIFY_PK,
   url = PUBLISHED_VERIFY_URL,
+  retry,
 }) {
   if (typeof fingerprint !== 'string' || !HEX32.test(fingerprint))
     return { status: 'bad-fingerprint', reason: 'the fingerprint asked is not 32 lowercase hex; nothing was sent' };
-  let resp;
-  try {
-    resp = await fetchImpl(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fingerprint }),
-      redirect: 'error', // never followed (the P7 read, should 1): one address, moved by nothing
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  } catch (err) {
-    return {
-      status: 'keys-unreachable',
-      reason: `cannot reach ${url} (${err?.name === 'TimeoutError' ? 'timed out' : String(err?.message || err).split('\n')[0]})`,
-    };
-  }
-  if (resp.status !== 200) return { status: 'keys-unreachable', reason: `${url} answered HTTP ${resp.status}` };
-  let a;
-  try {
-    a = await resp.json();
-  } catch {
-    return { status: 'answer-malformed', reason: `${url} did not answer JSON` };
-  }
-  if (!a || typeof a !== 'object' || typeof a.ok !== 'boolean')
-    return { status: 'answer-malformed', reason: `${url} did not answer the /verify contract` };
+  const got = await fetchAnswer({
+    url,
+    body: { fingerprint },
+    fetchImpl,
+    retry,
+    words: {
+      unreachable: (err) =>
+        `cannot reach ${url} (${err?.name === 'TimeoutError' ? 'timed out' : String(err?.message || err).split('\n')[0]})`,
+      http: (st) => `${url} answered HTTP ${st}`,
+      notJson: () => `${url} did not answer JSON`,
+      notContract: () => `${url} did not answer the /verify contract`,
+    },
+  });
+  if (!got.json) return got;
+  const a = got.json;
   const dated = (o) => o && typeof o === 'object' && DATE_KEYS.some((k) => k in o);
   const rel = a.relayed;
   const extra = rel && typeof rel === 'object' && Object.keys(rel).some((k) => !RELAYED_KEYS.has(k));

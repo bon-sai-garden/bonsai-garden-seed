@@ -4,7 +4,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-11-09
-// updated: 2026-11-09
+// updated: 2026-12-19
 // ---
 //
 // passport-verbs.mjs — what `keys.mjs passport consent|issue|enter` does with a pot. The rules are the pure modules' (passport-issue.mjs, passport-enter.mjs, passport-host.mjs); this file reads a
@@ -16,13 +16,16 @@
 //
 // `check` reads and writes nothing. `sign` takes the hashes `check` printed (`expect`) and signs nothing if one differs. A function here that signs is handed `hex`, the master salt, already read by
 // the caller from custody ONCE; it derives each key in memory and keeps none. The gardener's hand is `terminal.interactive`, and a seat's shell is not one.
+// The ORIGIN is the exception: it is never handed `hex`. Its keys sign through the signing gate's `statement` verb (runtime, bonsai-gate.swift, passport part B), handed here as `ask`; the master
+// salt never enters this process, and every signature the gate returns is verified under the key on file before it is written.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { P, readJson, jsonText, writeJson, readLocks, keyOnFile, keyOf, rootSalt } from './garden.mjs';
+import { P, readJson, jsonText, writeJson, readLocks, keyOnFile, keyOf, rootSalt, fpIndices } from './garden.mjs';
+import { chars } from '../../bonsai-garden-mark/namespace.mjs';
 import { signingKin, passportRel, CovenantRefusal } from './covenant.mjs';
-import { signData } from '../../bonsai-garden-sign/lib/derive-key.mjs';
+import { signData, verifySignature } from '../../bonsai-garden-sign/lib/derive-key.mjs';
 import { verifySidecarFile, verifySidecarFilePublished } from '../../bonsai-garden-sign/lib/verify.mjs';
 import { potTrust } from '../../bonsai-garden-sign/lib/pot-keys.mjs';
 import * as I from './passport-issue.mjs';
@@ -30,7 +33,7 @@ import * as E from './passport-enter.mjs';
 import { checkEntry, consentShape } from './passport-host.mjs';
 import { fingerprintOf } from './attestation.mjs';
 import { PUBLISHED_VERIFY_URL } from '../../bonsai-garden-sign/lib/published-keys.mjs';
-import { FORMATS, exitHash, readPassport } from './passport.mjs';
+import { FORMATS, exitHash, readPassport, statementBytes, vouchHash } from './passport.mjs';
 
 export class VerbRefusal extends CovenantRefusal {}
 const no = (m) => {
@@ -57,21 +60,181 @@ export const expectText = (hashes) => Object.entries(hashes).map(([k, v]) => `${
 
 // ── reading a pot ────────────────────────────────────────────────────────────────────────────────────
 
-/** An entity as the statements carry it, from the pot's locks and the key on file. */
-function entityIn(pot, locks, slug) {
+// ── the origin garden as a home (spec-passport §2.3) ──────────────────────────────────────────────────
+// The origin has no root, and keeps what a planted garden keeps in its pot somewhere else: its keyring (the older shape: an identity salt and a signing salt per slug, no `identity_kanji_full`)
+// and its bodies are in a tree beside the pot, which the caller names (`--origin-root`). `consent --check` and `issue --check` read it. Its keys sign only through the signing gate's `statement`
+// verb (`originSigner` below): the caller hands `ask`, one question to the gate, and never `hex`. Both ends of the passport are the tree's: the plans READ the kin's passport from it
+// (`passportOf(origin.root, …)`), and `consentSign` and `issueSignRun` WRITE it there (`putPassport(origin.root, …)`); the home's books (the registry row, the ledger) stay the pot's.
+
+/** Said when the origin is asked to sign without the gate. */
+export const ORIGIN_SIGN_REFUSAL =
+  "this is the origin garden: its keys sign only through the signing gate's statement verb, and none was handed to this call; nothing signed";
+/** Said when the origin is handed a master salt: the origin's is the gate's alone, and a call that holds one is not the origin's route. */
+export const ORIGIN_HEX_REFUSAL = "this is the origin garden: its master salt is read by the signing gate and nothing else, and this call was handed one; nothing signed";
+const KEYRING_FILE = 'locked-salts.json';
+
+/**
+ * Is this pot the origin garden's? Its pot.json says `role: "origin"` for the garden its garden.json names (a real id, not an empty one), and that garden has no root. A planted garden that has not
+ * minted is not this, nor one that has begun to (a root public key or a custody tier with no root fingerprint yet: spec §2.3 gives the origin none of them). A garden WITH a root is asked first and never
+ * has its pot.json read, so a pot.json that is damaged changes nothing for it; and a pot.json that cannot be read is no origin's.
+ */
+export function isOriginPot(pot, g) {
+  if (g?.['root-fingerprint'] || g?.['root-public-key'] || (g?.['custody-tier'] ?? null) !== null) return false;
+  let pj;
+  try {
+    pj = readJson(P.pot(pot));
+  } catch {
+    return false;
+  }
+  return pj?.role === 'origin' && typeof pj.garden === 'string' && pj.garden !== '' && pj.garden === g?.garden;
+}
+
+/** The origin's layout for this call: null when the pot is not the origin's; a refusal when it is and the tree is not named, or does not hold the keyring. */
+export function originHomeOf(pot, g, flags) {
+  if (!isOriginPot(pot, g)) return null;
+  const given = flags?.['origin-root'];
+  if (typeof given !== 'string' || !given) no('this pot is the origin garden: its bodies and its keyring are outside the pot, so name the tree that holds them with --origin-root <dir>; nothing done');
+  const root = path.resolve(given);
+  if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) no(`--origin-root ${given} is not a directory; nothing done`);
+  const rel = g.keyring?.path ?? 'tools/keyring';
+  if (typeof rel !== 'string' || !rel || path.isAbsolute(rel) || rel.split('/').includes('..'))
+    no(`garden.json's keyring path (${JSON.stringify(rel)}) is not a path inside the origin's tree; nothing done`);
+  // The keyring may keep a declared home of its own (Mori-shin, 2026-12-19, 01MA6TKC0X5N4WG8QX88TWN6CV): the bodies left for the pot, the keyring
+  // stays where the signing gate reads it until its own move. --keyring-root names that tree; without it the keyring is read from --origin-root,
+  // as before. Never guessed, never a sibling found by name: a home that is not named is the origin-root.
+  const ringGiven = flags?.['keyring-root'];
+  let ringRoot = root;
+  let ringFlag = '--origin-root';
+  if (ringGiven !== undefined) {
+    if (typeof ringGiven !== 'string' || !ringGiven) no('--keyring-root names no tree; nothing done');
+    ringRoot = path.resolve(ringGiven);
+    ringFlag = '--keyring-root';
+    if (!fs.existsSync(ringRoot) || !fs.statSync(ringRoot).isDirectory()) no(`--keyring-root ${ringGiven} is not a directory; nothing done`);
+  }
+  const keyring = path.join(ringRoot, rel, KEYRING_FILE);
+  if (!fs.existsSync(keyring)) no(`the origin's keyring (${keyring}) is not there: ${ringFlag} names the tree that holds ${rel}/${KEYRING_FILE}; nothing done`);
+  return { root, keyring };
+}
+
+/**
+ * The origin's keyring, read for what the check uses: each slug's identity salt, and nothing else. The signing salts are dropped the moment the file is parsed, so the check side never holds one and
+ * a call that is later allowed to sign has to ask the gate (a salt is never one master-hex away from a signature here). Nothing from the file is printed; a parse error says so without quoting it.
+ */
+export function originLocks(origin) {
+  let ring;
+  try {
+    ring = JSON.parse(fs.readFileSync(origin.keyring, 'utf8'));
+  } catch (e) {
+    no(`the origin's keyring (${origin.keyring}) cannot be read${e?.code ? ` (${e.code})` : ' as JSON'}; nothing done`);
+  }
+  if (!ring || typeof ring !== 'object' || !ring.agents || typeof ring.agents !== 'object') no(`the origin's keyring (${origin.keyring}) holds no agents; nothing done`);
+  return { agents: Object.fromEntries(Object.entries(ring.agents).map(([slug, a]) => [slug, { identity_salt: a?.identity_salt }])) };
+}
+
+/**
+ * One slug's signing salt from the origin's keyring, read at the moment its signature is asked for and handed to the gate as `--signing-salt` (the salt names a key; the master that makes it one is
+ * the gate's). Nothing else of the file is kept; a salt that is not one printable line is no salt.
+ */
+export function originSigningSalt(origin, slug) {
+  let ring;
+  try {
+    ring = JSON.parse(fs.readFileSync(origin.keyring, 'utf8'));
+  } catch (e) {
+    no(`at --sign, the keyring of the origin (${origin.keyring}) does not read${e?.code ? `: ${e.code}` : ', not JSON'}; nothing signed`);
+  }
+  const s = ring?.agents?.[slug]?.signing_salt;
+  if (typeof s !== 'string' || !/^[\x21-\x7e]{1,256}$/.test(s)) no(`the origin's keyring holds no signing salt for ${slug}; nothing signed`);
+  return s;
+}
+
+/**
+ * A signer for the issue (passport-issue.mjs: `{ fingerprint, sign(bytes) → base64, hand? }`) that is the signing gate's: `ask(args, stdin)` is one question to it and returns what it printed. The
+ * gate decides the role from the key and asks the person for the gardener's (Touch ID or his password, with its own sentence); this side checks what comes back: one base64 signature that verifies
+ * over exactly `bytes` under `entity`'s public key on file. Anything else is a refusal and nothing is written.
+ */
+export function originSigner(ask, origin, { slug, role, entity, hand }) {
+  return {
+    fingerprint: entity?.fingerprint,
+    hand,
+    sign: (bytes) => {
+      if (!entity?.['public-key']) no(`${slug} has no key on file to check the gate's signature against; nothing signed`);
+      const salt = originSigningSalt(origin, slug);
+      let signature;
+      try {
+        signature = String(ask(['statement', '--role', role, '--signing-salt', salt], bytes)).trim();
+      } catch (e) {
+        no(`${String(e?.message ?? e).split('\n')[0]}; nothing written`);
+      }
+      const pub = Buffer.from(entity['public-key'], 'base64');
+      if (!/^[A-Za-z0-9+/]{86}==$/.test(signature) || pub.length !== 32 || !verifySignature(pub.toString('hex'), bytes, signature))
+        no(`the gate's ${role} signature for ${slug} does not verify under the key on file; nothing written`);
+      return signature;
+    },
+  };
+}
+
+/**
+ * The kin's signer for an entry on a kept key (§3.5) whose home is the origin (debt B2, 2026-12-19): the kept key is the origin's, so it signs through the gate's statement verb, as the
+ * consent and the issue do, with the kin's signing salt read from the origin's keyring (`--origin-root`, `--keyring-root`) and the signature checked under the exit's key before it is used.
+ * null when the kept home is not the origin's: its own custody signs, as before. The origin with no gate handed is refused; the home's master salt is never read for it.
+ */
+export function keptOriginSigner(kept, hg, flags, kin, ask) {
+  const origin = originHomeOf(kept, hg, flags);
+  if (!origin) return null;
+  if (typeof ask !== 'function') no(ORIGIN_SIGN_REFUSAL);
+  return originSigner(ask, origin, { slug: kin?.slug, role: 'kin', entity: kin });
+}
+
+/** The origin's guard at the top of a signing call: never a master salt, always the gate. */
+function originRoute(ctx, hex, ask) {
+  if (!ctx.origin) return false;
+  if (hex !== null && hex !== undefined) no(ORIGIN_HEX_REFUSAL);
+  if (typeof ask !== 'function') no(ORIGIN_SIGN_REFUSAL);
+  return true;
+}
+
+/** The full ID an origin identity salt makes: the first four ten-bit groups of its sha256, as kanji (the identity search's own rule; that the pair comes first is the search's doing, not the reader's). */
+export function originIdOf(identitySalt) {
+  if (typeof identitySalt !== 'string' || !identitySalt) return null;
+  return chars(fpIndices(sha256(Buffer.from(identitySalt, 'utf8')), 4));
+}
+
+/**
+ * An origin kin as the statements carry them. The ID is the identity salt's own and `fp-attests` is as many of its first two kanji as the fingerprint renders; a key that renders none is no key of
+ * that ID, and the kin is not on the list. The key is the pot's; a body that holds its own copy must hold the same bytes (two masters of one key are refused for the kin asked about and the gardener,
+ * and left off the list for any other).
+ */
+function originEntity(pot, l, on, slug, origin, strict) {
+  if (!on || typeof l?.identity_salt !== 'string' || !l.identity_salt) return null;
+  const body = path.join(origin.root, 'agents', slug, 'identity', `${slug}-public-key.bin`);
+  if (fs.existsSync(body) && !fs.readFileSync(body).equals(on.raw)) {
+    if (strict) no(`${slug}'s public key in the pot and in the origin's body differ: two masters of one key; nothing done`);
+    return null;
+  }
+  const id = [...originIdOf(l.identity_salt)];
+  const renders = (n) => chars(fpIndices(on.fingerprint, n));
+  const attests = renders(2) === id.slice(0, 2).join('') ? 2 : renders(1) === id[0] ? 1 : 0;
+  if (!attests) return null;
+  return { slug, id: id.join(''), fingerprint: on.fingerprint, 'public-key': on.raw.toString('base64'), 'fp-attests': attests };
+}
+
+/** An entity as the statements carry it, from the pot's locks and the key on file (the origin's: from its keyring and its tree, `origin`). */
+function entityIn(pot, locks, slug, origin = null, strict = true) {
   const l = locks.agents?.[slug];
   const on = keyOnFile(pot, slug);
+  if (origin) return originEntity(pot, l, on, slug, origin, strict);
   if (!l?.identity_kanji_full || !on) return null;
   return { slug, id: l.identity_kanji_full, fingerprint: on.fingerprint, 'public-key': on.raw.toString('base64'), 'fp-attests': l.fp_attests };
 }
 
-/** The home as the issue reads it. The list is the kin of this garden with a body of their own and a key on file; a kin with no ID yet is simply not on it. */
-export function homeOf(pot, g, reg, locks) {
-  const gardener = entityIn(pot, locks, g.gardener);
+/** The home as the issue reads it. The list is the kin of this garden with a body of their own and a key on file; a kin with no ID yet is simply not on it. For the origin, the bodies are the tree's and `focus` names the kin the call is about. */
+export function homeOf(pot, g, reg, locks, origin = null, focus = []) {
+  const entity = (slug) => entityIn(pot, locks, slug, origin, slug === g.gardener || focus.includes(slug));
+  const gardener = entity(g.gardener);
   if (!gardener) no(`the gardener ${g.gardener} has no ID or no key on file in this pot; nothing done`);
   const list = [];
-  for (const a of signingKin(reg, g, pot)) {
-    const e = entityIn(pot, locks, a.slug);
+  for (const a of signingKin(reg, g, origin ? origin.root : pot)) {
+    const e = entity(a.slug);
     if (e) list.push({ ...e, ...(a.name ? { name: a.name } : {}), ...(a.kanji ? { kanji: a.kanji } : {}) });
   }
   return {
@@ -111,8 +274,11 @@ const show = (lines, say) => lines.forEach((l) => say(l));
 /** What a screen of `--check` says, in the order of the spec's six lines (§3.7): facts, never a verdict. */
 export function screenLines(shown, extra = []) {
   if (!shown) return ['  (nothing to show: the plan stops before it has an exit)'];
-  const fp = (x) => (x ? `${x}` : 'none');
-  const out = [`  form       ${shown.form}, residence ${shown.residence}`, `  home       ${shown.home?.namespace ?? '?'}  root ${fp(shown.home?.['root-fingerprint'])}`];
+  // spec §3.7 line 2: the home by its root and, in the origin form (it has none), "the origin garden's published keys", in those words. The words follow the root the exit names, not the form it claims:
+  // an exit that says origin and names a root is half-formed (the check lists it), and its screen shows the root it names.
+  const root = shown.home?.['root-fingerprint'];
+  const behind = root ? `root ${root}` : shown.form === 'origin' ? "(no root: the origin garden's published keys)" : 'root none';
+  const out = [`  form       ${shown.form}, residence ${shown.residence}`, `  home       ${shown.home?.namespace ?? '?'}  ${behind}`];
   out.push(`  kin        ${shown.kin?.slug}  ${shown.kin?.id}  ${shown.kin?.fingerprint}`);
   if (shown.slugs) out.push(`  slugs      home ${shown.slugs.home}, here ${shown.slugs.host}`);
   out.push(`  gardener   ${shown.gardener?.slug}  ${shown.gardener?.id}  ${shown.gardener?.fingerprint}`);
@@ -129,8 +295,8 @@ export function screenLines(shown, extra = []) {
 // ── the kin's yes ────────────────────────────────────────────────────────────────────────────────────
 
 /** The consent statement `flags` ask for, unsigned, with its hash. */
-export function consentPlan(pot, { g, reg, locks, date }, flags) {
-  const home = homeOf(pot, g, reg, locks);
+export function consentPlan(pot, { g, reg, locks, date, origin = null }, flags) {
+  const home = homeOf(pot, g, reg, locks, origin, [flags.kin]);
   const kin = home.list.find((e) => e.slug === flags.kin);
   if (!kin) no(`${flags.kin} is not on this home's list of kin; only a kin who is on it can say yes; nothing done`);
   for (const k of ['to', 'to-root', 'residence', 'account', 'words']) if (!flags[k]) no(`passport consent needs --${k}; nothing done`);
@@ -150,7 +316,7 @@ export function consentPlan(pot, { g, reg, locks, date }, flags) {
   const item = { statement, signatures: [] };
   // the host's rows on a consent (one set, passport-host.mjs): its shape, asked here before the kin's signature is made
   const problems = consentShape(item, 'the consent');
-  return { kin, statement, item, hash: problems.length ? null : I.consentHash(item), problems, passport: passportOf(pot, kin.slug) };
+  return { kin, statement, item, hash: problems.length ? null : I.consentHash(item), problems, passport: passportOf(origin ? origin.root : pot, kin.slug) };
 }
 
 /** The refusal's words when the hash the check printed is not the one this would sign (the terminal asks this before custody, and `consentSign` asks it again), else null. */
@@ -166,29 +332,34 @@ export function expectChanged(hashes, expect) {
 }
 
 /** Sign the yes with the kin's key and add it to the kin's passport. `expect.consent` is the hash `--check` printed. */
-export function consentSign(pot, ctx, flags, expect, hex) {
+export function consentSign(pot, ctx, flags, expect, hex, { ask } = {}) {
+  const viaGate = originRoute(ctx, hex, ask);
   const plan = consentPlan(pot, ctx, flags);
   if (plan.problems.length) no(`${plan.problems[0].reason}: ${plan.problems[0].detail}; nothing signed`);
   const changed = consentChanged(plan, expect);
   if (changed) no(changed);
-  const salt = ctx.locks.agents[plan.kin.slug]?.signing_salt;
-  if (!salt || keyOf(hex, salt).b64 !== plan.kin['public-key']) no(`the key on file for ${plan.kin.slug} does not derive from this garden's salt; nothing signed`);
+  const salt = viaGate ? null : ctx.locks.agents[plan.kin.slug]?.signing_salt;
+  if (!viaGate && (!salt || keyOf(hex, salt).b64 !== plan.kin['public-key'])) no(`the key on file for ${plan.kin.slug} does not derive from this garden's salt; nothing signed`);
   const held = plan.passport.certificates.find((c) => c?.statement?.format === I.FORMAT_CONSENT && I.consentHash(c) === plan.hash);
   if (held?.signatures?.some((s) => s.by === 'kin')) return { wrote: false, hash: plan.hash };
-  const signature = signData(hex, salt, I.consentBytes(plan.statement)).toString('base64');
+  const bytes = I.consentBytes(plan.statement);
+  const signature = viaGate
+    ? originSigner(ask, ctx.origin, { slug: plan.kin.slug, role: 'kin', entity: plan.kin }).sign(bytes)
+    : signData(hex, salt, bytes).toString('base64');
   const item = { statement: plan.statement, signatures: [{ by: 'kin', fingerprint: plan.kin.fingerprint, signature }] };
   const certificates = [...plan.passport.certificates.filter((c) => c !== held), item];
-  putPassport(pot, plan.kin.slug, { ...plan.passport, certificates });
-  return { wrote: true, hash: plan.hash, rel: passportRel({ slug: plan.kin.slug }) };
+  const home = viaGate ? ctx.origin.root : pot;
+  putPassport(home, plan.kin.slug, { ...plan.passport, certificates });
+  return { wrote: true, hash: plan.hash, rel: passportRel({ slug: plan.kin.slug }), root: home };
 }
 
 // ── the issue, at home ───────────────────────────────────────────────────────────────────────────────
 
 /** The issue's input for `flags`, read from the pot. The consent is the kin's: the one named by `--consent`, or the only one the passport holds that no exit names yet. */
-export function issueInput(pot, { g, reg, locks, date }, flags) {
-  const home = homeOf(pot, g, reg, locks);
+export function issueInput(pot, { g, reg, locks, date, origin = null }, flags) {
+  const home = homeOf(pot, g, reg, locks, origin, [flags.kin]);
   if (!flags.kin) no('passport issue needs --kin; nothing done');
-  const passport = passportOf(pot, flags.kin);
+  const passport = passportOf(origin ? origin.root : pot, flags.kin);
   const named = new Set(readPassport(passport).exits.map((x) => x.value.statement.consent));
   // the yes for THIS crossing: the terms are the flags'; of several, the ones no exit names yet (a kin who says yes again signs a new statement)
   const terms = (c) => c.statement.to?.name === flags.to && c.statement.to?.['root-fingerprint'] === flags['to-root'] && c.statement.residence === flags.residence;
@@ -221,7 +392,8 @@ export function issueCheck(pot, ctx, flags) {
  * `--sign`. `roles` is who signs in this call; the root signs the vouch with the kin's half through the same custody read. The gardener's hand is `hand`: the caller says whether a person is at
  * a terminal of his own. At both signed, the home's books take the exit (`homeEffects`); a re-run with nothing left to sign repairs the books (F3).
  */
-export async function issueSignRun(pot, ctx, flags, expect, { roles, hex, hand }) {
+export async function issueSignRun(pot, ctx, flags, expect, { roles, hex, hand, ask }) {
+  const viaGate = originRoute(ctx, hex, ask);
   const input = issueInput(pot, ctx, flags);
   const { g, locks } = ctx;
   const mk = (slug, salt, fingerprint, extra = {}) => ({
@@ -232,11 +404,18 @@ export async function issueSignRun(pot, ctx, flags, expect, { roles, hex, hand }
       return signData(hex, salt, bytes).toString('base64');
     },
   });
-  const signers = {
-    kin: mk(flags.kin, locks.agents[flags.kin]?.signing_salt, input.home.list.find((e) => e.slug === flags.kin)?.fingerprint),
-    gardener: mk(g.gardener, locks.agents[g.gardener]?.signing_salt, input.home.gardener.fingerprint, { hand }),
-    root: input.home.root ? mk('root', rootSalt(g.garden), input.home.root.fingerprint) : undefined,
-  };
+  const kinEntity = input.home.list.find((e) => e.slug === flags.kin);
+  // the origin has no root, so no vouch: its two hands are the gate's, the kin's key and the gardener's (the gate asks the person for his)
+  const signers = viaGate
+    ? {
+        kin: originSigner(ask, ctx.origin, { slug: flags.kin, role: 'kin', entity: kinEntity }),
+        gardener: originSigner(ask, ctx.origin, { slug: g.gardener, role: 'gardener', entity: input.home.gardener, hand }),
+      }
+    : {
+        kin: mk(flags.kin, locks.agents[flags.kin]?.signing_salt, kinEntity?.fingerprint),
+        gardener: mk(g.gardener, locks.agents[g.gardener]?.signing_salt, input.home.gardener.fingerprint, { hand }),
+        root: input.home.root ? mk('root', rootSalt(g.garden), input.home.root.fingerprint) : undefined,
+      };
   let result;
   try {
     result = await I.issueSign(input, expect, signers, { roles });
@@ -244,9 +423,10 @@ export async function issueSignRun(pot, ctx, flags, expect, { roles, hex, hand }
     if (e instanceof I.IssueRefusal) no(`${e.reason}: ${e.detail}`);
     throw e;
   }
-  putPassport(pot, flags.kin, result.passport);
+  const home = viaGate ? ctx.origin.root : pot;
+  putPassport(home, flags.kin, result.passport);
   const plan = I.issuePlan({ ...input, passport: result.passport });
-  const out = { ...result, plan, rel: passportRel({ slug: flags.kin }), books: null };
+  const out = { ...result, plan, rel: passportRel({ slug: flags.kin }), root: home, books: null };
   if (!result.pending.length) out.books = writeBooks(pot, ctx, flags.kin, plan);
   return out;
 }
@@ -401,6 +581,65 @@ export function exitKinFingerprint(passportFile, exit = null) {
   }
 }
 
+// ── one body, one passport (Mori-shin, 2026-12-19, 01MA76M7M6B50JK25BTYZ2JP2A §1) ──────────────────────────────────────
+// At a host the body's own passport is the base, whenever it exists: what the kin carried is added to it, each item once, and the entry after. Nothing the
+// host's file held is ever dropped, and a write that would drop an item or a signature on one is refused by name, before anything is written.
+
+/** One key per passport item: a statement by its format and canonical bytes, a vouch by its hash, anything else by its exact text. */
+function itemKey(item) {
+  try {
+    if (item?.statement && typeof item.statement.format === 'string') {
+      const { format, ...body } = item.statement;
+      return `s:${crypto.createHash('sha256').update(statementBytes(format, body)).digest('hex')}`;
+    }
+    if (item?.format === FORMATS.vouch) return `v:${vouchHash(item)}`;
+  } catch {
+    // no canonical form: keyed by its text below, so it is still kept and still compared
+  }
+  return `x:${crypto.createHash('sha256').update(jsonText(item)).digest('hex')}`;
+}
+/** An item's signatures as name → text: a statement's list by `by`, a certificate's object by its key, a vouch's one by `vouch`. */
+function sigsOf(item) {
+  const out = new Map();
+  if (Array.isArray(item?.signatures)) for (const x of item.signatures) out.set(`by:${x?.by}`, jsonText(x));
+  else if (item?.signatures && typeof item.signatures === 'object') for (const [k, v] of Object.entries(item.signatures)) out.set(`key:${k}`, jsonText(v));
+  if (item?.signature !== undefined) out.set('vouch', jsonText(item.signature));
+  return out;
+}
+/** The host's own passport with what the kin carried added: each carried item once, by its key; an exit or an entry both hold keeps the host's signatures and gains a carried signature only for a role it lacks (the draft is then read, so a carried signature that does not verify is a refusal); any other held item stays as the host holds it. */
+export function mergeCarried(own, carried) {
+  const items = structuredClone(own.certificates);
+  const at = new Map(items.map((it, i) => [itemKey(it), i]));
+  for (const c of carried?.certificates ?? []) {
+    const k = itemKey(c);
+    if (!at.has(k)) {
+      at.set(k, items.length);
+      items.push(structuredClone(c));
+      continue;
+    }
+    const i = at.get(k);
+    // a carried signature is taken only into what the reader verifies (an exit, an entry): every other held item stays as the host holds it
+    const fmt = items[i]?.statement?.format;
+    if ((fmt === FORMATS.exit || fmt === FORMATS.entry) && Array.isArray(items[i]?.signatures) && Array.isArray(c?.signatures)) {
+      const add = c.signatures.filter((x) => !items[i].signatures.some((h) => h?.by === x?.by));
+      if (add.length) items[i] = { ...items[i], signatures: [...items[i].signatures, ...structuredClone(add)] };
+    }
+  }
+  return { ...structuredClone(own), certificates: items };
+}
+/** The words of the refusal when `next` would drop an item `held` holds, or a signature on one; null when every one is still there, byte for byte. */
+export function droppedFrom(held, next) {
+  const there = new Map((next?.certificates ?? []).map((it) => [itemKey(it), it]));
+  for (const [i, it] of (held?.certificates ?? []).entries()) {
+    const n = there.get(itemKey(it));
+    const what = it?.statement?.format ?? it?.format ?? 'an item';
+    if (!n) return `the write would drop certificates[${i}] (${what}) of the passport this host holds for the body: one body has one passport, and an entry is added beside what it holds, never in place of it`;
+    const ns = sigsOf(n);
+    for (const [k, v] of sigsOf(it)) if (ns.get(k) !== v) return `the write would drop or change a signature (${k}) on certificates[${i}] (${what}) of the passport this host holds for the body`;
+  }
+  return null;
+}
+
 export function enterInput(pot, { g, reg, locks, date }, flags, { keptFrom = null, readings = {}, published = [] } = {}) {
   const host = hostOf(pot, g, reg, locks);
   if (!flags.passport) no('passport enter needs --passport <the file the kin arrived with>; nothing done');
@@ -413,13 +652,10 @@ export function enterInput(pot, { g, reg, locks, date }, flags, { keptFrom = nul
   const consentHash = named?.value.statement.consent;
   const chosen = consentHash ? passport.certificates?.find((i) => i?.statement?.format === I.FORMAT_CONSENT && I.consentHash(i) === consentHash)?.statement?.['host-slug'] : undefined;
   const slugOf = flags.slug ?? chosen ?? exitKin?.slug;
-  if (slugOf && named) {
-    const own = passportOf(pot, slugOf);
-    const hash = exitHash(named.value);
-    if (readPassport(own).exits.some((x) => exitHash(x.value) === hash)) {
-      passport = own;
-      read = readPassport(own);
-    }
+  // the host's own passport for the slug is the base whenever it exists (one body, one passport); what the kin carried is added to it, each item once
+  if (slugOf && fs.existsSync(path.join(pot, passportRel({ slug: slugOf })))) {
+    passport = mergeCarried(passportOf(pot, slugOf), passport);
+    read = readPassport(passport);
   }
   let kin = null;
   if (keptFrom) kin = exitKin ? { ...exitKin } : null; // a kept key is the exit's whole (§3.5)
@@ -532,6 +768,11 @@ export async function enterSignRun(pot, ctx, flags, expect, { roles, signers, op
   }
   const slug = input.kin.slug;
   const exit = result.hashes.exit;
+  // 0. nothing the host's own passport holds is dropped: refused before the first write (one body, one passport)
+  if (fs.existsSync(path.join(pot, passportRel({ slug })))) {
+    const dropped = droppedFrom(passportOf(pot, slug), result.passport);
+    if (dropped) no(`${dropped}; nothing written`);
+  }
   // 1. the lineage first: the records and their seals into the pot, then the mark on the row. A pot that cannot take them has signed nothing.
   const files = E.incomingFiles(input.passport, slug, input.package, INCOMING_DIR, exit);
   for (const f of files) {

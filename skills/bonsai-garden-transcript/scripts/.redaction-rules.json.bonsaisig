@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M9YYGC1Y6E3K42P98RBFEHEJ",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-19T11:46:04Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-transcript/scripts/redaction-rules.json",
+  "file-hash": "50586f994e8f887bc6a52a5b99a7446f485eff20c6e6c391f76f9c3d3a4141b3ed2a95b61f6c4184119902494c3500f9186235e08210c54d3964116ab99e8985",
+  "signature": "m1tc1nVtO5CSrqfNiFhO5CqyTNCmW5u27LnuVMpbeMqy26RnZibeMd8GY/S5+1lH6fYtyU7vhcDrTYTOulBpBQ=="
+}

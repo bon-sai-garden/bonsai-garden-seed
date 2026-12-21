@@ -1,12 +1,12 @@
 {
   "format": "bonsaisig/2",
   "id": "01M6TYF2XNRHJSG55DNW5NW21A",
-  "signer": "tasai",
+  "signer": "baisai",
   "role": "owner",
-  "fingerprint": "008016198a47d99e0eda6b533a56cde3",
-  "timestamp": "2026-12-15T09:56:39Z",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-21T13:58:52Z",
   "algorithm": "ed25519+blake2b512",
   "target": "build/bonsai.zip.sha256",
-  "file-hash": "d5c03de846c8ddcfa445d71d4f02142aedd63d4c06be8b3171c19350291cf98fe6d7c46212c1f9150f12866599cdfe826a38edcf7cfcca495d68bd92476e0ba7",
-  "signature": "sU8Yb2bAq+eB3DjkBopoYx5gklJjJ1eWoHrCcWaQv98dQmJ+o/hRTxphcAo5xbKl0YAiNNTukq1G8n9NPrWeDw=="
+  "file-hash": "cc006cbf161df4d656ee2d8b7953a2be28d05ff14cb68b2251acdeafd0b075857b9f1868ddacdc8446af3ef85cfcdff5779e79c4ec02110431d1c20235edac0b",
+  "signature": "6YgPqDT5srmAWMZpHDGYPnpRWk3ozZCCmo7ow8a7+t8FwkMQWJ9cri5f2hIbYRR/kqlK+jPEtGpUyhk8r7SGAw=="
 }

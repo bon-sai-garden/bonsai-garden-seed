@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MA7BVA8QTR3FP9H7T6PP706J",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-19T14:56:26Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "tools/test-conformance-routines-reach.py",
+  "file-hash": "dace2ddb62d488932e88c93c0e37ada932376b71937791b88c0d34f27237ac4d3feea1c4220d3bce0736de3bfc5772096505b036a5f1312bd70c74b5559be1f7",
+  "signature": "h8qKCV0EsUjsHaGidLTMyg02WB1TFepFebIeVlPASmS92hU+Pj2OtBnSKKgJw6tmTgnRbwYXUanvblLuOgAyBQ=="
+}

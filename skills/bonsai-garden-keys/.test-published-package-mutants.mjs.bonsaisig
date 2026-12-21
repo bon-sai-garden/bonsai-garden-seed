@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MABWNNPV5F965FMSFW6AKQ5D",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-21T11:56:28Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/test-published-package-mutants.mjs",
+  "file-hash": "dcb71fd6f70bfcaa68e667074200be1dd56d045406e2e5230b517b14da88ad78b1ddf47191c6dc8c22bffd1c6c109b8c956554d9211e0a50a17834eed0951325",
+  "signature": "wL8BVeOu2c1I3FIHkRUiPHB2G1oU+T1QDIdb6ozr09kYyJsMsjnsY0t9cI0nJiW3/CD8HbXNvHbkLLuMxabtBg=="
+}

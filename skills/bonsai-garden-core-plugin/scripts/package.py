@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-24
-# updated: 2026-12-10
+# updated: 2026-12-19
 # ---
 """package.py — one logical builder. Core holds the capability; the pot says what to package.
 
@@ -532,8 +532,11 @@ GREETING_KIT = (
 REGISTRY_ROW = "identity/registry-entry.json"  # the kin's own row, as the list's registry had it at build
 # 0.9.4 (spec-gardeners-keys §11, B10-66; Mori-shin's build order P5): a planted garden's package carries its garden's latest key
 # list, the pot's `garden-attestation.json`, byte for byte, so the package's own wake can take the KEY from it (`--keys bundle`, the
-# trust the gardener's pin). The origin's own garden has no garden.json and no list: its kin wake under the published keys.
+# trust the gardener's pin). The origin's own garden carries no list: its kin wake under the published keys. It is told by core's
+# isOriginPot (pot.json role origin), asked through ORIGIN_OF, not by garden.json being absent: the pot has carried one since 2026-09-27
+# (Mori-shin's ruling of 2026-12-19, 01MA6TKC0X5N4WG8QX88TWN6CV). A root with no garden.json is no garden's root: nothing to stage.
 GARDEN_JSON = "garden.json"
+ORIGIN_OF = CORE / "skills" / "bonsai-garden-keys" / "bin" / "origin-of.mjs"  # core's own copy asks the question: never the staged one
 ATTESTATION = "garden-attestation.json"  # in the pot's root, where `attest` writes it
 BUNDLE_ENVELOPE = "identity/garden-attestation.json"  # in the package
 BUNDLE_KEYS = SIGN_DIR / "lib" / "bundle-keys.mjs"  # core's own copy asks the question: never the staged one
@@ -2685,6 +2688,17 @@ def _refuse_other_kin_in_initial_memory(u: Unit, stage: Path, pl: PackageList) -
                 )
 
 
+def _is_origin(root: Path) -> bool:
+    """Is this garden root the origin's own garden? Core's one predicate (isOriginPot), asked through bin/origin-of.mjs, never a
+    Python copy of it. Any answer but exit 0 with a boolean is NOT the origin: unclear is planted (Mori-shin, 2026-12-19)."""
+    rc, out = _node([str(ORIGIN_OF), "--root", str(root)], None)
+    try:
+        said = json.loads(out.splitlines()[-1]) if rc == 0 and out else {}
+    except ValueError:
+        said = {}
+    return isinstance(said, dict) and said.get("origin") is True
+
+
 def _stage_attestation(u: Unit, stage: Path, pl: PackageList, sealer: str) -> list[str] | None:
     """identity/garden-attestation.json: a planted garden's latest key list, the pot's file byte for byte (B10-66, spec §11).
 
@@ -2698,6 +2712,17 @@ def _stage_attestation(u: Unit, stage: Path, pl: PackageList, sealer: str) -> li
     if not (root / GARDEN_JSON).is_file():
         return None
     src = root / ATTESTATION
+    # the origin's own garden may carry garden.json too (the pot has since 2026-09-27); its keys have one master, the published
+    # list, so it carries none of its own (Mori-shin, 2026-12-19, 01MA6TKC0X5N4WG8QX88TWN6CV). Core's one predicate decides; unclear is planted.
+    origin = _is_origin(root)
+    if origin and src.is_file():
+        raise Refused(
+            f"{u.name}: {u.root_name!r} is the origin's own garden (pot.json role origin) and holds a {ATTESTATION}: the origin's "
+            f"keys have one master, the published list, and a list of its own would be a second; the builder will not choose (take it out)"
+        )
+    if origin:
+        print(f"  · {u.name}: {u.root_name!r} is the origin's own garden: no {ATTESTATION}, its kin wake under the published keys")
+        return None
     if not src.is_file():
         raise Refused(
             f"{u.name}: {u.root_name!r} is a planted garden (it has {GARDEN_JSON}) and holds no {ATTESTATION}, the list of its keys "
@@ -4029,6 +4054,11 @@ def package_plugin(spec: dict, out: Path, pl: PackageList, keys: str, review: bo
         pj["repository"] = pj["repository"].get("url") or ""
         if not pj["repository"]:
             del pj["repository"]
+    # Branding the schema accepts (19 Dec 2026, `claude plugin validate` 2.1.144): author takes name, email and url. A plugin that
+    # names its author without a url gets the plugin's homepage, so the publisher line carries an address. `icon`, `logo` and
+    # `publisher` are not in the schema (refused by the validator) and stay out; see the plugin's bonsai-plugin.json.
+    if isinstance(pj.get("author"), dict) and not pj["author"].get("url"):
+        pj["author"]["url"] = pj.get("homepage") or "https://bon-sai.garden"
     desc = pj.get("description") or ""
     if upload_length(desc) > MAX_PLUGIN_DESCRIPTION:
         raise Refused(
@@ -4191,6 +4221,50 @@ def package_plugin(spec: dict, out: Path, pl: PackageList, keys: str, review: bo
     }
 
 
+PASSPORT_RULE = (
+    "every kin whose body holds a passport is also packaged by name, as a single body, for travel "
+    "(the gardener, 2026-12-21: \"All kin with passports also require individual skill/zip packaged shintai's for travel. "
+    "that is the new rule\")"
+)
+
+
+def passport_holders_unnamed(pl: PackageList) -> list[tuple[str, str]]:
+    """→ [(slug, root)] for every kin, in ANY root of the list that holds a registry (not only the roots the list names in
+    `registries`), whose body holds identity/passport.json and who is not packaged by name as a single body from that
+    same root: a `kind: body` entry for that slug and root, or a `kind: bodies` roll of that root, which the builder
+    expands into single body jobs. A plugin or a team plugin's roll does not count: the rule asks for a single package
+    beside it. Read from the tree at run time, never from a list kept by hand, so a new passport cannot be forgotten.
+    A shared body (`shintai: shared:<parent>`) has no body of its own to package and is not asked for; its parent is.
+    A registered arrival (a row with `carried-from`) is not asked for either: it is installed here as the owner-sealed
+    package it arrived as, and this host neither builds it nor may seal it (the security read, 21 Dec)."""
+    named: set[tuple[str, str]] = set()
+    for p in pl.data.get("packages") or []:
+        if p.get("kind") == "body" and p.get("slug") and p.get("root"):
+            named.add((p["slug"], p["root"]))
+        elif p.get("kind") == "bodies" and p.get("roll") and p.get("root"):
+            # a roll member who also has a body entry is built from that entry only (expand skips them on the roll,
+            # by slug), so the roll names them nowhere: only that entry's (slug, root) counts
+            explicit = {q.get("slug") for q in pl.data.get("packages") or [] if q.get("kind") == "body"}
+            try:
+                named.update((s, p["root"]) for s in pl.roll(p["roll"], p["root"]) if s not in explicit)
+            except Refused:
+                pass  # the roll's own refusal is expand's to report; its members are then not named
+    out: list[tuple[str, str]] = []
+    order = list(pl.data.get("registries") or []) + [r for r in pl.roots if r not in (pl.data.get("registries") or [])]
+    for r in order:
+        if r not in pl.roots or not (pl.roots[r] / "agents" / "registry.json").is_file():
+            continue
+        for a in pl.registry(r):
+            slug = a.get("slug")
+            if not slug or str(a.get("shintai", "")).startswith("shared:"):
+                continue
+            if a.get("carried-from"):  # a registered arrival: installed as the package it came as, sealed by its owner; not built here
+                continue
+            if (pl.roots[r] / (a.get("path") or f"agents/{slug}") / "identity" / "passport.json").is_file() and (slug, r) not in named:
+                out.append((slug, r))
+    return out
+
+
 def expand(pl: PackageList, only: set[str] | None) -> list[tuple[str, dict]]:
     """→ [(kind, spec)] with every roll expanded; refusal of a missing vessel happens at resolve."""
     jobs = []
@@ -4245,6 +4319,22 @@ def expand(pl: PackageList, only: set[str] | None) -> list[tuple[str, dict]]:
         missing = only - {j[1]["name"] for j in jobs}
         for m in sorted(missing):
             jobs.append(("refused", {"name": m, "why": f"{m}: the list does not name it"}))
+    # the passport rule is checked on every run, whatever --only asks for. An unnamed holder refuses the WHOLE run before
+    # anything is built: the build jobs are dropped, so nothing is written and no build number is spent
+    unnamed = passport_holders_unnamed(pl)
+    if unnamed:
+        jobs = []
+    for slug, r in unnamed:
+        jobs.append(
+            (
+                "refused",
+                {
+                    "name": f"{slug} (passport)",
+                    "why": f"{slug} holds a passport ({r}:{slug}'s identity/passport.json) and the list does not name them "
+                    f'as their own body: add {{"kind": "body", "slug": "{slug}", "root": "{r}"}}; {PASSPORT_RULE}',
+                },
+            )
+        )
     return jobs
 
 
@@ -4485,8 +4575,10 @@ def main() -> int:
             f"  {s['name']:<26} {s['build']:<30} {s['bytes']:>10,} B {s['files']:>4} files  "
             f"{seal}  from {s['source']}  gates PASS"
         )
+    # Not when the passport rule refused the run: then no build ran, and the earlier archives stay exactly as they were
     if not a.only:  # the whole list: what a package it no longer names wrote goes too
-        drop_unlisted_outputs(out, named)
+        if not any(PASSPORT_RULE in r for r in refused):  # the run's own answer, not a second read
+            drop_unlisted_outputs(out, named)
     if STAGE_BASE is not None:
         shutil.rmtree(STAGE_BASE, ignore_errors=True)
     print(

@@ -1,12 +1,12 @@
 {
   "format": "bonsaisig/2",
   "id": "01M5FA8W94EHKN3TK99JFFQF01",
-  "signer": "tasai",
+  "signer": "baisai",
   "role": "owner",
-  "fingerprint": "008016198a47d99e0eda6b533a56cde3",
-  "timestamp": "2026-12-15T10:13:30Z",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-21T14:10:43Z",
   "algorithm": "ed25519+blake2b512",
   "target": "SEED-MANIFEST.json",
-  "file-hash": "0bf0a7c60d1be6b710e1bcf6d1858b066d08ffcf5bcdaeb2075d02b05f31c48beab617b3520b4ed8f2286daea951e46b02fa32417c3cc27e79602e31bbeb665a",
-  "signature": "giEy8YKSi+mzroK0u7+yHNPtMHQcWz6LalMDpuQUd6qhV2fLAZ8jkmTf+/7GqVpz6Q/yrANc6Z9T+QqShhoiAg=="
+  "file-hash": "11bf43e6fb8303f1af9bbafd0f31a7824b09e0eb27cd80e991290e57dbcb41450a2d1b027da72da53abd77a34485a37900e2d1b05badaa0e4f1c2bd1caa9cb8f",
+  "signature": "rGQGY8uNHrn3ZP9vIoychTUDDB7pes5j1J1eX3mSn6scDmrIC9r2/liXCGp7vEQ4Z4KnackA5Ijsxi1/3ysjCw=="
 }

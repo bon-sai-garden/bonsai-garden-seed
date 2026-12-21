@@ -5,7 +5,7 @@ type: constitution
 tended-by: bonsai
 created: 2026-09-01
 updated: 2026-12-13
-version: 3.3.7-rc
+version: 3.3.9-rc
 status: active
 tags: [bonsai, guardian, garden-reproducer, constitution, origin]
 related:

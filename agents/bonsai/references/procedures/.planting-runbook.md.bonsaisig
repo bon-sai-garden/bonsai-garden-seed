@@ -4,9 +4,9 @@
   "signer": "bonsai",
   "role": "owner",
   "fingerprint": "028019b7c448884c64b6332f5d7609c0",
-  "timestamp": "2026-11-07T09:05:37Z",
+  "timestamp": "2026-12-21T13:39:50Z",
   "algorithm": "ed25519+blake2b512",
   "target": "agents/bonsai/references/procedures/planting-runbook.md",
-  "file-hash": "fc9c0f7eed6a6b8f954d75e54773dee2da512f8791cdbfb8ce3ed0321922c22ae25e60c24fb50427b67618b99661b57cfebdd6db81a122de84e21a1b6571463e",
-  "signature": "wO5XWcUvDNToFQBYHXZi31xIQclERxj5xZd4giHmFD9BfNiLCW7TObvCbf2pUSlfIf9e3CiD1lwFbIz+mkLbAQ=="
+  "file-hash": "9308ac71f37fc5365d555c252070fd322f211b0f6f93805e19f77e33dda82e3c884e831b7258da641c88c70b50f5c1218235d0c33154f363ec551e3be8a07475",
+  "signature": "8bww/bY/6XaA7OLMWZqCzzjBxZs1bV0jYfyN9JfLcDav0Wa7X0T4ui+2SILn29LcOORaIwhptd8iGVIwuN39AQ=="
 }

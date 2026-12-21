@@ -1,0 +1,332 @@
+{
+  "version": "1.0.0",
+  "about": "The one rule table for the garden's credential redactor (redact.py). Layers A to F of the design note kept beside the capture hook. A new provider is a new row in prefixes, never new code.",
+  "headers": [
+    "authorization",
+    "proxy-authorization",
+    "x-api-key",
+    "x-auth-token",
+    "x-access-token",
+    "x-csrf-token",
+    "cookie",
+    "set-cookie",
+    "private-token",
+    "x-gitlab-token",
+    "x-hub-signature"
+  ],
+  "query_names": [
+    "token",
+    "access_token",
+    "refresh_token",
+    "id_token",
+    "api_key",
+    "apikey",
+    "key",
+    "secret",
+    "client_secret",
+    "sig",
+    "signature",
+    "password",
+    "passwd",
+    "auth",
+    "code",
+    "session",
+    "sessionid",
+    "x-amz-signature",
+    "x-amz-credential",
+    "x-amz-security-token"
+  ],
+  "name_exclude": "(?:tokens|token[_-]?count|tokens[_-]?used|token[_-]?type|token[_-]?usage|token[_-]?limit|token[_-]?budget|token[_-]?length|max[_-]?tokens|_count|_file|_path|_dir|_name|_type|_url|_id|_ids|_length|_limit|_budget|_ttl|_age|-file|-path|-dir|-name|-type|-url|-id|expires[_a-z]*|authored?|authority|authorization[_-]?(?:mode|status)|turnattributionkey|forkey|keyboard|(?-i:File|Path|Dir|Name|Type|Url|Id|Count|Ttl|Mode|State|Err|Error|Status|Until))$",
+  "prefixes": [
+    {
+      "name": "sk-ant",
+      "pattern": "sk-ant-[A-Za-z0-9_\\-]{20,}"
+    },
+    {
+      "name": "sk-proj",
+      "pattern": "sk-proj-[A-Za-z0-9_\\-]{20,}"
+    },
+    {
+      "name": "sk",
+      "pattern": "\\bsk-[A-Za-z0-9]{32,}"
+    },
+    {
+      "name": "github",
+      "pattern": "\\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})"
+    },
+    {
+      "name": "aws",
+      "pattern": "\\b(?:AKIA|ASIA|AGPA|AIDA|AROA)[A-Z0-9]{16}\\b"
+    },
+    {
+      "name": "slack",
+      "pattern": "\\bxox[abprs]-[A-Za-z0-9-]{10,}"
+    },
+    {
+      "name": "slack-hook",
+      "pattern": "hooks\\.slack\\.com/services/[A-Za-z0-9/]{20,}"
+    },
+    {
+      "name": "discord-hook",
+      "pattern": "discord(?:app)?\\.com/api/webhooks/[0-9]+/[A-Za-z0-9_\\-]{20,}"
+    },
+    {
+      "name": "telegram",
+      "pattern": "/bot[0-9]{6,}:[A-Za-z0-9_\\-]{30,}"
+    },
+    {
+      "name": "google",
+      "pattern": "\\bAIza[0-9A-Za-z_\\-]{35}"
+    },
+    {
+      "name": "gitlab",
+      "pattern": "\\bglpat-[A-Za-z0-9_\\-]{20,}"
+    },
+    {
+      "name": "npm",
+      "pattern": "\\bnpm_[A-Za-z0-9]{36}\\b"
+    },
+    {
+      "name": "shopify",
+      "pattern": "\\bshp(?:at|ca|pa|ss)_[a-f0-9]{32}\\b"
+    },
+    {
+      "name": "pypi",
+      "pattern": "\\bpypi-[A-Za-z0-9_\\-]{50,}"
+    },
+    {
+      "name": "stripe",
+      "pattern": "\\b[sr]k_(?:live|test)_[A-Za-z0-9]{20,}"
+    },
+    {
+      "name": "huggingface",
+      "pattern": "\\bhf_[A-Za-z0-9]{30,}"
+    },
+    {
+      "name": "tailscale",
+      "pattern": "\\btskey-[A-Za-z0-9\\-]{20,}"
+    },
+    {
+      "name": "age",
+      "pattern": "AGE-SECRET-KEY-[A-Z0-9]{50,}"
+    },
+    {
+      "name": "digitalocean",
+      "pattern": "\\bdo[pro]_v1_[a-f0-9]{64}"
+    },
+    {
+      "name": "sendgrid",
+      "pattern": "\\bSG\\.[A-Za-z0-9_\\-]{16,}\\.[A-Za-z0-9_\\-]{16,}"
+    },
+    {
+      "name": "twilio",
+      "pattern": "\\bSK[0-9a-f]{32}\\b"
+    },
+    {
+      "name": "jwt",
+      "pattern": "\\beyJ[A-Za-z0-9_\\-]{8,}\\.eyJ[A-Za-z0-9_\\-]{8,}\\.[A-Za-z0-9_\\-]{4,}"
+    },
+    {
+      "name": "pem",
+      "pattern": "-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----[\\s\\S]*?(?:-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|\\Z)"
+    },
+    {
+      "name": "pem-open",
+      "pattern": "-----BEGIN (?:OPENSSH |PGP )?PRIVATE KEY(?: BLOCK)?-----[\\s\\S]*"
+    },
+    {
+      "name": "perplexity",
+      "pattern": "\\bpplx-[A-Za-z0-9]{32,}"
+    },
+    {
+      "name": "groq",
+      "pattern": "\\bgsk_[A-Za-z0-9]{40,}"
+    },
+    {
+      "name": "xai",
+      "pattern": "\\bxai-[A-Za-z0-9]{40,}"
+    },
+    {
+      "name": "replicate",
+      "pattern": "\\br8_[A-Za-z0-9]{30,}"
+    },
+    {
+      "name": "firecrawl",
+      "pattern": "\\bfc-[a-f0-9]{30,}"
+    },
+    {
+      "name": "cloudflare",
+      "pattern": "\\bcfut_[A-Za-z0-9]{30,}"
+    },
+    {
+      "name": "1password",
+      "pattern": "\\bops_[A-Za-z0-9+/=_\\-]{40,}"
+    },
+    {
+      "name": "google-oauth",
+      "pattern": "\\bya29\\.[A-Za-z0-9_\\-]{30,}"
+    },
+    {
+      "name": "google-refresh",
+      "pattern": "(?<![A-Za-z0-9])1//0[A-Za-z0-9_\\-]{30,}"
+    },
+    {
+      "name": "paseto",
+      "pattern": "\\bv[1-4]\\.(?:public|local)\\.[A-Za-z0-9_\\-]{30,}"
+    },
+    {
+      "name": "pem-tail",
+      "pattern": "-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
+    },
+    {
+      "name": "pem-end",
+      "pattern": "-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"
+    }
+  ],
+  "commands": [
+    "security\\s+(?:find-(?:generic|internet)-password|dump-keychain|export)\\b",
+    "\\bsecurity\\b[^\\n|;&]{0,200}\\s-[a-zA-Z]*[wg]\\b",
+    "\\bop\\s+(?:read|item\\s+get|document\\s+get|inject|run)\\b",
+    "\\bprintenv\\b",
+    "(?:^|[;&|(\\s])env\\s*(?:$|[;&|)>])",
+    "\\bexport\\s+-p\\b",
+    "(?:^|[;&|(\\s])(?:set|declare\\s+-[px]+|typeset\\s+-[px]+)\\s*(?:$|[;&|)>])",
+    "\\becho\\s+[\"']?\\$\\{?[A-Za-z_]*(?:TOKEN|SECRET|KEY|PASS|PWD|CRED|SALT)[A-Za-z_]*",
+    "\\bgh\\s+auth\\s+token\\b",
+    "\\baws\\s+configure\\s+get\\b",
+    "\\bvault\\s+(?:read|kv\\s+get)\\b",
+    "\\bdocker\\s+login\\b",
+    "\\bkubectl\\s+get\\s+secrets?\\b",
+    "\\bclaude\\s+setup-token\\b",
+    "(?:^|[;&|('\"\\s])(?:cat|less|more|head|tail|grep|egrep|rg|sed|awk|bat|xxd|od|strings|cp|base64|nl|tac|source|python3?|node|ruby|perl|tr|sudo|xargs|jq|yq|openssl|gpg|ssh-add|diff|cmp|open|code|vim?|nano)\\b[^\\n|;&]*(?:PATHS)|(?:^|[;&|('\"\\s])(?:source|\\.)\\s+\\S*PATHS|<\\s*\\S*PATHS",
+    "\\bbonsai-(?:gate|signing)\\b"
+  ],
+  "paths": [
+    "(?:^|/)\\.env(?:\\.[A-Za-z0-9_.\\-]+)?$",
+    "(?:^|/)[^/]*\\.pem$",
+    "(?:^|/)[^/]*\\.p12$",
+    "(?:^|/)[^/]*\\.pfx$",
+    "(?:^|/)id_(?:rsa|dsa|ecdsa|ed25519)(?:\\.[a-z]+)?$",
+    "(?:^|/)\\.ssh/(?!known_hosts|config|authorized_keys|[^/]*\\.pub)[^/]+$",
+    "(?:^|/)credentials(?:\\.[a-z]+)?$",
+    "(?:^|/)\\.netrc$",
+    "(?:^|/)\\.npmrc$",
+    "(?:^|/)\\.pypirc$",
+    "(?:^|/)\\.docker/config\\.json$",
+    "(?:^|/)\\.aws/(?:credentials|config)$",
+    "(?:^|/)\\.config/gh/hosts\\.yml$",
+    "(?:^|/)\\.kube/config$",
+    "(?:^|/)[^/]*\\.keychain(?:-db)?$",
+    "(?:^|/)[^/]*secrets?\\.(?:json|ya?ml|toml|env|txt)$",
+    "(?:^|/)\\.claude/\\.credentials\\.json$",
+    "(?:^|/)\\.env[A-Za-z0-9_.]*$",
+    "(?:^|/)\\.gnupg/",
+    "(?:^|/)etc/shadow$"
+  ],
+  "command_path_regex": "(?:\\.env(?![A-Za-z0-9_.-]*(?:\\.md|example|sample|template|\\.d\\.ts))[A-Za-z0-9_.]*|\\.pem\\b|\\bid_(?:rsa|dsa|ecdsa|ed25519)\\b|\\bcredentials\\b|\\.netrc\\b|\\.npmrc\\b|\\.pypirc\\b|\\.ssh/|\\.aws/|\\.gnupg|\\.config/gh|\\.docker/config|\\.kube/config|\\.credentials\\.json|secrets?\\.(?:json|ya?ml|toml)|/etc/shadow|/etc/sudoers)",
+  "entropy_binaries": "curl|http|https|wget|gh|aws|ssh|mysql|psql|redis-cli|httpie|xh",
+  "entropy_min_len": 24,
+  "entropy_min_bits": 4.0,
+  "allow_shapes": [
+    {
+      "name": "ulid",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+      "reason": "document id"
+    },
+    {
+      "name": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+      "reason": "session id"
+    },
+    {
+      "name": "hex",
+      "pattern": "^(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{40}|[0-9a-fA-F]{64}|[0-9a-fA-F]{128})$",
+      "reason": "fingerprint, git sha or digest, with no credential context"
+    },
+    {
+      "name": "path",
+      "pattern": "^(?:[^/\\s]*/){2,}[^/\\s]*$",
+      "reason": "a path"
+    },
+    {
+      "name": "versioned",
+      "pattern": "^[A-Za-z0-9_.\\-]+\\.(?:py|md|json|sh|mjs|js|ts|html|css|yml|yaml|toml|txt|png|jpg|svg|bonsaisig)$",
+      "reason": "a file name"
+    }
+  ],
+  "prefilter_c": [
+    "sk-",
+    "ghp_",
+    "gho_",
+    "ghu_",
+    "ghs_",
+    "ghr_",
+    "github_pat_",
+    "AKIA",
+    "ASIA",
+    "AGPA",
+    "AIDA",
+    "AROA",
+    "xox",
+    "hooks.",
+    "discord",
+    "/bot",
+    "AIza",
+    "glpat-",
+    "npm_",
+    "shp",
+    "pypi-",
+    "sk_",
+    "rk_",
+    "hf_",
+    "tskey-",
+    "AGE-SECRET",
+    "_v1_",
+    "SG.",
+    "SK",
+    "eyJ",
+    "-----BEGIN",
+    "pplx-",
+    "gsk_",
+    "xai-",
+    "r8_",
+    "fc-",
+    "cfut_",
+    "ops_",
+    "ya29.",
+    "1//0",
+    "v1.",
+    "v2.",
+    "v3.",
+    "v4.",
+    "-----END"
+  ],
+  "prefilter_b": [
+    "token",
+    "secret",
+    "passw",
+    "pwd",
+    "passphrase",
+    "apikey",
+    "api_key",
+    "api-key",
+    "private",
+    "credential",
+    "salt",
+    "auth",
+    "cookie",
+    "signature",
+    "dsn",
+    "webhook",
+    "connection",
+    "bearer",
+    "refresh",
+    "key",
+    "passwort",
+    "kennwort",
+    "pass",
+    "pw"
+  ],
+  "name_strong": "token|secret|passw(?:or)?d|passwd|pwd|passphrase|api[_-]?key|apikey|private[_-]?key|privatekey|credential|auth(?!or)|webhook|connection[_-]?string|bearer|session[_-]?key|access[_-]?key|secret[_-]?key|signing[_-]?key|master[_-]?key|salt|dsn|cookie|refresh|passwort|kennwort|(?:^|[_-])(?:pass|pw|pwd)(?:$|[_-])|gh[_-]?access|access[_-]?token|bonsai[_-]?gate|vault[_-]?key|vault[_-]?pass|peer[_-]?token",
+  "name_weak": "(?:^|[_-])key$|(?-i:[a-z0-9]Key)$"
+}

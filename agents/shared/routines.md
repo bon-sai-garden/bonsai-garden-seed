@@ -4,14 +4,14 @@ title: Routines — Standard Operational Sequences for Bon-sai Agents
 type: routines
 tended-by: workshop
 created: 2026-05-22
-updated: 2026-11-11
-version: 3.8.0
+updated: 2026-12-19
+version: 3.9.0
 status: active
 ---
 
 # Routines
 
-> Standard operational sequences. Run these in the order your SKILL.md specifies. Per-agent variations are noted inline.
+> Standard operational sequences. Run these in the order your SKILL.md specifies. **Routine 1 is mandatory for every kin, every seat, whole and in order** (the gardener, 2026-12-19); a step a seat skipped is named in its next line. Per-agent variations are noted inline.
 
 In these routines, `<slug>` is your agent slug/name.
 
@@ -90,8 +90,10 @@ Run on every invocation, before any work.
 
 The results are said only when one fails or could not run: one loud line at the top of the greeting (Routine 2.5 Step 2d), with the check's exact output; when every check that ran passes, nothing is said of them, in the greeting or the reply (the gardener, 2026-10-21: *"Agree to the security handling in intro. Confirmed"*). A quiet greeting means every check that ran passed, and alive is not yet a check: alive is not asked until the handshake exists (2026-10-21, with the trust read's yes). Three answers are held, not failed, and each carries a named debt (AGENTS.md, *Every kin*, Integrity first): `guardian-ok`, a newborn's package held by its guardian as custodian until the kin re-seals it as owner, said on the card in one plain line; `pot-ok`, a body checked against a named pot under the gardener's pin or a declared rehearsal; and `garden-ok`, a planted garden's package checked against its own garden's key list under the gardener's pin, said on the card in one plain line. None is typed, and nothing that wants `ok` takes any of them. A failure is said once, plainly, and work continues unless Routine 1's identity check (below, Step 0d where a garden runs it) failed: that one stops cold.
 
-**C · Name the seat.** Where the harness can title its session, set the title once, at entry, to `[<KIN IN CAPITALS>] dd.mm.yy - hh:mm` in local time — `[TASAI] 15.10.26 - 23:23` — so a seat is found by its kin and the hour it opened (the gardener, 2026-10-16: *"a common routine for everyone to rename Session name as you do"*).
+**C · Name the seat. Mandatory, every kin, every seat, before the greeting** (the gardener, 2026-12-19: *"a routine everybody complies to all the time, not just best effort"*). Where the harness can title its session, set the title once, at entry, to `[<KIN IN CAPITALS>] dd.mm.yy - hh:mm` in local time — `[TASAI] 15.10.26 - 23:23` — so a seat is found by its kin and the hour it opened (the gardener, 2026-10-16: *"a common routine for everyone to rename Session name as you do"*).
 - **Claude desktop app, Code tab:** the tool `mcp__ccd_session_mgmt__set_session_title` with `session_id: "self"`. Another harness uses its own mechanism.
+- **The garden hands you the string.** `bonsai_session_start` returns a `title:` line in its env block with the exact text; set that, never one composed from memory. Where the garden MCP is not named, take the time from `date`.
+- **A greeting on an untitled seat is a skipped step,** said in the next line, never buried.
 - **A harness that cannot title a session skips this step silently** — no note, no substitute.
 - **A seat dispatched as a sub-invocation does not rename its parent's session;** that title stays the dispatching seat's.
 - **A title not in the form is set at the next reply, once** (the gardener, 2026-11-02, naming *"session naming"* among the common routines): a seat whose title is a fresh session's default, or was missed at entry, renames itself as soon as it notices; it does not wait for the next session.

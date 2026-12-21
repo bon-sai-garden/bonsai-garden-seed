@@ -820,8 +820,8 @@ const MUTANTS = [
     [
       [
         K,
-        "      'fp-attests': be['fp-attests'] ?? 2,\n      vouched,\n    },\n    entry('bonsai-shin', 'shin', { parent: 'bonsai' }),",
-        "      'fp-attests': be['fp-attests'] ?? 2,\n    },\n    entry('bonsai-shin', 'shin', { parent: 'bonsai' }),",
+        "      'fp-attests': be['fp-attests'] ?? 2,\n      vouched,\n    },\n    ...(alone ? [] : [entry('bonsai-shin', 'shin', { parent: 'bonsai' })]),",
+        "      'fp-attests': be['fp-attests'] ?? 2,\n    },\n    ...(alone ? [] : [entry('bonsai-shin', 'shin', { parent: 'bonsai' })]),",
       ],
     ],
     ['seed-writes-vouched-from-the-origins-signed-answer'],

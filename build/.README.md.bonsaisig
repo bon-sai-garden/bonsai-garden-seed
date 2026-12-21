@@ -1,12 +1,12 @@
 {
   "format": "bonsaisig/2",
   "id": "01M57VZERDR35MGFA966FFJCS4",
-  "signer": "tasai",
+  "signer": "baisai",
   "role": "owner",
-  "fingerprint": "008016198a47d99e0eda6b533a56cde3",
-  "timestamp": "2026-12-15T09:47:33Z",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-19T10:47:39Z",
   "algorithm": "ed25519+blake2b512",
   "target": "build/README.md",
-  "file-hash": "7453f80fb5a7cece94b7dbe965675a1102c90af9d7d2f6066086fd7d1979affb69abdb0e73fad41c98ad321d0a7e64ec18a2594d6412171a3eedb69779f677a1",
-  "signature": "vvMs5xaSy0SJHDY6+xGj1pWBMg7O+pvD1EY+BLvzTHtCFpHEZ8NzJdUoU08bjdYuPzr1oD84sDWuhY4zEBvIBQ=="
+  "file-hash": "cdd1f590389c4a045a4244717ae2bea6cf41b0d68cad62b5f8dd435e2f951fbad538a8287fa8000e06db867f37e17df2df02a5415bec8a426a7fac118093e20c",
+  "signature": "BJoj+wnC6pCy2urcCBUg+kgtOZ+1s6WCEckhAnBrMQZ2jU2yAjIg3d3NtF10b7CXKysnScCNqmT3Ltsp0RlaCA=="
 }
