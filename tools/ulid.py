@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-23
-# updated: 2026-10-21
+# updated: 2026-12-22
 # copyright: © 2026 Bonsai Garden · bon-sai.garden
 # ---
 """
@@ -37,6 +37,10 @@ bad (shape), so a copy made from a template cannot ship until it drops the flag 
 its id. Seal v2 carries a template's minted id in its sidecar alone (sign.py, ulid-rule.mjs).
 A kanban CARD by the validator's card schema (`<lane>/BL-XX###.md`, its id its stem) is a
 name, not a ULID, and exempt the same way; census lists cards and templates apart.
+In --staged alone, a PACKAGE MEMBER (2026-12-22): a staged file that is a byte-exact member
+of a sealed package's MANIFEST.json, read from the index, is the package's, and what this
+gate would refuse in it passes with a note. A file the manifest does not list, a listed file
+whose bytes changed, and every non-member are checked as before (see _Members below).
 
 WHAT THIS CANNOT DO. A typed id written in legal Crockford, 26 long, with a varied
 tail (01M37VWSAMZENSA1KANBAN0001) cannot be told from a generated one by its
@@ -440,8 +444,91 @@ def read_blobs(top: str, shas: list[str]) -> dict[str, bytes]:
     return out
 
 
+# A PACKAGE MEMBER (Tasai's ask, 2026-12-22, when the first built package was committed into
+# another garden): a package is generated and sealed by its builder, and a garden never edits
+# it, so its files are not the garden's to give ids. A staged file is a member, and its id is
+# the package's business, only when ALL of these hold in the INDEX (what the commit will
+# contain, never the working tree):
+#   - an ancestor folder D holds MANIFEST.json and its seal sidecar beside it;
+#   - the manifest says "algorithm": "sha256", and its "files" lists "<slug>/<path under D>",
+#     with "slug" the manifest's own;
+#   - that sha256 is the staged blob's, byte for byte.
+# Any ancestor's manifest will do: the nearest is not required, and a file listed by a manifest
+# further up is a member of that package too.
+# A file the manifest does not list, a listed file whose bytes changed, and every non-member
+# are checked as before. This gate does NOT verify the manifest's seal: the same pre-commit's
+# seal-staged step does, and refuses the commit when the seal is wrong. A manifest that cannot
+# be read or parsed makes nobody a member.
+MANIFEST_NAME = "MANIFEST.json"
+MANIFEST_SEALS = (".MANIFEST.json.bonsaisig", "MANIFEST.json.bonsaisig")
+
+
+def _index_all(top: str) -> dict[str, str]:
+    """path -> staged blob sha, for every path in the index (gitlinks left out)."""
+    out = {}
+    for row in git(top, "ls-files", "-s", "-z").split("\0"):
+        if not row:
+            continue
+        meta, path = row.split("\t", 1)
+        mode, sha = meta.split()[:2]
+        if mode != "160000":
+            out[path] = sha
+    return out
+
+
+class _Members:
+    """Answers 'which manifest holds this staged file, byte for byte', lazily: only a file the
+    gate would otherwise refuse is asked about."""
+
+    def __init__(self, top: str):
+        self.top = top
+        self._index: dict[str, str] | None = None
+        self._manifests: dict[str, dict | None] = {}
+
+    def _manifest(self, d: str) -> dict | None:
+        if d not in self._manifests:
+            import json
+
+            idx = self._index
+            m = (d + "/" if d else "") + MANIFEST_NAME
+            seals = [(d + "/" if d else "") + s for s in MANIFEST_SEALS]
+            data = None
+            if m in idx and any(s in idx for s in seals):
+                try:
+                    data = json.loads(read_blobs(self.top, [idx[m]])[idx[m]].decode("utf-8"))
+                except (GitError, ValueError, UnicodeDecodeError):
+                    data = None
+                if not (
+                    isinstance(data, dict)
+                    and data.get("algorithm") == "sha256"
+                    and isinstance(data.get("slug"), str)
+                    and isinstance(data.get("files"), dict)
+                ):
+                    data = None
+            self._manifests[d] = data
+        return self._manifests[d]
+
+    def of(self, path: str, blob: bytes) -> str | None:
+        import hashlib
+
+        if self._index is None:
+            self._index = _index_all(self.top)
+        digest = hashlib.sha256(blob).hexdigest()
+        parts = path.split("/")
+        for n in range(len(parts) - 1, -1, -1):
+            d = "/".join(parts[:n])
+            data = self._manifest(d)
+            if data is None:
+                continue
+            under = "/".join(parts[n:])
+            if data["files"].get(f"{data['slug']}/{under}") == digest:
+                return (d + "/" if d else "") + MANIFEST_NAME
+        return None
+
+
 def cmd_staged(repo: str) -> int:
     top = git(repo, "rev-parse", "--show-toplevel").strip()
+    members = _Members(top)
     rows = git(top, "diff", "--cached", "--name-status", "-z", "-M", "--diff-filter=ACMR").split("\0")
     staged: list[tuple[str, str, str]] = []
     i = 0
@@ -467,6 +554,7 @@ def cmd_staged(repo: str) -> int:
         if has and value:
             ids[value].append(path)
     bad, notes = [], []
+    refused: list[tuple[str, str]] = []  # (path, line): a member's refusal becomes a note below
     for st, path, old in todo:
         if path not in blob_of:  # a gitlink named *.md carries no document
             continue
@@ -484,7 +572,7 @@ def cmd_staged(repo: str) -> int:
             except GitError:
                 old_value = None
         if st in "MR" and value == old_value and reason and reason.startswith("structure") and not old_structural:
-            bad.append(f"BAD   {path}: {value!r} — {reason} (new in this commit)")
+            refused.append((path, f"BAD   {path}: {value!r} — {reason} (new in this commit)"))
             continue
         if st in "MR" and value == old_value:
             shared = [p for p in ids.get(value, []) if p != path and blob_of[p] != blob_of[path]] if value else []
@@ -493,14 +581,21 @@ def cmd_staged(repo: str) -> int:
                 notes.append(f"note  {path}: id {value!r} left as it was ({why})")
             continue
         if reason:
-            bad.append(f"BAD   {path}: {value!r} — {reason}")
+            refused.append((path, f"BAD   {path}: {value!r} — {reason}"))
             continue
         clash = [p for p in ids.get(value, []) if p != path and blob_of[p] != blob_of[path]]
         if clash:
-            bad.append(
+            refused.append((
+                path,
                 f"BAD   {path}: id {value} is already used by {', '.join(clash)} "
-                f"(only a byte-identical copy of the same document may share an id)"
-            )
+                f"(only a byte-identical copy of the same document may share an id)",
+            ))
+    for path, line in refused:
+        manifest = members.of(path, blobs[blob_of[path]])
+        if manifest:
+            notes.append(f"note  {path}: a byte-exact member of {manifest}, so its id is the package's (else: {line[6:]})")
+        else:
+            bad.append(line)
     for line in notes + bad:
         print(line)
     if bad:

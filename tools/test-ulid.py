@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-23
-# updated: 2026-10-21
+# updated: 2026-12-22
 # copyright: © 2026 Bonsai Garden · bon-sai.garden
 # ---
 """test-ulid.py — drives tools/ulid.py (or another copy via --ulid) through throwaway
@@ -470,6 +470,96 @@ check(
     and m_nr.group(1) == getattr(U, "NO_ID_NAME_RE", re.compile("")).pattern,
     f"validator {m_nn and m_nn.group(1)} {m_nr and m_nr.group(1)}",
 )
+
+# A PACKAGE MEMBER (Tasai's ask, 2026-12-22): a staged file that is a byte-exact member of a package's
+# MANIFEST.json, with the manifest's seal beside it, is the package's; everything else is checked as before.
+import hashlib as _h
+import json as _j
+
+SKEL = b"---\ntitle: \"fixpkg - memory index (empty in the shintai)\"\ntype: memory-index\ntended-by: fixpkg\n---\n"
+
+
+def package(files=None, slug="fixpkg", seal=".MANIFEST.json.bonsaisig", algorithm="sha256", listed=None, raw=None, where="agents/fixpkg", key_slug=None):
+    """Writes a package at `where`: each file, and a manifest listing `listed` (default: every file) by its sha."""
+    files = files if files is not None else {"memory/MEMORY.md": SKEL}
+    d = R / where
+    for rel, data in files.items():
+        (d / rel).parent.mkdir(parents=True, exist_ok=True)
+        (d / rel).write_bytes(data)
+    listed = listed if listed is not None else files
+    m = {"slug": slug, "algorithm": algorithm, "files": {f"{key_slug or slug}/{r}": _h.sha256(b).hexdigest() for r, b in listed.items()}}
+    (d / "MANIFEST.json").write_text(raw if raw is not None else _j.dumps(m, indent=2, sort_keys=True) + "\n")
+    if seal:
+        (d / seal).write_text("seal\n")
+
+
+staged(package, "a byte-exact member with no id, its manifest sealed → passes with a note", 0, "byte-exact member of agents/fixpkg/MANIFEST.json")
+staged(lambda: package(seal="MANIFEST.json.bonsaisig"), "… the seal under its other name → passes", 0, "byte-exact member")
+staged(lambda: package({"memory/MEMORY.md": SKEL.replace(b"title", b"id: 01NT0BONSAI20260903CODEX003\ntitle")}),
+       "… a member whose id is typed is the package's too → passes", 0, "byte-exact member")
+staged(lambda: package(where="fixpkg"), "… a package at the repo's top level (fixpkg/) → passes", 0, "byte-exact member")
+
+
+def not_listed():  # (a) a file the manifest does not list, beside a listed one
+    package({"memory/MEMORY.md": SKEL, "memory/working-state.md": SKEL.replace(b"memory-index", b"working-state")},
+            listed={"memory/MEMORY.md": SKEL})
+
+
+staged(not_listed, "(a) a file in the package the manifest does not list → blocked", 1, "agents/fixpkg/memory/working-state.md")
+
+
+def changed_bytes():  # (b) a listed file whose staged bytes are not the manifest's
+    package()
+    (R / "agents/fixpkg/memory/MEMORY.md").write_bytes(SKEL + b"edited in the garden\n")
+
+
+staged(changed_bytes, "(b) a listed file whose bytes changed → blocked", 1, "no id:")
+
+
+def typed_outside():  # (c) a typed id in a non-member, committed with a clean package
+    package()
+    (R / "notes.md").write_text("---\nid: 01NT0BONSAI20260903CODEX004\n---\nx\n")
+
+
+staged(typed_outside, "(c) a typed id in a non-member beside a clean package → blocked", 1, "notes.md")
+check("… and only the non-member is refused", "BAD   agents/fixpkg" not in run("check", "--staged", "--repo", str(R))[1])
+staged(lambda: package(seal=None), "a manifest with no seal beside it makes no member → blocked", 1, "no id:")
+staged(lambda: package(key_slug="other"), "a manifest whose paths name a slug not its own → blocked", 1, "no id:")
+staged(lambda: package(algorithm="sha1"), "a manifest that is not sha256 → blocked", 1, "no id:")
+staged(lambda: package(raw="{not json"), "a manifest that does not parse → blocked", 1, "no id:")
+staged(lambda: package(raw='{"slug": "fixpkg", "algorithm": "sha256", "files": []}'), "a manifest whose files are no map → blocked", 1, "no id:")
+
+
+def member_clash():  # Mori-shin's condition 2: a member whose id another document of the garden already holds
+    package({"memory/MEMORY.md": SKEL.replace(b"title", f"id: {src_id}\ntitle".encode())})
+
+
+staged(member_clash, "a member whose id a tracked non-member already holds passes with a note", 0, "already used by")
+check("… the note names the other path, so a reader sees what it shares an id with",
+      any(l.startswith("note  agents/fixpkg/memory/MEMORY.md") and "already used by src.md" in l
+          for l in run("check", "--staged", "--repo", str(R))[1].splitlines()))
+
+
+def manifest_staged_old():  # the manifest's INDEX copy is what counts: a working-tree manifest that agrees is not staged
+    package()
+    g("add", "-A")
+    (R / "agents/fixpkg/memory/MEMORY.md").write_bytes(SKEL + b"x\n")
+    m = _j.loads((R / "agents/fixpkg/MANIFEST.json").read_text())
+    m["files"]["fixpkg/memory/MEMORY.md"] = _h.sha256(SKEL + b"x\n").hexdigest()
+    (R / "agents/fixpkg/MANIFEST.json").write_text(_j.dumps(m))
+    g("add", "agents/fixpkg/memory/MEMORY.md")
+
+
+staged_raw(manifest_staged_old, "a manifest changed only in the working tree is not read → blocked", 1, "no id:")
+
+
+def manifest_elsewhere():  # a manifest in a sibling folder lists the same relative path: not an ancestor
+    package(where="agents/other-pkg")
+    (R / "agents/fixpkg/memory").mkdir(parents=True, exist_ok=True)
+    (R / "agents/fixpkg/memory/MEMORY.md").write_bytes(SKEL)
+
+
+staged(manifest_elsewhere, "a manifest in a sibling folder is not this file's → blocked", 1, "agents/fixpkg/memory/MEMORY.md")
 
 print(f"\n{sum(results)}/{len(results)} pass")
 sys.exit(0 if all(results) else 1)

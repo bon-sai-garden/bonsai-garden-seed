@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MAEFZ0XMGCP0H86D9F8PP6KT",
+  "signer": "mori-shin",
+  "role": "owner",
+  "fingerprint": "3b4054bab2e8f668fdec615d8d67287e",
+  "timestamp": "2026-12-22T09:05:20Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "tools/advisory-accept.json",
+  "file-hash": "8b2261b12a1530a0ea5b8adf4c97850862d274a19344ec4a6f3513f4647a30f3e0850dff371a344a5002273a257a66b3e5bc1728159c0a9d8d93ad395e49dcc6",
+  "signature": "ovJCY6Gv8OcoxpNSgO3vS93TtYXevoRL2mrsZESwSerkMCfsMgI/ZwYe4LA961L6yVswiJhC/PRYJkzSAQHkBw=="
+}

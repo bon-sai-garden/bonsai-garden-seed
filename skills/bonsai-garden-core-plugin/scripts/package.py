@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-24
-# updated: 2026-12-19
+# updated: 2026-12-22
 # ---
 """package.py — one logical builder. Core holds the capability; the pot says what to package.
 
@@ -756,17 +756,20 @@ def translate(path: Path, version: str | None = None) -> str:
 
 def _skeleton(slug: str, kind: str, text: bool = False) -> str:
     """An empty memory file in a body. A text-only package goes to a stranger's room, where there is no pot: the kin's memory
-    lives only in a folder the person gives them (Bonsai's gap 2 in zensai-san 3.0.0.1, 2026-10-26)."""
+    lives only in a folder the person gives them (Bonsai's gap 2 in zensai-san 3.0.0.1, 2026-10-26).
+    Every skeleton carries a derived id and the dates, whatever the form (2.25.1): a full body's skeletons once carried none,
+    and the first package committed into another garden (2026-12-22) met the garden's id gate with two
+    files that had a header and no id. One id per kin and file, the same in both forms: the id names that kin's memory index."""
     title = {"working-state.md": "working state", "MEMORY.md": "memory index"}[kind]
     where = "only in a folder the person gives, never in this package" if text else "in pot"
     return (
         "---\n"
-        + (f"id: {derived_id(slug, 'memory/' + kind)}\n" if text else "")
-        + f"title: \"{slug} — {title} (empty in the shintai; the memory lives {where})\"\n"
+        f"id: {derived_id(slug, 'memory/' + kind)}\n"
+        f"title: \"{slug} — {title} (empty in the shintai; the memory lives {where})\"\n"
         f"type: {'working-state' if kind == 'working-state.md' else 'memory-index'}\n"
         f"tended-by: {slug}\n"
-        + (f"created: {GENERATED_DATES[0]}\nupdated: {GENERATED_DATES[1]}\n" if text else "")
-        + "---\n"
+        f"created: {GENERATED_DATES[0]}\nupdated: {GENERATED_DATES[1]}\n"
+        "---\n"
     )
 
 

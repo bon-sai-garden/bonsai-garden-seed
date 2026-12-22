@@ -1,7 +1,7 @@
 {
   "format": "bonsai-garden-release-manifest/1",
   "name": "bonsai-garden-seed",
-  "version": "0.9.13-rc",
+  "version": "0.9.14-rc",
   "held": [],
   "files": [
     {
@@ -12,7 +12,7 @@
     },
     {
       "path": ".AGENTS.md.bonsaisig",
-      "sha256": "e20f0a862c4b40506444428fa61b3b46aef8aa6ca45365500dd948b52dc2644c",
+      "sha256": "0d426051b18465e659e8760a3ca3d970f552d5e37a39b73ee59fdf9d1000214d",
       "bytes": 517,
       "mode": "100644"
     },
@@ -54,7 +54,7 @@
     },
     {
       "path": ".README.md.bonsaisig",
-      "sha256": "50e0788416f8e2d7a7dd14747b487aef46cb4aff3dcc4be2af48b801980646dd",
+      "sha256": "b3277f935ea1142db0ef8e5c82fe1ab7eee5cd2d96c32bfd1e020d32bed9e7d6",
       "bytes": 517,
       "mode": "100644"
     },
@@ -96,8 +96,8 @@
     },
     {
       "path": ".package-lock.json.bonsaisig",
-      "sha256": "99af1afcfc14c21372fdfade508e8624344de7182a03cc04a10edf37a5d14306",
-      "bytes": 529,
+      "sha256": "d35b5a4943d9b01743e2234db8464895c6697be5e964a1bca93fcccd5ef2d714",
+      "bytes": 525,
       "mode": "100644"
     },
     {
@@ -120,7 +120,7 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "f5c15e6a67ec61e326a51c2f665631f15cc2badf52433da7880c0757068275fb",
+      "sha256": "f40660f48b743d297fdc63ef676c7352d33a827628d95d65cd7c2e797857515f",
       "bytes": 13170,
       "mode": "100644"
     },
@@ -162,7 +162,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "08f723131c8cda65641cfc2def1218a2314094241edc370b651f8ea314654f0c",
+      "sha256": "1bb3b8c4b41984f9d19f38297291806099ff9c7a588a986535c47896a14e37f1",
       "bytes": 18037,
       "mode": "100644"
     },
@@ -1182,373 +1182,373 @@
     },
     {
       "path": "build/.README.md.bonsaisig",
-      "sha256": "2dd79875fa074d9f82c15e275bdd5415f928defa3d2b9275261546db01f1c480",
+      "sha256": "261c48f4db52afe13c56da2bfbbde638e8ac522c4f2ff6c8aee4fc88c2d9713d",
       "bytes": 523,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-core-plugin.skill.bonsaisig",
-      "sha256": "c67c8dddb88b5e447302c314104cf731d6d6a828e58ccf161a631d2e7444be46",
+      "sha256": "b8d26ccad616fde6b9d3fb1694f6065988f40560a3fe082ccb3e93e540dfe838",
       "bytes": 545,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-core-plugin.skill.sha256.bonsaisig",
-      "sha256": "ba9f5dad04257a1ba9a86abb40b969450a304f228d84d9f5f5f06d57e303a212",
+      "sha256": "73569a61be9dd77a2f57cdd1fd7b9ced69a214fec570f1afcf632a8def51e26d",
       "bytes": 552,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-core.plugin.bonsaisig",
-      "sha256": "6cb0607a6e54f01f9e9c995e18afb0b1bbb157766ea5ecd1daf2ffd0ce70d354",
+      "sha256": "348c57882f16c8eeea9d84f387c67729ea2ef15940a151668ae8e83881ed3710",
       "bytes": 539,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-core.plugin.sha256.bonsaisig",
-      "sha256": "70ac05d779d2436529249491730c9e7ca7004368b692b0a188020ad2684e8209",
+      "sha256": "0cb73ee403c63cb43dcaf8e996fedecf61cf42402da84ba0337e07daca15c705",
       "bytes": 546,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-core.zip.bonsaisig",
-      "sha256": "e7fa1b38a5b32b6b1ee4b5f27e89f283ae4dcf9ef331ce2e7bc134d8618fce5f",
+      "sha256": "c867c2bacc8c9a13a1137fe2c58aa8712f5c9e765f1845b10fa33faea911e2bc",
       "bytes": 536,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-core.zip.sha256.bonsaisig",
-      "sha256": "f8348030034304458a3c7c9837a5e01599327ca2e9aaade51c56595150718e71",
+      "sha256": "49f1a7dc37b0b45bd633226803bb0c5f70f2f998c5f1d7bf860c84eebad9a41a",
       "bytes": 543,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-keys.skill.bonsaisig",
-      "sha256": "ec27532cbc27aeb0105f4f0a4f11b22961d52f95f52aa0014c9163c41f1b3581",
+      "sha256": "47cb3a1f941c9ed19c3238326452b09a2e4d699ed58dec55b7352fbdfeb6535e",
       "bytes": 538,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-keys.skill.sha256.bonsaisig",
-      "sha256": "be9681cac285009e7ffb0a903c7bdb517e0d086b3728eb50351b5fc1c8caca34",
+      "sha256": "f2e23a439459f6dd37c1c775d73970b68d0720f86eec3a117d29b515545b4f86",
       "bytes": 545,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-ledger.skill.bonsaisig",
-      "sha256": "8c6d4c3f4b1b09ebc2257ad2a5248b7fad94f601eeffd63d727c57253cdfe2ad",
+      "sha256": "77f1b6da0b6d054cca08600dd93c2613d062ff0a5405a879319ef7e7c4847b4d",
       "bytes": 540,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-ledger.skill.sha256.bonsaisig",
-      "sha256": "5b8f4da40bcbb77d6cd538c1427751b439fd0aa4b5180a76dead60d6bdf0c999",
+      "sha256": "046981c1ff0036cc12783ff16dc22347003ec50f46dde3ccdb2d8a32019250b4",
       "bytes": 547,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-mark.skill.bonsaisig",
-      "sha256": "e2b458ec91605c65aa9a94543a7c47011bd98de62c82e6a1cfde16f1171a0604",
+      "sha256": "8341c96a69a4bfe583f9181ab33b0f923283c92f4fe4cb1df4be20eb625ef5ef",
       "bytes": 538,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-mark.skill.sha256.bonsaisig",
-      "sha256": "057ab04ad75acd1b895a8ef281f7728bcff6675c3ac3d1f6e18ff3572e357f90",
+      "sha256": "42963a273026cd2df5ce02bd3062d2741c1d30993762e4a17368bdf5069d53bf",
       "bytes": 545,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-portrait.skill.bonsaisig",
-      "sha256": "9fc2a6915ea56020688960f77a255e909a1ff5255a70c0645a902510cfbf116f",
+      "sha256": "ef07f51d5fe00ea81d0c52a0d2083203029aa1cabc3dafb7b3eeaf169bf951bb",
       "bytes": 542,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-portrait.skill.sha256.bonsaisig",
-      "sha256": "032ac17d7f6946888f327a65273fb67b092b932d3a298e9031274606e6e1bf4e",
+      "sha256": "d282a6fb045750c15de62c14a1cd8d3b4efb4b48b917bfa9737bbc5cf9835226",
       "bytes": 549,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-sign.skill.bonsaisig",
-      "sha256": "d7c5d320d3f992ca43e6baffc270877417bd23da56a7362f28ba4dfb29f8cce3",
+      "sha256": "77b8b5fdb7a6e5cb074ae1efeac6b1cf202318cda96216d3ff3903158ee5b624",
       "bytes": 538,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-sign.skill.sha256.bonsaisig",
-      "sha256": "e418049e971be2f91b21adf6203ac20b52029fcc91bacd39b47e37ca9b7a9d18",
+      "sha256": "9080f8dee0c54b64f3577ad0ba0d3a0b3767232c4733fccc5a5cb4f4367edf39",
       "bytes": 545,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-strategic-context.skill.bonsaisig",
-      "sha256": "7b7fcbf9793af77d241a3a844191e7a3aa020d47267b6d3bc36c33755847fb89",
+      "sha256": "1dd45d1adf4695eaa2e1feae9d4ee7029bf2287af0b299db31bd1b5dceb75e29",
       "bytes": 551,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-strategic-context.skill.sha256.bonsaisig",
-      "sha256": "59707b7b6269ccfb42751762924b9e6299c8d234b6cf11d5f8cb584fa82d6a0d",
+      "sha256": "219ae2e5df47d378ca7b15ba164ff5ef5c4cb1878b13f3f581bb816538adcec8",
       "bytes": 558,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-tokens.skill.bonsaisig",
-      "sha256": "37d5a82473d922e951d2d18d82a82b11384e3b32a9837771ce61d66df060c067",
+      "sha256": "1712f43c8b98af41f91c656876c20e2799e777a1405441a2c9c86a4fd582d0f0",
       "bytes": 540,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-tokens.skill.sha256.bonsaisig",
-      "sha256": "4520ccaebf20f808cf361cc00cc3d4e249bb824d4f22626d74b5d365959b471b",
+      "sha256": "515b7c3103fbdcb346df23289515bab80fd9ab8321f317fba603a794e581d4e9",
       "bytes": 547,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-transcript.skill.bonsaisig",
-      "sha256": "ce93da344ab33e96a4b49c1f50e853ed8c3163044b3499c68b26b41ee68330b6",
+      "sha256": "11996acb011d27f93135b2c3bb877e503aae4e29507125cef3b2dd4d04d20f54",
       "bytes": 544,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-transcript.skill.sha256.bonsaisig",
-      "sha256": "ef656fa077b3e54cb943aba5f02cff0e6eb332cf98e810305dd09c6693c9e706",
+      "sha256": "097ba8dc6bc6a808190723ec479497dc897d8a1d586e7cff15e371cc4043540b",
       "bytes": 551,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-validate.skill.bonsaisig",
-      "sha256": "3e3f0cb8737b7caac95322c5a309eefe0fcde48916367b8169bc4027880b6c03",
+      "sha256": "6f258dd303fee1fb04cc184d301b101db32f21fc335a430e936d3c4350185b52",
       "bytes": 542,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-validate.skill.sha256.bonsaisig",
-      "sha256": "37de6964cf91efb04299215d9f58458adedcb5fc970b14061d2c8c7222127c25",
+      "sha256": "3f6dccde6299963c8c3e6174e590c54af4efa1adadc020e6a25cf4dabafaf3e1",
       "bytes": 549,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-vcard.skill.bonsaisig",
-      "sha256": "292d2282eb8c824fc734fdc7f99569fec5f6a2a336a180c57c52be3c17ae1f43",
+      "sha256": "6bd4f7be317cf121dc75634a8333fe02257ef0236e7b0b256d818137129f61be",
       "bytes": 539,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai-garden-vcard.skill.sha256.bonsaisig",
-      "sha256": "800d063d2332cf0833225555bcba729823f01985a7144d012131113641fa5529",
+      "sha256": "90e728c30a8d9a2b3c7ec2223f62ccdead6ef546f83a9d4fa3972700b8c26b49",
       "bytes": 546,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai.skill.bonsaisig",
-      "sha256": "24d1847a63da75a8eeb238acaf9de9297dedc3bbdd4c05c31550b15f94f3adbf",
+      "sha256": "23fab5b5bcbae88cb14a33662d4b010a8bd7421ac45b6179b6eb340cf5265515",
       "bytes": 526,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai.skill.sha256.bonsaisig",
-      "sha256": "5af0c79d38f16bce20e5a1212c7fc0dcaf3e3095ae85fe81bf70093a5ef57fbc",
+      "sha256": "fcc65383abb894eb6a60a0edf091f73cbd0d3967327d2e079475439fc0ea7528",
       "bytes": 533,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai.zip.bonsaisig",
-      "sha256": "2f571ce78ff3a6973e063112ddca020f056fed1b083e5c86a0a04932c756b714",
+      "sha256": "2d2b43c76c7c240564e34d0861188cf96682d783059c7afea39e2e97da77093f",
       "bytes": 524,
       "mode": "100644"
     },
     {
       "path": "build/.bonsai.zip.sha256.bonsaisig",
-      "sha256": "4ab38e92d424588cbe5680916c66003421e3b78df687fae2b1ddaec63eff373a",
+      "sha256": "082ccdcb2715d795b4d85d80bd62cfb903c334c39c3aefdcba49edab8ae787ac",
       "bytes": 531,
       "mode": "100644"
     },
     {
       "path": "build/README.md",
-      "sha256": "9d2226814d97677c3ec0bdb24ac13f4fba932afea164b55be8f368aaf43709ec",
+      "sha256": "661fcbe0be2e282040970b42a47c933b2db3f8a75a2917e744273bff0b4057a1",
       "bytes": 3669,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-core-plugin.skill",
-      "sha256": "34bb463027b21532f1657602f39c73d8c6e2d23005bfec0224f13ffb64bebb92",
-      "bytes": 558818,
+      "sha256": "6f7f2219f59744892313b62ea8245db98033c9910ba721c1856b4f9bd6fe1240",
+      "bytes": 559620,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-core-plugin.skill.sha256",
-      "sha256": "57a409ee562bfac1dd4502e9b373347df1efd2d02fba197bb25377e32fa2a7c9",
+      "sha256": "4ac7a1e6e2555e136704d9bac4b98764e58b6226aec69424c8ffcf6287be8e93",
       "bytes": 98,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-core.plugin",
-      "sha256": "871ad58077f23d77477a1d0e53f5d968437adb0740cf209e45befee5a36a35bf",
-      "bytes": 7168204,
+      "sha256": "d8e05285b5dda861e9eba110c88f4534d948d738e1964b180c596be3b562059b",
+      "bytes": 7170358,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-core.plugin.sha256",
-      "sha256": "95ccebf0d88ced0abef68f6f1ed08233f7dc039d93b4ef0505d8f03a773bdb9d",
+      "sha256": "2a02dbd8b75f0adad3926b6be59338d2beee4c559ffc2f175d3e8520621e2657",
       "bytes": 92,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-core.zip",
-      "sha256": "871ad58077f23d77477a1d0e53f5d968437adb0740cf209e45befee5a36a35bf",
-      "bytes": 7168204,
+      "sha256": "d8e05285b5dda861e9eba110c88f4534d948d738e1964b180c596be3b562059b",
+      "bytes": 7170358,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-core.zip.sha256",
-      "sha256": "c01565b155fbc4decc724aaadac2a2976833a0342a08082f50c51af4cb0ce891",
+      "sha256": "5cea9186b70ad3f0628b16f57e42b318bee7e6b66e805b9806efbeaeb0eed892",
       "bytes": 89,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-keys.skill",
-      "sha256": "1530ae061f8fef5ef84c8234c6f5db54f0f7e76148d9ce1d1272c10fcbb2658e",
-      "bytes": 428951,
+      "sha256": "c17fe18cd77a8739667b69bca9fc6cbd202bc441cc39be82fddbca74c2f56212",
+      "bytes": 428935,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-keys.skill.sha256",
-      "sha256": "b5a9bd247afdaeadb1e7a727fe6cd2501f5de40f9fbd12de39c73d328af90d34",
+      "sha256": "fa1996e67c5af2adcb88bda5c7196d1b5efa1abcd31229537c67d261a4137a33",
       "bytes": 91,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-ledger.skill",
-      "sha256": "ecfad22f4ea39fb817be8771d6f01eabdf171bc7c94e876d38f3c067762a1e68",
-      "bytes": 180079,
+      "sha256": "af767869ac85646f2a1d299f13678e1b8d69e78d573b0f476dd350cc9f9ab9b7",
+      "bytes": 180070,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-ledger.skill.sha256",
-      "sha256": "07e6eb41338f80cd4e63e4ffb51168b9ad55773e24a7243ee92fa3d8dc833bc3",
+      "sha256": "0b92e00f654a1becbd919d364c64a9909a45363ac50ff51fc07aab49296b934c",
       "bytes": 93,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-mark.skill",
-      "sha256": "7982f36cce02a0c0c879383ac6c26677ac119289f4b381215cb8807ac6e28a00",
-      "bytes": 380160,
+      "sha256": "3158363e23bfab5bb5faf606d5a1dc5eb40025e7887bfd2d9430defc37046311",
+      "bytes": 380167,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-mark.skill.sha256",
-      "sha256": "c6984a7f3b2fd065d8682237c7cdab04acb932760b001a3b517ea2bd4f5cc96b",
+      "sha256": "4cd9a59208eb134b074b602367dcf8061a8aabd29509b2e96cc5b18dec916337",
       "bytes": 91,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-portrait.skill",
-      "sha256": "d6f86281a0de1eeee6cde1df3e45fce70592f30de4a4678556c6955890c79469",
-      "bytes": 252174,
+      "sha256": "ef1052801b0ee34ce32ec6e41f9f09e79b682304669c3a227caeb4ba38c69778",
+      "bytes": 252172,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-portrait.skill.sha256",
-      "sha256": "c9ee61c536a0c0aee76b87d75995d0a5001c36ddc4e3b6fadcaa1321d384fe54",
+      "sha256": "ab59ac24210f7d785395d5833637818016e63f0a6a5353a113cda22b90bcffe8",
       "bytes": 95,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-sign.skill",
-      "sha256": "d58717a2420bd9a8b59e221ec946e609fe37255c82303948580bb66578e21b82",
-      "bytes": 300883,
+      "sha256": "ec4ceda8f932f97f2ba45805394e1068ab61275ac9d181d584ea39adedabd65d",
+      "bytes": 300888,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-sign.skill.sha256",
-      "sha256": "5f9028142024dd9cbfa68adc33decd566bbf6b5aaa3f450c2de2bffc6c431abf",
+      "sha256": "0cc2ae16ce481ea4371ec408979640cedca93921216d9deb9e0d5e33bab95e79",
       "bytes": 91,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-strategic-context.skill",
-      "sha256": "de0a06e027204591879bdbfd65a8fa8c7159cd3bc0da534c36e08c9983b3972c",
-      "bytes": 166007,
+      "sha256": "38af98fca14290d5f430b042815f562112c7eefea12117e9b8c6a671c5ffcb00",
+      "bytes": 166008,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-strategic-context.skill.sha256",
-      "sha256": "be1ddec1016409d038dcbe3ff4e1d2fc0ec1fea50e21d29714cd815a777ebf0f",
+      "sha256": "561cc15c041328e1133e734a2fb8d57280d57b1e261bc8d7b4aca7b029238bf8",
       "bytes": 104,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-tokens.skill",
-      "sha256": "591bfda020b8d3f66faa5573bc639f708615b3d57cddc78ef0a75923f620a2c1",
-      "bytes": 163054,
+      "sha256": "4859253a9e26146ab0873ed015e7c8d148f6c0acfb6db3de1e27753a732c7578",
+      "bytes": 163052,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-tokens.skill.sha256",
-      "sha256": "4c19953e723011945ab5f0565538ae97a4afd6388524a774d914a4d94651608b",
+      "sha256": "45f5e902fa26b7d0678fe1b91c721fb0f6bb2658c75378536a19cfa485a8047c",
       "bytes": 93,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-transcript.skill",
-      "sha256": "8c0ce585fb0100231b02e226bf4c9d12312b96e32f07eba7b24892e00998d9d3",
-      "bytes": 204117,
+      "sha256": "8a55fcbde0aad15724402830baf5212e6429f60573277c1a99ee71c8a319f046",
+      "bytes": 204120,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-transcript.skill.sha256",
-      "sha256": "c763c454dd8ef7a845ec48da103e3f6264b0ffa561d06fc0b83669c372a89915",
+      "sha256": "49f3807f789c5f57ea3fa8c6602b16f24f71dba66fbddbfe996df736c87b7e88",
       "bytes": 97,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-validate.skill",
-      "sha256": "680a36e2f576d8bb52e719865756e9d1beb39853a7c641fbe70a069d7f994d30",
-      "bytes": 209159,
+      "sha256": "b046be3b683757186387c4ff0705a8849de7e5a1b9cd9b3151fecb045c36dc14",
+      "bytes": 209166,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-validate.skill.sha256",
-      "sha256": "b98f6160d11d4bed4610ab5f6aa4f248c7e9aca3d5e7f714ad78d7b2a18eb3c8",
+      "sha256": "7f09752c324b24e6a4412de2289bb1cf39289b5fa843de04e45edce4859839bc",
       "bytes": 95,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-vcard.skill",
-      "sha256": "2fe659ad54bd5946f25af9d9e90054919ce8c4e0b026b8f3ef0a8bce68e532c6",
+      "sha256": "d0ff2c790dda09a6a405f4d40ca59146dc2170f95cb5d8399be51a2193aa5f9a",
       "bytes": 177852,
       "mode": "100644"
     },
     {
       "path": "build/bonsai-garden-vcard.skill.sha256",
-      "sha256": "5450841192d7ddaabf98fc39b9095dc8bfc2711845f5482abb8fea3b2d1e3742",
+      "sha256": "45b37df8bb40739874700bfbdd9bfc5356edf96403f311291f55b38aa4dfb70e",
       "bytes": 92,
       "mode": "100644"
     },
     {
       "path": "build/bonsai.skill",
-      "sha256": "313fd4e314c1e7ff6d52b31cc4a07833dcc9e8e674f9d479ad7a0bef870d595b",
-      "bytes": 4012362,
+      "sha256": "3d2612d229c0a85fc4fd0bd0702bacb5477ad233c3a405b44e651720b9bcc5ea",
+      "bytes": 4012422,
       "mode": "100644"
     },
     {
       "path": "build/bonsai.skill.sha256",
-      "sha256": "0b220595668c6360a69670ae4f14bf11a07a7739bc50a0a8674a980484b6aa51",
+      "sha256": "716e9799da8fab3aa583c4d01486d5e8333b4184ab49f37fb0561c80592f5f84",
       "bytes": 79,
       "mode": "100644"
     },
     {
       "path": "build/bonsai.zip",
-      "sha256": "313fd4e314c1e7ff6d52b31cc4a07833dcc9e8e674f9d479ad7a0bef870d595b",
-      "bytes": 4012362,
+      "sha256": "3d2612d229c0a85fc4fd0bd0702bacb5477ad233c3a405b44e651720b9bcc5ea",
+      "bytes": 4012422,
       "mode": "100644"
     },
     {
       "path": "build/bonsai.zip.sha256",
-      "sha256": "29b43eccad44849e91c93134c0c3a3d39de5797578d1f75a616ff3d6ec8f15ef",
+      "sha256": "d342d38f3ecfd60897a82c50b0037f0eb41b2b25cb9fe039680622f8906ecd3a",
       "bytes": 77,
       "mode": "100644"
     },
@@ -2046,7 +2046,7 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "d2065de24b0d853075683f0dc6e699c7f0c0e1e9937008f980312e5567752b02",
+      "sha256": "46c629d932f52fb8a4089354a75e0fa990ef79e0159ad9a1b4c7a62cd18c960b",
       "bytes": 18198,
       "mode": "100644"
     },
@@ -2490,14 +2490,14 @@
     },
     {
       "path": "skills/bonsai-garden-core-plugin/.SKILL.md.bonsaisig",
-      "sha256": "88847f953e07f943ff2def4a5b67c76b47d76636c82b6e5610fd8f84b2af0ffe",
+      "sha256": "ce46b9689d19b94d66eefeda8829afb6888e532a7e914d99cf3714ec0a13ffad",
       "bytes": 549,
       "mode": "100644"
     },
     {
       "path": "skills/bonsai-garden-core-plugin/SKILL.md",
-      "sha256": "45b1ab86ab88a7e39737ef425d23dab559bbc7e10dde7cc0866cd461ac62ad05",
-      "bytes": 73061,
+      "sha256": "a6c6e380e9dc5cbe2af0214cb2b1f8d816b710d46b1a02e26f39829703516eb6",
+      "bytes": 74329,
       "mode": "100644"
     },
     {
@@ -2508,7 +2508,7 @@
     },
     {
       "path": "skills/bonsai-garden-core-plugin/assets/.plugin_manifest.json.bonsaisig",
-      "sha256": "25b82b04b2af307c8e6b5d7c94e6acf285ab147dcdfdf6bbd38077de2f23c2b0",
+      "sha256": "8d4cd12db9e7b0eac9913c8d22f947883a1e69d505f34e3b644a14f7c0325466",
       "bytes": 568,
       "mode": "100644"
     },
@@ -2538,7 +2538,7 @@
     },
     {
       "path": "skills/bonsai-garden-core-plugin/assets/plugin_manifest.json",
-      "sha256": "84319b5c89bde06c1f3e8a99635240ace4c471d205c952030ee20ccf2e09238b",
+      "sha256": "3beb8f73cef696037ec0cce1a12df83b03260e1ce5f5ea9180d3f86ceef7226b",
       "bytes": 1102,
       "mode": "100644"
     },
@@ -2562,13 +2562,13 @@
     },
     {
       "path": "skills/bonsai-garden-core-plugin/references/.identity.md.bonsaisig",
-      "sha256": "7849932d1c413b363a6e6fd131fd3177631577a167c0fad81dc640aef7b2d8bb",
+      "sha256": "ffb34b4f0c96e00ecbf6097ae01c5ca662d3616daff932cfe1de66cf7ecf9376",
       "bytes": 563,
       "mode": "100644"
     },
     {
       "path": "skills/bonsai-garden-core-plugin/references/identity.md",
-      "sha256": "52a643156b83c679e963265311bcb4a34fddaebdfe37b46ac28aca84165f422f",
+      "sha256": "c0698cba046d55987ae26bb6ddf1b57266100c4efb930e48b1c7eff9c7b08c34",
       "bytes": 1519,
       "mode": "100644"
     },
@@ -2580,7 +2580,7 @@
     },
     {
       "path": "skills/bonsai-garden-core-plugin/scripts/.package.py.bonsaisig",
-      "sha256": "a96a187cb491afb3745b47be52067733cecb7ce0c67d0325c325d3babee2cbae",
+      "sha256": "82b5e8c548f9f8066c31e4aea52d992d6949c0c7d878254eb599394fd91efb05",
       "bytes": 559,
       "mode": "100644"
     },
@@ -2634,7 +2634,7 @@
     },
     {
       "path": "skills/bonsai-garden-core-plugin/scripts/.test_package.py.bonsaisig",
-      "sha256": "6a47c86ee6e9444d5309c60eb1420a3bd449b76688c840e991d14223b1672654",
+      "sha256": "459a6ce5645ef1fdbcbb19aafc26944083563a4bb531101e620c957985253ad1",
       "bytes": 564,
       "mode": "100644"
     },
@@ -2712,8 +2712,8 @@
     },
     {
       "path": "skills/bonsai-garden-core-plugin/scripts/package.py",
-      "sha256": "b7df5e84b7f499f4c84b70d9887ff0adbfe3decf6af959681d7712a42a91e7d3",
-      "bytes": 271788,
+      "sha256": "397201eec344a9edec55d6a2eb4767028cfd8e62b81063d9f7167ce376b5d655",
+      "bytes": 272099,
       "mode": "100644"
     },
     {
@@ -2766,8 +2766,8 @@
     },
     {
       "path": "skills/bonsai-garden-core-plugin/scripts/test_package.py",
-      "sha256": "8ce1bcdacca2299552869f15debfa4419098df4b85c742e017f99456a54f74ce",
-      "bytes": 141072,
+      "sha256": "0679f610b98ec2092f035db7ffc21b21f91fbff291af819e169e16fd156b5bef",
+      "bytes": 141867,
       "mode": "100644"
     },
     {
@@ -5891,6 +5891,18 @@
       "mode": "100644"
     },
     {
+      "path": "tools/.advisory-accept.json.bonsaisig",
+      "sha256": "34d3e1a33499c4e150760782635a19ee9ac27cc04a6b15e04f383afb101e7ca2",
+      "bytes": 537,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/.advisory-accept.md.bonsaisig",
+      "sha256": "d09040371b5151955d353e004059df23c27c233e6e70d904421ac0bcde8c2c16",
+      "bytes": 535,
+      "mode": "100644"
+    },
+    {
       "path": "tools/.bonsai-core-plugin.json.bonsaisig",
       "sha256": "8cac889fc6d89374b4b02fdf7754fc4bb80d6ba48f82af82e18224abba6d83ed",
       "bytes": 537,
@@ -5904,7 +5916,7 @@
     },
     {
       "path": "tools/.check-advisories.py.bonsaisig",
-      "sha256": "a80180d6133f91f951d8301baa1f3b1eda576fd36eec82af3af72264715ea9a2",
+      "sha256": "d19210e85ee93cc782904c32d810fd8458b9f609c9903e4820f4f98bc47c5cc1",
       "bytes": 533,
       "mode": "100644"
     },
@@ -5994,7 +6006,7 @@
     },
     {
       "path": "tools/.test-check-advisories.py.bonsaisig",
-      "sha256": "9fadc7b9d0a5b4c1418fc4b25c2d99ce270506fdcda68262598b16017c966177",
+      "sha256": "cf2675252852b3f598bcb321b5d48b0c4b03cda2cfd766b0e04409866000790d",
       "bytes": 538,
       "mode": "100644"
     },
@@ -6138,13 +6150,13 @@
     },
     {
       "path": "tools/.test-ulid.py.bonsaisig",
-      "sha256": "e6ee3b3dfeaf50313c02ef1da66887595026f35211372f56884f238e324fa112",
+      "sha256": "efe22ff91b08d3ce4f8d27df2a9c5ad27dc83d5e84958461a15cf7b2bc357527",
       "bytes": 526,
       "mode": "100644"
     },
     {
       "path": "tools/.ulid.py.bonsaisig",
-      "sha256": "3689f85739b6f308e2b85b74e9048ddcd9dfd9146e056fc2552d877ff0b3fbb4",
+      "sha256": "8e22a3329b4c4f2a151305d3a6275df2224248d4bb8f84b616cd0a58791374a4",
       "bytes": 521,
       "mode": "100644"
     },
@@ -6167,6 +6179,18 @@
       "mode": "100644"
     },
     {
+      "path": "tools/advisory-accept.json",
+      "sha256": "858685e330534abd3e80eed9a5cc9adfe98655a46e2352b1d3cd602601af32aa",
+      "bytes": 900,
+      "mode": "100644"
+    },
+    {
+      "path": "tools/advisory-accept.md",
+      "sha256": "479c771fade778ebcdb4e0211ea7e6e1ea777cfe202552c93767d3c87734dc47",
+      "bytes": 4717,
+      "mode": "100644"
+    },
+    {
       "path": "tools/bonsai-core-plugin.json",
       "sha256": "d64e5df27884291bea696d672d022a6c4ebd0a76f356c35149fe18aaf541b4aa",
       "bytes": 388,
@@ -6180,8 +6204,8 @@
     },
     {
       "path": "tools/check-advisories.py",
-      "sha256": "b1151fcd62732784d9e87312123b9bcc2cf65aa3f98c9564fae1fa2ca53a216f",
-      "bytes": 13230,
+      "sha256": "b6fdda408aed0f65e31245f65f8d2b4a1585364decd30ca6cb9281c751bd456a",
+      "bytes": 28240,
       "mode": "100644"
     },
     {
@@ -6426,8 +6450,8 @@
     },
     {
       "path": "tools/test-check-advisories.py",
-      "sha256": "c7a6cf569194b9d7d84230c360d6135f1a097c0d09dc3191ec3c3c7df9da310b",
-      "bytes": 12786,
+      "sha256": "2368c46eaef27ff3479471e5dab172166ea79460cc3bb0509876fd92bdb8eda0",
+      "bytes": 24912,
       "mode": "100644"
     },
     {
@@ -6570,14 +6594,14 @@
     },
     {
       "path": "tools/test-ulid.py",
-      "sha256": "bee155ad5143c10c24981c2bfb5851f81ec08b33773e06a70b5de5ed9e5a46d9",
-      "bytes": 20616,
+      "sha256": "3eb9bf48257bf4ed37b6ba464a83cf841389a02435c2a5a3c2c2a13ffcb81706",
+      "bytes": 25698,
       "mode": "100644"
     },
     {
       "path": "tools/ulid.py",
-      "sha256": "03da5203fe646758e3a401bb9aad3a105b0aaf45024b2a617af7a7288dbaeeca",
-      "bytes": 23014,
+      "sha256": "a96d68a6d9c0d8b26696baa5c0627ba0bb191acd1afd43464d08cf3a2d414097",
+      "bytes": 27337,
       "mode": "100755"
     },
     {

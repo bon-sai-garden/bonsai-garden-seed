@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-12-21T18:51:00Z",
+  "timestamp": "2026-12-22T09:07:50Z",
   "algorithm": "ed25519+blake2b512",
   "target": "build/bonsai-garden-ledger.skill.sha256",
-  "file-hash": "579486fc12ef4ea93f81477a7d5fb3e097c733f4d8839a57f17039bd5cc1b310340ad023276893f6132e96b975bb9964369bc2123ed5d619509ce116107cfe39",
-  "signature": "W4vxsqNOorB3KjQMzQE14jBGFFH3ArMIxnFgXtwPdnYlgorQbysmqaWCz8jc0fY0DTBAikGWDlk8ZXHNONeeBg=="
+  "file-hash": "01cd861c3c6c182b722c15d338b8d51e73a69b155406033313e8dc9cc9034504617ec1d21d2e01026fcc9d66b6c99ed6aa49f4a5517e76c4bc2d783f85a47b2e",
+  "signature": "63qnIHOSISmCnxKHnSs4o6jyZwdEQCSuq1e0y5zMvPqD8clIW6P/jOhi1oMP6/0WMekW3e0vVoZ2v0Wwge6GDA=="
 }

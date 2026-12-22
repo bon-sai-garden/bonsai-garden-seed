@@ -1,0 +1,21 @@
+{
+  "format": "bonsai-garden-advisory-accept/1",
+  "accept": [
+    {
+      "ecosystem": "PyPI",
+      "name": "pillow",
+      "version": "13.0.0",
+      "id": "GHSA-rr9w-vmjp-9cg9",
+      "reason": "No fixed version is published: OSV marks every version affected up to 13.0.0, the newest. The advisory is a crash in ImageMath's integer division and modulo on a crafted expression. Core uses Pillow (the portrait skill, the crew page, the vCard photo); core does not use ImageMath.",
+      "unreached": [
+        "ImageMath"
+      ],
+      "yes": {
+        "date": "2026-12-22",
+        "words": "We do not even use the flawed module and we do use Pillow as-is in the garden right now … We cannot wait for a 3rd party to fix their issues and block the release or stop all work. So yes, remove the road block […]."
+      },
+      "accepted": "2026-12-22",
+      "expires": "2027-01-05"
+    }
+  ]
+}

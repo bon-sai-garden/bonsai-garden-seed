@@ -747,6 +747,17 @@ def main() -> int:
             f"stamp {stamp!r}; manifest keys {sorted(mdata)}",
         )
 
+        # T1t a full body's empty memory carries an id the garden's id gate takes, and the dates (2.25.1: the first package
+        # committed into another garden met the gate with two skeletons that had a header and no id)
+        skel = {n: (sp / "memory" / n).read_text(encoding="utf-8") for n in ("MEMORY.md", "working-state.md")}
+        verdicts = {n: ULID.check_text(t, f"memory/{n}") for n, t in skel.items()}
+        expect(
+            "T1t a full body's memory skeletons each carry their derived id, passing ulid.py, and the dates",
+            all(has and v == P.derived_id("fixkin", f"memory/{n}") and why is None for n, (has, v, why) in verdicts.items())
+            and all("\ncreated: " in t and "\nupdated: " in t for t in skel.values()),
+            str(verdicts),
+        )
+
         # T1 tampered bytes at wake
         (pkg / "references" / "about-me.md").write_text((pkg / "references" / "about-me.md").read_text() + "x")
         rc, out = wake(pkg, g)
