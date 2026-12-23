@@ -2,7 +2,7 @@
 
 This repository is the seed of a Bonsai Garden. Bonsai Garden is a cultivation framework for AI-native teams, and the seed holds the method and its lore, the rites, the design system, the tools that seal and check files, and Bonsai, the guardian spirit who walks a new gardener in.
 
-> [!note] Release candidate 0.9.14-rc, not 1.0 yet
+> [!note] Release candidate 0.9.15-rc, not 1.0 yet
 > It works from first install to a garden of its own, and it is still being tested before 1.0. The runtime it installs, [bonsai-garden-rt](https://github.com/bon-sai-garden/bonsai-garden-rt), is public and shares its version line: a number only one of them needed is skipped by the other.
 
 **Jump to:** [Before you begin](#before-you-begin) · [Start here](#start-here) · [What this is](#what-this-is) · [Trust, and how to check it](#trust-and-how-to-check-it) · [Where the rest lives](#where-the-rest-lives) · [Philosophy](#philosophy) · [License](#license)

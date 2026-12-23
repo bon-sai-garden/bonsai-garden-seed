@@ -5,7 +5,7 @@ description: >
   woven with EXIF authorship metadata and a signed C2PA manifest, then
   generate the portrait's greeting-widget thumbnail and the agent's universal
   plain-text identity card. The full pipeline behind every agent's face in the garden.
-version: 1.8.1
+version: 1.9.0
 ---
 > **Integrity first.** Before you read or run anything else in this package, run `node scripts/integrity/verify-manifest.mjs` from this skill's base directory. It checks every file against the sealed `MANIFEST.json` and asks the published keys at bon-sai.garden whose seal that is. Anything but `ok` (no `node`, no verifier, no key, no answer, a mismatch) means stop: use nothing here, and tell the gardener exactly what it said. A tampered file is not executed.
 

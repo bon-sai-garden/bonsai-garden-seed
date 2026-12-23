@@ -2544,7 +2544,9 @@ def _other_keys(pl: PackageList, root_name: str, keep: set[str], who: str) -> li
     return [e for e in entries if e[1].lower() not in allowed]
 
 
-def _search_for_keys(who: str, stage: Path, pl: PackageList, root_names: Iterable[str], slugs: Iterable[str], plugin: str | None = None) -> None:
+def _search_for_keys(
+    who: str, stage: Path, pl: PackageList, root_names: Iterable[str], slugs: Iterable[str], plugin: str | None = None, allow: dict[str, str] | None = None
+) -> None:
     """The S2 gate, for a unit's stage and for a plugin's whole stage (one scan, so the two cannot read it differently): key-travels when a key of the list but the three is found, archive-unread when
     an archive cannot be read or is past a bound. Both refuse, naming the file (and the member inside an archive) and the key's role, never the key."""
     seen: dict[tuple[str, str], tuple[str, str, str]] = {}
@@ -2555,14 +2557,19 @@ def _search_for_keys(who: str, stage: Path, pl: PackageList, root_names: Iterabl
     if not seen:
         return
     search = _KeySearch(_key_needles(list(seen.values())))
+    # one key may ride in one named file, where _key_allowances grants it and nowhere else (the security rulings on F7 and F21 of the arrival rehearsal,
+    # 22 Dec 2026): `allow` maps a path of the stage to the one fingerprint that file may carry; every other key of the list is searched for there as anywhere
+    allow = {rel: fp.lower() for rel, fp in (allow or {}).items()}
+    searches = {fp: _KeySearch(_key_needles([e for e in seen.values() if e[1].lower() != fp])) for fp in set(allow.values())}
     leave = "this plugin leaves" if plugin else "this package leaves"
     try:
         for f in sorted(stage.rglob("*")):
             if not f.is_file() or f.is_symlink():
                 continue
             rel = f.relative_to(stage).as_posix()
-            named = search.hit(rel.encode("utf-8", "replace"))
-            found = (*named, rel) if named else search.scan(f.read_bytes(), rel)
+            s = searches[allow[rel]] if rel in allow else search
+            named = s.hit(rel.encode("utf-8", "replace"))
+            found = (*named, rel) if named else s.scan(f.read_bytes(), rel)
             if found:
                 role, enc, at = found
                 raise Refused(
@@ -2576,9 +2583,145 @@ def _search_for_keys(who: str, stage: Path, pl: PackageList, root_names: Iterabl
         ) from None
 
 
-def _refuse_key_travels(u: Unit, stage: Path, pl: PackageList) -> None:
-    """S2 on a unit's stage (after the includes, beside list-travels): the kin's own keys are the kin's and their shared bodies'."""
-    _search_for_keys(u.name, stage, pl, (u.root_name,), [u.name, *(s for s, _ in _shared_bodies(pl, u.root_name, u.name))])
+ATTESTATION_AT = "identity/bunshin-attestation.md"
+ATTESTATION_SEAL_AT = "identity/.bunshin-attestation.md.bonsaisig"
+LINEAGE_OF = CORE / "skills" / "bonsai-garden-keys" / "bin" / "lineage-of.mjs"  # core's one reader of the record: never a Python copy
+
+
+def _lineage_exemption(u: Unit, stage: Path, pl: PackageList, keys: str = "published") -> tuple[str, set[str]] | None:
+    """The one place a parent's key may ride in a package that leaves with an open exit (the security ruling on F7, 22 Dec 2026): a bunshin's
+    attestation at exactly identity/bunshin-attestation.md, with its seal at exactly identity/.bunshin-attestation.md.bonsaisig. Granted only when
+    every one of these holds, else None, and key-travels then refuses as it always has:
+      - no other bunshin-attestation*.md rides in the package (two parents stay refused, N2), and both files are regular files;
+      - core's reader (lineage-of.mjs) reads one parent, one parent fingerprint and the child's fingerprint, none twice, nothing malformed;
+      - the child's fingerprint is this kin's, as the registry has it; a row that names a parent names the same one;
+      - the parent's fingerprint is the one the registry names for that parent;
+      - the seal is the parent's, as owner, under that fingerprint, for that file, and it verifies under the published keys;
+      - both files are byte for byte the origin's own (the source body's), as the host's lineage check requires.
+    Returns (the parent's fingerprint, the two paths)."""
+    att, side = stage / ATTESTATION_AT, stage / ATTESTATION_SEAL_AT
+    if not att.exists() and not att.is_symlink():
+        return None
+    def no(why: str) -> None:
+        print(f"  · {u.name}: the attestation's parent key may not ride ({why}); key-travels decides as for any file")
+        return None
+    others = [f.relative_to(stage).as_posix() for f in stage.rglob("bunshin-attestation*.md") if f.relative_to(stage).as_posix() != ATTESTATION_AT]
+    if others:
+        return no(f"another attestation rides too: {', '.join(sorted(others))}")
+    if att.is_symlink() or side.is_symlink() or not att.is_file() or not side.is_file():
+        return no("the attestation and its seal are not both regular files at their places")
+    rc, out = _node([str(LINEAGE_OF), str(att)], None)
+    try:
+        rec = json.loads(out.splitlines()[-1]) if out else {}
+    except ValueError:
+        rec = {}
+    if rc != 0 or rec.get("two") or rec.get("malformed") or rec.get("twice") or not rec.get("parent"):
+        return no(f"core's reader did not read one parent: {' '.join(out.split())[:200]}")
+    parent, pfp, cfp = rec["parent"], str(rec.get("fingerprint") or "").lower(), str(rec.get("childFingerprint") or "").lower()
+    if not re.fullmatch(r"[0-9a-f]{32}", pfp) or not re.fullmatch(r"[0-9a-f]{32}", cfp):
+        return no("the record does not give both fingerprints in full")
+    row = next((a for a in pl.registry(u.root_name) if a.get("slug") == u.name), {})
+    if str(row.get("fingerprint") or "").lower() != cfp:
+        return no(f"the record names child {cfp[:8]}, and {u.name}'s key is {str(row.get('fingerprint') or '')[:8]}")
+    if row.get("parent") and row.get("parent") != parent:
+        return no(f"the row names parent {row.get('parent')!r}, the record {parent!r}")
+    known = pl.fingerprints().get(parent) or set()
+    if known != {pfp}:
+        return no(f"the registry does not name {pfp[:8]} as {parent}'s one key")
+    try:
+        sd = json.loads(side.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return no("its seal cannot be read")
+    if sd.get("signer") != parent or sd.get("role") != "owner" or str(sd.get("fingerprint") or "").lower() != pfp or not str(sd.get("target") or "").endswith("bunshin-attestation.md"):
+        return no(f"the seal is {sd.get('signer')!r} as {sd.get('role')!r}, not {parent} as owner under {pfp[:8]}")
+    v = verify_seal(att, "sidecar", keys, u.root, pl, owner=parent)
+    if v != "ok":
+        return no(f"the seal does not verify under the {keys} keys: {v}")
+    for rel in (ATTESTATION_AT, ATTESTATION_SEAL_AT):
+        src = u.src / rel
+        if not src.is_file() or src.read_bytes() != (stage / rel).read_bytes():
+            return no(f"{rel} is not byte for byte the origin's")
+    print(f"  · {u.name}: the attestation rides with its parent's seal ({parent}, {pfp[:8]}), in that file and its seal only")
+    return pfp, {ATTESTATION_AT, ATTESTATION_SEAL_AT}
+
+
+SHARED_DOCS = ("assets/codex.md", "assets/routines.md", "assets/codex-workshop.md")  # the garden's shared word a body may carry, and nothing else under assets/
+
+
+def _shared_doc_allowances(u: Unit, stage: Path, pl: PackageList, keys: str = "published") -> dict[str, str]:
+    """The bundled shared documents whose tender's key may ride (the security ruling on F21, 22 Dec 2026). AGENTS.md: a shared document keeps the seal
+    of the hand that tends it where it lives, and the builder holds each bundled copy to its home byte for byte, which is what makes that seal safe in a
+    body. A tender's fingerprint is public; the refusal stops key material leaving, not a seal's signer showing. A document rides with its tender's key
+    only when every one of these holds, else key-travels decides as for any file:
+      - its path is one of SHARED_DOCS and a destination of this body's bundle, and its seal sits at the matching hidden path;
+      - its header says `tended-by: workshop` (the builder refuses that header anywhere off the bundle: the two stay coupled);
+      - the document and its seal are byte for byte its home's (a stale tender seal after a re-seal at home is drift, refused);
+      - the seal verifies under the keys the build checks against, its signer is the signer of the home copy's seal, in the role that seal names, under
+        the one key the registry names for them.
+    Returns {path: the tender's fingerprint} for the document and its seal."""
+    out: dict[str, str] = {}
+    try:
+        dests = dict(_bundle(pl, u, True))
+    except Refused:
+        return out
+    for rel in SHARED_DOCS:
+        doc = stage / rel
+        if rel not in dests or not (doc.exists() or doc.is_symlink()):
+            continue
+        side_rel = f"{Path(rel).parent.as_posix()}/.{Path(rel).name}.bonsaisig"
+        side = stage / side_rel
+        def no(why: str) -> None:
+            print(f"  · {u.name}: {rel} may not ride with its tender's key ({why}); key-travels decides as for any file")
+        src = dests[rel]
+        home_side = _sidecar_of(src)
+        if doc.is_symlink() or side.is_symlink() or not doc.is_file() or not side.is_file() or home_side is None or not home_side.is_file():
+            no("the document and its seal are not both regular files at their places, beside a sealed home copy")
+            continue
+        fm = FM_RE.match(doc.read_text(encoding="utf-8", errors="replace"))
+        if not fm or not re.search(r"^tended-by:[ \t]*[\"']?workshop[\"']?[ \t]*$", fm.group(1), re.M):
+            no("its header does not say `tended-by: workshop`")
+            continue
+        if doc.read_bytes() != src.read_bytes() or side.read_bytes() != home_side.read_bytes():
+            no("it is not byte for byte its home's, with its home's seal")
+            continue
+        try:
+            sd = json.loads(side.read_text(encoding="utf-8"))
+        except ValueError:
+            no("its seal cannot be read")
+            continue
+        tender, role, fp = sd.get("signer"), sd.get("role"), str(sd.get("fingerprint") or "").lower()
+        if not isinstance(tender, str) or role not in ("owner", "custodian") or pl.fingerprints().get(tender) != {fp}:
+            no(f"its seal is {tender!r} as {role!r} under {fp[:8]}, not a tender the registry names under that one key")
+            continue
+        v = verify_seal(doc, "sidecar", keys, u.root, pl, owner=tender, who="tender")
+        if v != "ok":
+            no(f"its seal does not verify under the {keys} keys: {v}")
+            continue
+        print(f"  · {u.name}: {rel} rides with its tender's seal ({tender} as {role}, {fp[:8]}), in that file and its seal only")
+        out[rel] = out[side_rel] = fp
+    return out
+
+
+def _key_allowances(u: Unit, stage: Path, pl: PackageList, keys: str = "published") -> dict[str, str]:
+    """The one list of where a key of the garden's list other than the vouch's three may ride in a package that leaves with an open exit: each entry a path
+    and the one fingerprint that file may carry. Two kinds today, each granted by its own checks: a bunshin's attestation and its seal, the parent's
+    (_lineage_exemption, F7), and the bundled shared documents and their seals, their tender's (_shared_doc_allowances, F21). A path both would grant to
+    different keys is granted to neither."""
+    allow: dict[str, str] = {}
+    lineage = _lineage_exemption(u, stage, pl, keys)
+    grants = [({p: lineage[0] for p in lineage[1]} if lineage else {}), _shared_doc_allowances(u, stage, pl, keys)]
+    for g in grants:
+        for rel, fp in g.items():
+            allow[rel] = fp if allow.get(rel, fp) == fp else ""
+    return {rel: fp for rel, fp in allow.items() if fp}
+
+
+def _refuse_key_travels(u: Unit, stage: Path, pl: PackageList, keys: str = "published") -> None:
+    """S2 on a unit's stage (after the includes, beside list-travels): the kin's own keys are the kin's and their shared bodies'; any other key of the
+    list only where _key_allowances grants it."""
+    _search_for_keys(
+        u.name, stage, pl, (u.root_name,), [u.name, *(s for s, _ in _shared_bodies(pl, u.root_name, u.name))], allow=_key_allowances(u, stage, pl, keys)
+    )
 
 
 def _refuse_key_travels_plugin(name: str, travellers: list[Unit], units: list[Unit], stage: Path, pl: PackageList, head_name: str) -> None:

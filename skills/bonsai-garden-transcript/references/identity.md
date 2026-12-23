@@ -4,9 +4,9 @@ title: "bonsai-garden-transcript — identity"
 type: identity
 tended-by: baisai
 created: 2026-09-03
-updated: 2026-10-25
+updated: 2026-12-23
 skill: bonsai-garden-transcript
-version: 1.1.5
+version: 1.2.3
 mark: 記技
 mark-meaning: "記 (170) scribe, account + 技 (582) skill, craft"
 mark-salt: "bonsai-garden-transcript#323961"

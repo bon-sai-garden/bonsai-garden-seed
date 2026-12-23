@@ -2236,11 +2236,13 @@ t('two-holders-halt', () => {
     path.join(W.opDir, 'store.json'),
     JSON.stringify({ [`Bonsai Garden|${u}/master-salt`]: ssItem(W, u) }),
   );
+  // detect surveys every store offered and halts on two; derive reads only the tier garden.json declares (os-protected here, arrival
+  // rehearsal F4, the security ruling of 22 Dec 2026), so an item in 1Password (vault-cli) beside it is never read and does not stop it
   const d = run(W, ['detect', '--pot', W.pot, '--backends', 'secret-service,op']);
   const x = run(W, ['derive', gardenJson(W.pot).name, '--pot', W.pot, '--backends', 'secret-service,op']);
   return [
-    d.code === 3 && /two custody items/.test(d.stdout + d.stderr) && x.code === 3,
-    `detect ${d.code}, derive ${x.code}`,
+    d.code === 3 && /two custody items/.test(d.stdout + d.stderr) && x.code === 0,
+    `detect ${d.code}, derive ${x.code} ${x.code ? (x.stdout + x.stderr).slice(-160) : ''}`,
   ];
 });
 

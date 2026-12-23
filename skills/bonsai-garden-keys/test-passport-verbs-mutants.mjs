@@ -78,7 +78,7 @@ const MUTANTS = [
   M('the-consent-asks-custody-before-it-plans', KEYS, 'const cplan = PV.consentPlan(ctx.pot, c, ctx.f);\n      if (cplan.problems.length) throw refuse(', 'if (!origin) await readMaster(ctx, g);\n      const cplan = PV.consentPlan(ctx.pot, c, ctx.f);\n      if (cplan.problems.length) throw refuse(', ['PV12']),
   M('a-kept-key-kin-reads-the-hosts-custody', KEYS, "if (roles.includes('gardener') || (roles.includes('kin') && !kept)) {", "if (roles.includes('gardener') || roles.includes('kin')) {", ['PV12']),
   M('the-enter-signers-need-no-salt', KEYS, "if (roles.includes('gardener') && !gs) throw refuse(", "if (false) throw refuse(", ['PV12']),
-  M('the-lineage-is-not-written-into-the-pot', VERBS, '    fs.writeFileSync(abs, f.text);\n  }\n  const reg = ctx.reg;', '  }\n  const reg = ctx.reg;', ['PV5']),
+  M('the-lineage-is-not-written-into-the-pot', VERBS, '    fs.writeFileSync(abs, f.note ? noteText(f.note, slug, f.text) : f.text);\n  }\n  const reg = ctx.reg;', '  }\n  const reg = ctx.reg;', ['PV5']),
   // the three wirings
   M('staging-asks-nothing-of-a-carried-slug', VERBS, "if (!row || (!row.incoming && !row['carried-from'])) return [];", 'return [];', ['PV6']),
   M('a-link-is-never-asked-for-its-stamp', VERBS, "if (!row['carried-from'] && !row.incoming) continue;", 'continue;', ['PV6', 'PV8']),
@@ -165,7 +165,7 @@ const MUTANTS = [
   // the keyring's declared home (Mori-shin's ruling of 2026-12-19, 01MA6TKC0X5N4WG8QX88TWN6CV)
   // one body, one passport (Mori-shin, 2026-12-19, 01MA76M7M6B50JK25BTYZ2JP2A §1). The guard in enterSignRun alone is an equivalent mutant while the merge works
   // (nothing reaches it to drop), so it is watched with the merge off: the-hosts-own-passport-is-not-kept goes red on the guard's refusal.
-  M('the-arriving-passport-is-written-over-the-hosts', VERBS, ['  if (slugOf && fs.existsSync(path.join(pot, passportRel({ slug: slugOf })))) {', '    if (dropped) no(`${dropped}; nothing written`);'], ['  if (false) {', '    if (false) no(`${dropped}; nothing written`);'], ['PV37']),
+  M('the-arriving-passport-is-written-over-the-hosts', VERBS, ['  if (slugOf && fs.existsSync(path.join(pot, passportAt(pot, slugOf)))) {', '    if (dropped) no(`${dropped}; nothing written`);'], ['  if (false) {', '    if (false) no(`${dropped}; nothing written`);'], ['PV37']),
   M('a-dropped-item-is-not-seen', VERBS, '    if (!n) return `the write would drop certificates', '    if (false) return `the write would drop certificates', ['PV38']),
   M('a-dropped-signature-is-not-seen', VERBS, '    for (const [k, v] of sigsOf(it)) if (ns.get(k) !== v) return', '    for (const [k, v] of sigsOf(it)) if (false) return', ['PV38']),
   M('a-carried-signature-goes-into-any-item', VERBS, '    if ((fmt === FORMATS.exit || fmt === FORMATS.entry) && Array.isArray(items[i]?.signatures)', '    if (Array.isArray(items[i]?.signatures)', ['PV38']),
@@ -174,7 +174,12 @@ const MUTANTS = [
   M('the-kept-origin-key-reads-custody', KEYS, 'signers.kin = PV.keptOriginSigner(kept, hg, ctx.f, chk.input.kin, originAsk(ctx)) ?? undefined;', 'signers.kin = undefined;', ['PV35', 'PV36']),
   M('a-kept-origin-key-needs-no-gate', VERBS, "  if (!origin) return null;\n  if (typeof ask !== 'function') no(ORIGIN_SIGN_REFUSAL);\n", '  if (!origin) return null;\n', ['PV36']),
   M('every-kept-home-is-the-gates', VERBS, 'const origin = originHomeOf(kept, hg, flags);\n  if (!origin) return null;', 'const origin = originHomeOf(kept, hg, flags) ?? { root: kept, keyring: kept };\n  if (!origin) return null;', ['PV36']),
-  M('the-kept-home-is-not-asked-if-closed', KEYS, '      ctx.stopIfClosed(hg.garden);\n      signers.kin = PV.keptOriginSigner(', '      signers.kin = PV.keptOriginSigner(', ['PV36']),
+  // a closed origin goes to its own gate (the security ruling of 22 Dec 2026, which turned these two around): the closed list put back in front of it is caught
+  M('the-closed-origin-is-stopped-before-its-gate-at-the-enter', KEYS, "      if (!hg) throw refuse(`no garden.json in ${kept}; nothing signed`);\n      signers.kin = PV.keptOriginSigner(", "      if (!hg) throw refuse(`no garden.json in ${kept}; nothing signed`);\n      ctx.stopIfClosed(hg.garden);\n      signers.kin = PV.keptOriginSigner(", ['PV36']),
+  M('the-closed-origin-is-stopped-before-its-gate-at-the-certificate', KEYS, '  const on = keyOnFile(ctx.pot, slug);\n  if (!on) throw refuse(`no key on file for ${slug} in this pot; nothing written`);\n  const kin = { slug,', '  ctx.stopIfClosed(hg.garden);\n  const on = keyOnFile(ctx.pot, slug);\n  if (!on) throw refuse(`no key on file for ${slug} in this pot; nothing written`);\n  const kin = { slug,', ['PV40']),
+  // a closed home that is not the origin has no gate route and is stopped twice over, by readMaster and by every backend (PV41): only both gone lets it through
+  M('a-closed-home-that-is-not-the-origin-reaches-its-custody', KEYS, ['  ctx.stopIfClosed(g.garden); // readMaster\n', '        if (garden) stopIfClosed(garden); // every backend\n'], ['', ''], ['PV41']),
+  M('the-sponsor-is-asked-custody-before-the-order', KEYS, '    if (keptKin && who.role === \'sponsor\') {\n      let d;', '    if (false) {\n      let d;', ['PV40']),
   M('the-kept-origin-kin-signs-in-the-gardeners-role', VERBS, "return originSigner(ask, origin, { slug: kin?.slug, role: 'kin', entity: kin });", "return originSigner(ask, origin, { slug: kin?.slug, role: 'gardener', entity: kin });", ['PV35']),
   // PV39: crossings that name --keyring-root wait on a --sign row through it (Mori-shin). The sign side reads its salt from the keyring home, never the bodies' tree.
   M('the-signing-salt-is-read-from-the-bodies-tree', VERBS, "    ring = JSON.parse(fs.readFileSync(origin.keyring, 'utf8'));\n  } catch (e) {\n    no(`at --sign", "    ring = JSON.parse(fs.readFileSync(path.join(origin.root, 'tools', 'keyring', 'locked-salts.json'), 'utf8'));\n  } catch (e) {\n    no(`at --sign", ['PV39']),

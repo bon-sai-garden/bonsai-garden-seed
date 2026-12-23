@@ -288,7 +288,7 @@ def main():
     if loud:  # black on garden amber: kanji in it stay black, one of the four
         line = "▲ " + " · ".join(loud)
         out.insert(0, line if a.plain else c(f" {line} ", BLACK, bold=True, bg=AMBER))
-    held = fg.held_line(states, guardian[2] if guardian else "")
+    held = fg.held_line(states, guardian[2] if guardian else "", a.bundle or "")
     if held:  # a held body, or a package checked against its own garden's list (garden-ok): one plain line, under the loud line when one is loud, never amber
         out.insert(1 if loud else 0, " " + held)
 

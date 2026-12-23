@@ -68,6 +68,8 @@ const MUTANTS = [
   ['the seal need not be in the index', "const sealBytes = inIndex(sealRel);", "const sealBytes = fs.readFileSync(path.join(pot, sealRel));"],
   ['the record may change during the seal check', "if (!fs.readFileSync(abs).equals(bytes) || !fs.readFileSync(path.join(pot, sealRel)).equals(sealBytes))", "if (false)"],
   ['offline reads as a bad package', 'unreachable is a refusal, never a verdict on the package', 'manifest check failed'],
+  ["an arrival's attestation goes to the pot's own keys", 'lin = pkg ? null : lineageEntryFor(rel, registry);', 'lin = null;'],
+  ['a package is checked again for every file', 'if (seen.has(entry.path)) return { ...seen.get(entry.path), first: false };', ''],
 ];
 
 let caught = 0;
@@ -93,7 +95,6 @@ for (const [name, from, to] of MUTANTS) {
 // the gate's half: keys.mjs with one pass taken out, as a copy beside it
 for (const [name, from, to] of [
   ['a deletion inside a package is never a target', "for (const rel of stagedIn(pot, 'D')) {", 'for (const rel of []) {'],
-  ["an arrival's attestation goes to the pot's own keys", '      if (lin) {', '      if (false) {'],
   ['a refused ledger passport outside the signing kin is silence', "      if (x.error && !p.some((f) => f.check === 'passport' && f.why.includes(x.rel)))", '      if (false)'],
   ['a non-package arrival is read on the ledger', "      if (!fs.existsSync(path.join(ctx.pot, row.path || `agents/${row.slug}`, 'MANIFEST.json'))) continue;", ''],
   ['--for asks after every arrival', "if (!row['carried-from'] || (kinSlug && row.slug !== kinSlug)) continue;", "if (!row['carried-from']) continue;"],
@@ -125,7 +126,7 @@ for (const [name, lib, env, suite, from, to] of [
   ['covenant reads the package passport when the host hands one in', 'covenant.mjs', 'COVENANT_LIB', 'test-covenant.mjs', 'passport = given ? given.passport : readPassport(pot, kin);', 'passport = readPassport(pot, kin);'],
   ["covenant's finding does not name the ledger copy", 'covenant.mjs', 'COVENANT_LIB', 'test-covenant.mjs', 'why: given.error.includes(at) ? given.error : `${at}: ${given.error}`', 'why: given.error'],
   ['covenant passes an accepted passport that did not check', 'covenant.mjs', 'COVENANT_LIB', 'test-covenant.mjs', 'if (given?.error) {', 'if (false) {'],
-  ["covenant names the package's path in an arrival's finding", 'covenant.mjs', 'COVENANT_LIB', 'test-covenant.mjs', 'const at = given ? given.rel : passportRel(kin);', 'const at = passportRel(kin);'],
+  ["covenant names the package's path in an arrival's finding", 'covenant.mjs', 'COVENANT_LIB', 'test-covenant.mjs', 'const at = given ? given.rel : passportAt(pot, kin);', 'const at = passportAt(pot, kin);'],
   ['the link check reads the package passport when one is handed in', 'passport-verbs.mjs', 'PASSPORT_VERBS_TEST_LIB', 'test-published-package.mjs', 'passport = given ? given.passport : passportOf(pot, row.slug);', 'passport = passportOf(pot, row.slug);'],
   ['the link check reads again an accepted passport that did not check', 'passport-verbs.mjs', 'PASSPORT_VERBS_TEST_LIB', 'test-published-package.mjs', 'if (given?.error) continue;', ''],
 ]) {

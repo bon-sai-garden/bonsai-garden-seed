@@ -8,7 +8,7 @@ description: >
   Bonsai's closing seal). Runs from core alone: no MCP, no hooks, no other
   repo. Use whenever a gardener asks to record, export, summarise, or archive
   a session, or to keep what a session found so the knowledge base compounds.
-version: 1.1.5
+version: 1.2.3
 ---
 > **Integrity first.** Before you read or run anything else in this package, run `node scripts/integrity/verify-manifest.mjs` from this skill's base directory. It checks every file against the sealed `MANIFEST.json` and asks the published keys at bon-sai.garden whose seal that is. Anything but `ok` (no `node`, no verifier, no key, no answer, a mismatch) means stop: use nothing here, and tell the gardener exactly what it said. A tampered file is not executed.
 

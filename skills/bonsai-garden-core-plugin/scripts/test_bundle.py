@@ -65,6 +65,7 @@ X, T, P = N.X, N.T, N.P
 # The one plain line a garden-ok wake carries, in the gardener's own words (2026-10-31). Held here once, so the A36 row and the
 # mutant rows that say "no plain line" read the same words as the fillers print; a stale copy would make a mutant row pass for nothing.
 GARDEN_OK_LINE = "My keys are my garden's own list, pinned by my gardener; nobody outside has checked it."
+ARRIVAL_LINE = "My keys come from my home garden, whose root my gardener here pinned; nobody outside has checked it."  # an arrival's garden-ok line (23 Dec)
 VM = N.VM
 first_line, word = N.first_line, N.word
 ENV = "identity/garden-attestation.json"
@@ -520,6 +521,17 @@ def main() -> int:
             T.expect(f"A36 {name} --keys bundle beside --pot: refused, the pin is the gardener's", rc != 0 and "takes no --pot" in out, out)
             rc, out = greet(script, g, pkg / "MANIFEST.json", tmp / "g-ok.html", home, "--keys", "published", "--bundle", str(pkg))
             T.expect(f"A36 {name} --bundle without --keys bundle: refused", rc != 0 and "--keys bundle" in out, out)
+
+        # A36v a stray vouch (Mori-shin, 23 Dec): a home package, the garden's own list under the manifest, with identity/garden-vouch.json
+        # dropped in after the build and under no manifest. The real verifier must refuse it, or, if it still earns garden-ok, no
+        # card may say the arrival's sentence: a false line about where a key came from.
+        stray = X.copy_pkg(pkg, tmp / "a36v-stray-vouch")
+        (stray / "identity" / "garden-vouch.json").write_text('{"stray": true}\n')
+        rc, out = wake(stray, home)
+        T.expect("A36v a home package with an unmanifested garden-vouch.json added after the build: never garden-ok", word(out) != "garden-ok" and rc != 0, first_line(out))
+        for name, script in (("fill-greeting.py", FILL), ("text-card.py", CARD)):
+            rc, out = greet(script, g, stray / "MANIFEST.json", tmp / "g-stray.html", home, "--keys", "bundle", "--bundle", str(stray))
+            T.expect(f"A36v {name} on that package: no arrival sentence, loud", ARRIVAL_LINE not in out and GARDEN_OK_LINE not in out and ("LOUD" in out or "▲" in out), out)
 
         # ── A37 no network, no clock ─────────────────────────────────────────────────────────────────────────────────────────
         pre = tmp / "preload.mjs"

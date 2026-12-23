@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 // the mutants (test-published-package-mutants.mjs) name a broken copy beside the library; nothing else sets this
 const LIB = process.env.PUBLISHED_PACKAGE_TEST_LIB ?? './lib/published-package.mjs';
-const { packageEntryFor, verifyRegisteredPackage, checkPackageIndex, checkAcceptedPassport, lineageEntryFor, checkCarriedLineage } =
+const { packageEntryFor, verifyRegisteredPackage, checkPackageIndex, checkAcceptedPassport, lineageEntryFor, checkCarriedLineage, carriedVerdict } =
   await import(LIB);
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 
@@ -446,6 +446,27 @@ test("seal-staged: an arrival's attestation goes to the lineage check, never to 
   assert.doesNotMatch(out, /its seal reads/, out);
 });
 
+test("carriedVerdict, the one rule the gate and rt's doctor read: an arrival's attestation and body are its, a pot's own file is not", async (t) => {
+  // arrival rehearsal F23 (22 Dec 2026): the gate's loop moved here so the doctor reads the same rule. The fixture's package is not
+  // a real one, so its published-key check refuses; what matters is which route each file takes
+  const f = fixture(t);
+  f.entry.parent = 'elder';
+  const reg = { agents: [f.entry, { slug: 'native', path: 'agents/native', shintai: 'own' }] };
+  fs.mkdirSync(path.join(f.pot, path.dirname(LIN)), { recursive: true });
+  fs.writeFileSync(path.join(f.pot, LIN), ATT);
+  f.git('add', '-A');
+  const seen = new Map();
+  const lin = await carriedVerdict(f.pot, LIN, reg, seen);
+  assert.ok(lin && lin.ok === false && lin.first === true, JSON.stringify(lin));
+  assert.match(lin.why, /^ledger\/passports\/incoming\/visitor\/lineage\/attestation\.md: the published-key check refused/, lin.why);
+  const body = await carriedVerdict(f.pot, 'agents/visitor/SKILL.md', reg, seen);
+  assert.ok(body && body.ok === false && body.first === true && /^agents\/visitor: /.test(body.why), JSON.stringify(body));
+  const again = await carriedVerdict(f.pot, 'agents/visitor/MANIFEST.json', reg, seen);
+  assert.ok(again && again.ok === false && again.first === false, 'a package is checked once a run, and a refused one stays refused');
+  for (const rel of ['agents/native/SKILL.md', 'agents/registry.json', 'ledger/passports/incoming/visitor/consent.json'])
+    assert.equal(await carriedVerdict(f.pot, rel, reg, seen), null, rel);
+});
+
 // ── certificate verify for an arrival whose body is a sealed package: the ledger's accepted passport, never the package's ──
 test('the accepted passport check hands back the passport it read', async (t) => {
   const f = ledgerFixture(t);
@@ -459,8 +480,14 @@ test("the link check reads the passport the host hands in, and skips one that di
   fs.mkdirSync(path.join(f.body, 'identity'), { recursive: true });
   fs.writeFileSync(path.join(f.body, 'identity/passport.json'), '{"format":"not a passport"}');
   const reg = { agents: [{ ...f.entry, 'carried-from': { fingerprint: fp, exit: 'e'.repeat(64) } }] };
+  // a body that is a package keeps its passport in the ledger (arrival rehearsal F11): with none handed in and none in the ledger, the link has no stamp, and the package's own file is not read
   const own = PV.linkProblems(f.pot, reg);
-  assert.ok(own.some((x) => /is not visitor's passport/.test(x.detail)), JSON.stringify(own));
+  assert.ok(own.some((x) => /a link with no stamp/.test(x.detail)) && own.every((x) => !/is not visitor's passport/.test(x.detail)), JSON.stringify(own));
+  // a ledger copy on disk that is no passport: the one handed in is read, never this one (a read from disk would say it is not visitor's)
+  fs.mkdirSync(path.join(f.pot, 'ledger/passports/incoming/visitor'), { recursive: true });
+  fs.writeFileSync(path.join(f.pot, 'ledger/passports/incoming/visitor/passport.json'), '{"format":"not a passport"}');
+  const fromDisk = PV.linkProblems(f.pot, reg);
+  assert.ok(fromDisk.some((x) => /is not visitor's passport|not a passport/.test(x.detail)), `the disk copy reads as a passport: ${JSON.stringify(fromDisk)}`);
   const given = PV.linkProblems(f.pot, reg, { passports: { visitor: { rel: 'ledger/x', passport: accepted() } } });
   assert.ok(given.length && given.every((x) => !/is not visitor's passport/.test(x.detail)), JSON.stringify(given));
   assert.deepEqual(PV.linkProblems(f.pot, reg, { passports: { visitor: { rel: 'ledger/x', error: 'refused' } } }), []);

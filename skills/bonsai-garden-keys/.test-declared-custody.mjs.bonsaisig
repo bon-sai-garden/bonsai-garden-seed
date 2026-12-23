@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MAFBR760D2FCMJ23FYZA2SDC",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-22T17:30:11Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/test-declared-custody.mjs",
+  "file-hash": "d7f53db937c347b14f817e9edfd186d0c3d8afe99de661669bbce78167147e9b017e7a958b020795a4b1abc863dcbcf3966c72693e3e303aa1a1af05412a41a8",
+  "signature": "/KEUqggu0guMx9pioJiYCZt64Cx8QZ+WV0VdBEdiKnbW2uFreEbzzGIVHx7DwQ7aauVJ6w4Op9AjfpxknAx/Dw=="
+}

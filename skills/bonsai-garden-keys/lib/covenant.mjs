@@ -39,6 +39,7 @@ import { fileURLToPath } from 'node:url';
 import { signData, verifySignature } from '../../bonsai-garden-sign/lib/derive-key.mjs';
 import { newUlid, readId, whyBad } from '../../bonsai-garden-sign/lib/ulid-rule.mjs';
 import { keyOf, keyOnFile, readJson, writeJson, today } from './garden.mjs';
+import { LEDGER_DIR } from './published-package.mjs';
 
 const CORE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 export const PASSPORT_FORMAT = 'bonsai-garden-passport/1';
@@ -80,6 +81,13 @@ export function signingKin(reg, g, pot) {
 }
 
 export const passportRel = (kin) => `${kin.path || `agents/${kin.slug}`}/identity/passport.json`;
+/**
+ * Where this pot keeps a kin's passport, the one place every verb reads and writes it (arrival rehearsal F11, with F3; 22 Dec 2026). A body that is a sealed package
+ * (a MANIFEST.json at its root) is never written into: its passport here is the ledger's accepted passport, the one `seal-staged --check` and `certificate verify` read.
+ * Any other body keeps its passport in its own `identity/passport.json`.
+ */
+export const isPackagedBody = (pot, kin) => fs.existsSync(path.join(pot, kin.path || `agents/${kin.slug}`, 'MANIFEST.json'));
+export const passportAt = (pot, kin) => (isPackagedBody(pot, kin) ? `${LEDGER_DIR}/${kin.slug}/passport.json` : passportRel(kin));
 
 // ── writing the garden's two documents ───────────────────────────────────────
 
@@ -206,10 +214,10 @@ export function statementBytes(s) {
 const sameBut = (a, b) => statementBytes({ ...a, date: '' }) === statementBytes({ ...b, date: '' });
 
 function readPassport(pot, kin) {
-  const p = readJson(path.join(pot, passportRel(kin)));
+  const p = readJson(path.join(pot, passportAt(pot, kin)));
   if (!p) return { format: PASSPORT_FORMAT, slug: kin.slug, certificates: [] };
   if (p.format !== PASSPORT_FORMAT || p.slug !== kin.slug || !Array.isArray(p.certificates)) {
-    no(`${passportRel(kin)} is not ${kin.slug}'s passport (format ${p.format}, slug ${p.slug})`);
+    no(`${passportAt(pot, kin)} is not ${kin.slug}'s passport (format ${p.format}, slug ${p.slug})`);
   }
   return p;
 }
@@ -247,14 +255,19 @@ export function roleFor(kinSlug, slug, reg, g, pot) {
   return { kin, entry: entries[0], role };
 }
 
-export function sign(pot, { kin: kinSlug, slug, hex, salt, g, reg, date = today(), renew = false }) {
+export function sign(pot, { kin: kinSlug, slug, hex, salt, signer = null, g, reg, date = today(), renew = false, kinFirst = false, dry = false }) {
   const { kin, entry, role } = roleFor(kinSlug, slug, reg, g, pot);
   const entries = [entry];
-  const k = keyOf(hex, salt);
-  if (k.fingerprint !== entries[0].fingerprint)
-    no(`${slug}'s key from this garden's salt is not the fingerprint the registry records; nothing written`);
-  const on = keyOnFile(pot, slug);
-  if (!on?.raw.equals(k.raw)) no(`no key on file for ${slug}, or another one; derive it first; nothing written`);
+  // dry: every rule but the key's, and nothing signed or written, so a refusal by order comes before any custody is asked (the key is checked on the real call)
+  let k = null;
+  if (!dry) {
+    // the key that signs: this garden's (hex, salt), or a kept key's from the kin's home custody (`signer`: { fingerprint, raw, sign(bytes) → base64 }, arrival rehearsal F3)
+    k = signer ? { fingerprint: signer.fingerprint, raw: signer.raw } : keyOf(hex, salt);
+    if (k.fingerprint !== entries[0].fingerprint)
+      no(`${slug}'s key ${signer ? "from the home's custody" : "from this garden's salt"} is not the fingerprint the registry records; nothing written`);
+    const on = keyOnFile(pot, slug);
+    if (!on?.raw.equals(k.raw)) no(`no key on file for ${slug}, or another one; derive it first; nothing written`);
+  }
 
   const passport = readPassport(pot, kin);
   let cert = currentOf(passport, g);
@@ -274,8 +287,17 @@ export function sign(pot, { kin: kinSlug, slug, hex, salt, g, reg, date = today(
     passport.certificates.push(cert);
   }
   if (cert.signatures[role]) return { role, cert, wrote: false, complete: ROLES.every((r) => cert.signatures[r]) };
-  cert.signatures[role] = signData(hex, salt, statementBytes(cert.statement)).toString('base64');
-  writeJson(path.join(pot, passportRel(kin)), passport);
+  // an arrival's certificate at the host: the kin says yes first, as in the entry, and the host gardener countersigns what they signed (arrival rehearsal F3, Mori-shin's order)
+  if (kinFirst && role === 'sponsor' && !cert.signatures['agentic-teammate'])
+    no(`${kin.slug} came from another garden: they sign their certificate here first, and the sponsor signs after; nothing written`);
+  if (dry) return { role, cert, wrote: false, dry: true };
+  const bytes = statementBytes(cert.statement);
+  const sig = signer ? signer.sign(bytes) : signData(hex, salt, bytes).toString('base64');
+  if (!verifySignature(k.raw.toString('hex'), bytes, sig)) no(`${slug}'s signature does not verify under the key on file; nothing written`);
+  cert.signatures[role] = sig;
+  const at = path.join(pot, passportAt(pot, kin));
+  fs.mkdirSync(path.dirname(at), { recursive: true });
+  writeJson(at, passport);
   return { role, cert, wrote: true, complete: ROLES.every((r) => cert.signatures[r]) };
 }
 
@@ -303,7 +325,7 @@ export function verify(pot, { g, reg, only = null, passports = {} }) {
     // an arrival whose body is a sealed package: the accepted passport is the host's ledger copy, which the caller checked
     // under the published keys and hands in; the package's own passport is the one that travelled, and is not read here
     const given = Object.hasOwn(passports, kin.slug) ? passports[kin.slug] : null;
-    const at = given ? given.rel : passportRel(kin);
+    const at = given ? given.rel : passportAt(pot, kin);
     if (given?.error) {
       out.push({ check: 'passport', why: given.error.includes(at) ? given.error : `${at}: ${given.error}` });
       continue;

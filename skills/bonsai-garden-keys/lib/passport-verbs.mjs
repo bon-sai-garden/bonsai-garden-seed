@@ -24,16 +24,18 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { P, readJson, jsonText, writeJson, readLocks, keyOnFile, keyOf, rootSalt, fpIndices } from './garden.mjs';
 import { chars } from '../../bonsai-garden-mark/namespace.mjs';
-import { signingKin, passportRel, CovenantRefusal } from './covenant.mjs';
+import { signingKin, passportRel, passportAt as passportAtFor, CovenantRefusal } from './covenant.mjs';
 import { signData, verifySignature } from '../../bonsai-garden-sign/lib/derive-key.mjs';
 import { verifySidecarFile, verifySidecarFilePublished } from '../../bonsai-garden-sign/lib/verify.mjs';
 import { potTrust } from '../../bonsai-garden-sign/lib/pot-keys.mjs';
+import { newUlid } from '../../bonsai-garden-sign/lib/ulid-rule.mjs';
 import * as I from './passport-issue.mjs';
 import * as E from './passport-enter.mjs';
 import { checkEntry, consentShape } from './passport-host.mjs';
 import { fingerprintOf } from './attestation.mjs';
 import { PUBLISHED_VERIFY_URL } from '../../bonsai-garden-sign/lib/published-keys.mjs';
 import { FORMATS, exitHash, readPassport, statementBytes, vouchHash } from './passport.mjs';
+import { verifyRegisteredPackage } from './published-package.mjs';
 
 export class VerbRefusal extends CovenantRefusal {}
 const no = (m) => {
@@ -249,14 +251,26 @@ export function homeOf(pot, g, reg, locks, origin = null, focus = []) {
   };
 }
 
+/**
+ * Where a pot keeps a kin's passport. A body that is a sealed package (a MANIFEST.json at its root) is never written into: its passport at a host is the ledger's accepted
+ * passport, `ledger/passports/incoming/<slug>/passport.json`, the one `seal-staged --check` and `certificate verify` read (arrival rehearsal F11, with F3; 22 Dec 2026).
+ * Any other body keeps its passport in `identity/passport.json` as before.
+ */
+export const passportAt = (pot, slug) => passportAtFor(pot, { slug }); // one place for it: covenant's
+
 const passportOf = (pot, slug) => {
-  const f = path.join(pot, passportRel({ slug }));
+  const f = path.join(pot, passportAt(pot, slug));
   const p = readJson(f);
   if (!p) return { format: FORMATS.passport, slug, certificates: [] };
   if (p.format !== FORMATS.passport || p.slug !== slug || !Array.isArray(p.certificates)) no(`${path.relative(pot, f)} is not ${slug}'s passport; nothing done`);
   return p;
 };
-const putPassport = (pot, slug, passport) => writeJson(path.join(pot, passportRel({ slug })), passport);
+const putPassport = (pot, slug, passport) => {
+  const rel = passportAt(pot, slug);
+  fs.mkdirSync(path.dirname(path.join(pot, rel)), { recursive: true });
+  writeJson(path.join(pot, rel), passport);
+  return rel;
+};
 
 const readText = (file, what) => {
   try {
@@ -490,6 +504,24 @@ function recordOf(dir, name) {
  * for a reason other than the package (F4-1), and the terminal makes it (`attestationReadings`, async) and hands it in as `readings`. Three states: verified, unverified (with the verifier's
  * status), not checked (with the reason). With no reading handed in, the state is `not checked`, never `unverified`.
  */
+/**
+ * Where a package keeps its lineage. The builder places a bunshin's attestation at `identity/bunshin-attestation.md` and a lineage record at `references/lineage.md` (spec-passport
+ * §3.4: "as the package carries them"); a hand-made package may hold them at its root. The builder's place wins when both exist, since the move-in check (`checkCarriedLineage`)
+ * compares the pot's copy with `identity/bunshin-attestation.md`, and the two readers must read the same file (arrival rehearsal F8, 22 Dec 2026).
+ */
+export const ATTESTATION_AT = ['identity/bunshin-attestation.md', 'attestation.md'];
+export const LINEAGE_AT = ['references/lineage.md', 'lineage.md'];
+const sealOf = (rel) => path.posix.join(path.posix.dirname(rel), `.${path.posix.basename(rel)}.bonsaisig`);
+function firstPresent(dir, rels) {
+  for (const rel of rels) {
+    try {
+      fs.lstatSync(path.join(dir, rel));
+      return rel;
+    } catch {}
+  }
+  return rels[rels.length - 1];
+}
+
 export function packageOf(dir, readings = {}) {
   if (!dir) return { attestation: null, lineage: null };
   const unreadable = [];
@@ -498,8 +530,10 @@ export function packageOf(dir, readings = {}) {
     if (r.why) unreadable.push({ name, why: r.why });
     return r.text;
   };
-  const seal = (name) => read(`.${name}.bonsaisig`);
-  const pkg = { attestation: read('attestation.md'), attestationSeal: seal('attestation.md') ?? undefined, lineage: read('lineage.md'), lineageSeal: seal('lineage.md') ?? undefined, reading: {} };
+  const seal = (rel) => read(sealOf(rel));
+  const att = firstPresent(dir, ATTESTATION_AT);
+  const lin = firstPresent(dir, LINEAGE_AT);
+  const pkg = { attestation: read(att), attestationSeal: seal(att) ?? undefined, lineage: read(lin), lineageSeal: seal(lin) ?? undefined, reading: {} };
   if (unreadable.length) pkg.unreadable = unreadable;
   if (pkg.attestation) {
     const r = readings?.attestation ?? { state: 'not checked', reason: 'no check was run' };
@@ -522,12 +556,13 @@ export function packageOf(dir, readings = {}) {
  * `kin` is the entering kin's fingerprint in the exit (the attestation's `child_fingerprint` is the home key). The reading carries the signer and the role.
  */
 export async function attestationReadings(dir, { anchor = 'published', hostPot = null, root = null, kin = null, deps = {} } = {}) {
-  const file = dir ? path.join(dir, 'attestation.md') : null;
-  const text = file ? recordOf(dir, 'attestation.md').text : null;
+  const att = dir ? firstPresent(dir, ATTESTATION_AT) : null;
+  const file = att ? path.join(dir, att) : null;
+  const text = file ? recordOf(dir, att).text : null;
   if (!file || !text) return {};
   const nc = (reason) => ({ attestation: { state: 'not checked', reason } });
   // the seal is read as the pot will copy it: a link is not read through, or the screen would speak of a seal that is not coming (R3)
-  const seal = recordOf(dir, '.attestation.md.bonsaisig');
+  const seal = recordOf(dir, sealOf(att));
   if (seal.why) return nc(`the seal is not a regular file (${seal.why})`);
   const verify = deps.verifySidecarFile ?? verifySidecarFile;
   const published = deps.verifySidecarFilePublished ?? verifySidecarFilePublished;
@@ -653,7 +688,7 @@ export function enterInput(pot, { g, reg, locks, date }, flags, { keptFrom = nul
   const chosen = consentHash ? passport.certificates?.find((i) => i?.statement?.format === I.FORMAT_CONSENT && I.consentHash(i) === consentHash)?.statement?.['host-slug'] : undefined;
   const slugOf = flags.slug ?? chosen ?? exitKin?.slug;
   // the host's own passport for the slug is the base whenever it exists (one body, one passport); what the kin carried is added to it, each item once
-  if (slugOf && fs.existsSync(path.join(pot, passportRel({ slug: slugOf })))) {
+  if (slugOf && fs.existsSync(path.join(pot, passportAt(pot, slugOf)))) {
     passport = mergeCarried(passportOf(pot, slugOf), passport);
     read = readPassport(passport);
   }
@@ -747,6 +782,10 @@ export function exitKeyFingerprints(passportFile, exit = null) {
   }
 }
 
+/** A note the enter leaves in the pot, under a header with a generated id, so the pot can seal it (arrival rehearsal F9, 22 Dec 2026). The id is generated, never typed. */
+export const noteText = (title, slug, body) =>
+  `---\nid: ${newUlid()}\ntitle: "${title}"\ntype: note\nabout: ${slug}\ncreated: ${new Date().toISOString().slice(0, 10)}\n---\n\n${body}`;
+
 export function enterCheck(pot, ctx, flags, opts) {
   const input = enterInput(pot, ctx, flags, opts);
   const plan = E.enterPlan(input);
@@ -757,8 +796,67 @@ export function enterCheck(pot, ctx, flags, opts) {
  * `--sign`: the lineage first (the incoming files, then the mark), then the signatures, then, once both are there, the link, last. Each step is the pure module's; this writes what it returns.
  * `hands` = { kin: signer|undefined, gardener: signer|undefined }.
  */
+/**
+ * The host's row for a kin who keeps their key (§3.5), written by the enter and by nothing else (arrival rehearsal F10, 22 Dec 2026; the first such row was written by hand).
+ * The key fields are the exit's whole, field for field (the identity rule): `kanji` (the ID), `fingerprint`, `fp-attests`. Only display fields come from the package's own
+ * `identity/registry-entry.json`, which the builder writes and the manifest seals, and only once the whole package is verified under the published keys as the kin's own
+ * (verifyRegisteredPackage, the check the host's startup runs): it is the arrival's word about themself, never a key source and never the host's word. The authority
+ * fields are the host's (the security ruling of 22 Dec 2026): `guardian` and `principal` are null, `status` is the host's own for an arrival, `type` must be one of the
+ * kin types. An entry that names another fingerprint or another slug is refused. A row of the host's that already holds this key under another slug is refused: one key,
+ * one row. Nothing is written here; the caller writes the registry.
+ */
+const DISPLAY_FIELDS = ['name', 'pronouns', 'shintai', 'element', 'accent-rgba', 'mark-url', 'one-line', 'tagline'];
+const KIN_TYPES = new Set(['sai', 'shin', 'scout-shin', 'companion-shin']);
+export const ARRIVAL_STATUS = 'active';
+export function keptRow(reg, slug, kin, pkgDir, { pot = null, verify = verifyRegisteredPackage } = {}) {
+  if (!kin?.fingerprint || !kin?.id) no('the exit names no key and no ID for the kin; nothing written');
+  const holder = (reg.agents ?? []).find((a) => a.fingerprint === kin.fingerprint && a.slug !== slug);
+  if (holder) no(`slug-taken: this pot holds ${kin.fingerprint.slice(0, 8)} as ${holder.slug}; one key, one row; nothing written`);
+  let entry = null;
+  if (pkgDir) {
+    // the package is read only as the verified whole, where the host keeps it: agents/<slug> of this pot, its manifest sealed by the kin under the published keys
+    const at = `agents/${slug}`;
+    if (!pot || path.resolve(pkgDir) !== path.join(path.resolve(pot), at))
+      no(`--package ${pkgDir} is not the body at ${at} in this pot: the host reads a package only where it keeps it, verified; nothing written`);
+    try {
+      verify(pot, { slug, path: at, shintai: 'own', fingerprint: kin.fingerprint, 'carried-from': { fingerprint: kin.fingerprint } });
+    } catch (e) {
+      no(`the package at ${at} is not verified as ${slug}'s own (${String(e?.message ?? e).split('\n')[0]}); its entry is not read; nothing signed, nothing written`);
+    }
+    const f = path.join(pkgDir, 'identity', 'registry-entry.json');
+    const r = readJson(f);
+    const rows = Array.isArray(r?.agents) ? r.agents.filter((a) => a?.slug === kin.slug || a?.slug === slug) : [];
+    if (r && rows.length !== 1) no(`${f} does not hold one row for ${slug}; nothing written`);
+    entry = rows[0] ?? null;
+    if (entry && entry.fingerprint !== kin.fingerprint) no(`the package's own entry names ${String(entry.fingerprint).slice(0, 8)}, the exit ${kin.fingerprint.slice(0, 8)}: the key is the exit's, and the two disagree; nothing written`);
+  }
+  if (!entry) no(`the kin's package carries no identity/registry-entry.json: enter with --package <the body> so the host's row can say who they are; nothing written`);
+  if (!KIN_TYPES.has(entry.type)) no(`the package's own entry gives type ${JSON.stringify(entry.type)}: not a kin type (${[...KIN_TYPES].join(', ')}); nothing written`);
+  const row = { slug };
+  for (const k of DISPLAY_FIELDS) row[k] = entry[k] ?? null;
+  row.type = entry.type;
+  // the host's word, never the package's
+  row.principal = null;
+  row.guardian = null;
+  row.status = ARRIVAL_STATUS;
+  row.direction = null;
+  // the parent lives in the lineage the pot keeps (ledger/passports/incoming/<slug>/lineage), not in the host's roster: a parent is a kin of the home
+  row.parent = null;
+  row.kanji = kin.id;
+  row['kanji-chars'] = [...kin.id];
+  row.fp8 = kin.fingerprint.slice(0, 8);
+  row.fingerprint = kin.fingerprint;
+  row['fp-attests'] = kin['fp-attests'] ?? null;
+  row.path = `agents/${slug}`;
+  return row;
+}
+
 export async function enterSignRun(pot, ctx, flags, expect, { roles, signers, opts }) {
   const input = enterInput(pot, ctx, flags, opts);
+  // a kept-key arrival's row is built first, before anything is signed or written: it verifies the whole package, so a package that does not verify
+  // is refused with nothing signed and no record in the pot (the security ruling of 22 Dec 2026; a refusal after the records were written left them)
+  const pre = ctx.reg.agents.findIndex((a) => a.slug === input.kin.slug);
+  const kept = pre < 0 && opts?.keptFrom ? keptRow(ctx.reg, input.kin.slug, input.kin, flags.package ? path.resolve(flags.package) : null, { pot, verify: opts?.verifyPackage }) : null;
   let result;
   try {
     result = await E.enterSign(input, expect, signers, { roles });
@@ -769,7 +867,7 @@ export async function enterSignRun(pot, ctx, flags, expect, { roles, signers, op
   const slug = input.kin.slug;
   const exit = result.hashes.exit;
   // 0. nothing the host's own passport holds is dropped: refused before the first write (one body, one passport)
-  if (fs.existsSync(path.join(pot, passportRel({ slug })))) {
+  if (fs.existsSync(path.join(pot, passportAt(pot, slug)))) {
     const dropped = droppedFrom(passportOf(pot, slug), result.passport);
     if (dropped) no(`${dropped}; nothing written`);
   }
@@ -778,11 +876,15 @@ export async function enterSignRun(pot, ctx, flags, expect, { roles, signers, op
   for (const f of files) {
     const abs = path.join(pot, f.path);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.writeFileSync(abs, f.text);
+    fs.writeFileSync(abs, f.note ? noteText(f.note, slug, f.text) : f.text);
   }
   const reg = ctx.reg;
-  const i = reg.agents.findIndex((a) => a.slug === slug);
-  if (i < 0) no(`${slug} is not in this pot's registry: seed it first; the records are written, no mark and no link`);
+  let i = reg.agents.findIndex((a) => a.slug === slug);
+  if (i < 0 && kept) {
+    reg.agents.push(kept);
+    i = reg.agents.length - 1;
+  }
+  if (i < 0) no(`${slug} is not in this pot's registry: a kin who keeps their key enters with --home-pot; otherwise derive the host's key for the slug first (identity); the records are written, no mark and no link`);
   const hostReg = hostOf(pot, ctx.g, reg, ctx.locks).registry;
   if (!reg.agents[i]['carried-from']) {
     try {
@@ -793,7 +895,7 @@ export async function enterSignRun(pot, ctx, flags, expect, { roles, signers, op
     }
   }
   // 2. the signatures, into the kin's passport at this host
-  putPassport(pot, slug, result.passport);
+  const passportRelHere = putPassport(pot, slug, result.passport);
   // 3. the link, last, once both hands are there
   let linked = null;
   if (!result.pending.length && !reg.agents[i]['carried-from']) {
@@ -810,7 +912,7 @@ export async function enterSignRun(pot, ctx, flags, expect, { roles, signers, op
     }
   }
   writeJson(P.registry(pot), reg);
-  return { ...result, rel: passportRel({ slug }), files: files.map((f) => f.path), linked: !!linked };
+  return { ...result, rel: passportRelHere, files: files.map((f) => f.path), linked: !!linked };
 }
 
 /** What `seed` and `fill-bodies` ask before they stage a body for a slug: a carried slug's records are in the pot, or the body is not staged. */

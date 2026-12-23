@@ -6,7 +6,7 @@ tended-by: baisai
 created: 2026-09-12
 updated: 2026-12-22
 skill: bonsai-garden-core-plugin
-version: 2.25.1
+version: 2.26.0
 mark: 装技
 mark-meaning: "装 (816) attire, pack + 技 (582) skill, craft"
 mark-salt: "bonsai-garden-core-plugin#2310"

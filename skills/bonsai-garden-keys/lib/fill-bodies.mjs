@@ -639,8 +639,13 @@ export const CHECKS = {
           1,
           `lab-preview: true, and this SKILL.md has no integrity line (${INTEGRITY}) to name it a rehearsal's`,
         );
-      else if (!re.test(lines[i]))
-        out(skill.rel, i + 1, "lab-preview: true, and the integrity line does not name this pass a rehearsal's");
+      else {
+        // the builder holds the integrity line to its canonical bytes (package.py), so a lab garden names the rehearsal on the line itself or on the
+        // next line that says anything; either reads with it (arrival rehearsal F20, 22 Dec 2026: the two checks could not both pass)
+        const next = lines.slice(i + 1).find((l) => l.trim() !== '') ?? '';
+        if (!re.test(lines[i]) && !re.test(next))
+          out(skill.rel, i + 1, "lab-preview: true, and neither the integrity line nor the line after it names this pass a rehearsal's");
+      }
     }
   },
   C6(M, out) {

@@ -152,6 +152,10 @@ HELD = "held"
 # names it. Only the filler's own check can set it (EARNED_ONLY), and a --fullfp garden-ok is refused like a typed pass.
 GARDEN_OK = "garden-ok"
 GARDEN_OK_LINE = "My keys are my garden's own list, pinned by my gardener; nobody outside has checked it."  # the gardener chose it, 2026-10-31
+# An arrival keeps their home garden's key and carries that garden's vouch (identity/garden-vouch.json) in place of a list: the same
+# held garden-ok, the debt said truly (Mori-shin's ruling on F2 (b); the gardener chose her wording, 2026-12-23: "fine").
+GARDEN_OK_ARRIVAL_LINE = "My keys come from my home garden, whose root my gardener here pinned; nobody outside has checked it."
+GARDEN_VOUCH = Path("identity") / "garden-vouch.json"
 FULLFP_STATES = STATES + (HELD, GARDEN_OK)  # what --fullfp may be told, held among them so the refusal names it
 HELD_LINE = "My body is held by {guardian} as custodian until I re-seal it as owner."  # the gardener's words, 2026-10-27
 
@@ -256,12 +260,13 @@ def guardian_of(rows, slug: str):
     return _guardian(rows, slug)[0]
 
 
-def held_line(states: dict, guardian_name: str) -> str:
+def held_line(states: dict, guardian_name: str, bundle: str = "") -> str:
     """The one plain line a held kin's card carries, in the gardener's words with the guardian's registry name; "" when
     the full fingerprint is not held. A garden-ok full fingerprint carries its own plain line (GARDEN_OK_LINE), the same kind of
-    yes with a debt. Shared with text-card.py (one master)."""
+    yes with a debt. Shared with text-card.py (one master). For an arrival, whose package named by --bundle holds
+    identity/garden-vouch.json, the line is GARDEN_OK_ARRIVAL_LINE."""
     if states.get("fullfp") == GARDEN_OK:
-        return GARDEN_OK_LINE
+        return GARDEN_OK_ARRIVAL_LINE if bundle and (Path(bundle).expanduser() / GARDEN_VOUCH).is_file() else GARDEN_OK_LINE
     return HELD_LINE.format(guardian=guardian_name) if states.get("fullfp") == HELD and guardian_name else ""
 
 
@@ -726,7 +731,7 @@ def main():
     )
     # a held body: one plain line in the gardener's words, in the loud line's place (under it when one is loud), never
     # amber: the pass carries a debt, and the line names it until the kin re-seals as owner (the gardener, 2026-10-25)
-    held = held_line(checks, guardian[2] if guardian else "")
+    held = held_line(checks, guardian[2] if guardian else "", a.bundle or "")
     if held:
         loud_html += f'<div style="padding:0 2px;font-size:12px;color:var(--text-secondary)">{esc(held)}</div>'
     v = {

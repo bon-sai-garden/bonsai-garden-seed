@@ -4,7 +4,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-12-21
-// updated: 2026-12-21
+// updated: 2026-12-22
 // ---
 // Reviewed by Fuji-shin.
 // Host orchestration only: reuse the canonical manifest verifier from this core,
@@ -217,9 +217,11 @@ export function attestedLineage(bytes) {
     parent: one,
     two,
     malformed: !two && ps.length === 1 && ps[0] !== '' && !one,
-    twice: once('child') ?? once('parent_fingerprint'),
+    twice: once('child') ?? once('parent_fingerprint') ?? once('child_fingerprint'),
     fingerprint: field('parent_fingerprint').length === 1 ? field('parent_fingerprint')[0] || null : null,
     child: field('child').length === 1 ? field('child')[0] || null : null,
+    // the child's key, as the record names it (arrival rehearsal F7: the builder holds the attestation to the kin it travels with)
+    childFingerprint: field('child_fingerprint').length === 1 ? field('child_fingerprint')[0] || null : null,
   };
 }
 
@@ -286,6 +288,55 @@ export async function checkCarriedLineage(pot, entry, verified, { verifySeal } =
     );
   const sha8 = createHash('sha256').update(bytes).digest('hex').slice(0, 8);
   return { rel, sha8, line: `lineage ${rel} ${sha8} · the package's attestation, sealed by ${v.meta.signer}, the parent the package names` };
+}
+
+/** The one rule for a file of an arrival's carried body, or for the ledger copy of its lineage attestation, for every reader
+ * of a pot's seals: the commit gate (seal-staged --check) and the rt doctor. Two readers with two rules was the house failure
+ * (arrival rehearsal F23, 22 Dec 2026): the gate took a carried body as one sealed package, the doctor read the same files one
+ * by one against the pot's registry, and refused every pot that had taken an arrival.
+ * Null when the file is neither: the pot's own per-file check applies. Else { ok, first, line } or { ok: false, first, why }.
+ * A package is checked once per run (`seen`): the accepted passport in the ledger first, the record before the body, then the
+ * whole package under the published keys, then the index; `first` is true only for the file that checked it, so its line or its
+ * refusal is said once. A refused package stays refused, with no per-file fallback. */
+export async function carriedVerdict(pot, rel, registry, seen = new Map()) {
+  let pkg, lin;
+  try {
+    pkg = packageEntryFor(pot, rel, registry);
+    lin = pkg ? null : lineageEntryFor(rel, registry);
+  } catch (e) {
+    return { ok: false, first: true, why: `${rel}: ${e.message}` };
+  }
+  const checked = async (entry) => {
+    if (seen.has(entry.path)) return { ...seen.get(entry.path), first: false };
+    let r;
+    try {
+      const accepted = await checkAcceptedPassport(pot, entry);
+      const verified = verifyRegisteredPackage(pot, entry);
+      checkPackageIndex(pot, entry, verified);
+      r = { ok: true, verified, line: `${verified.line} · ${accepted.line}` };
+    } catch (e) {
+      r = { ok: false, why: `${entry.path}: ${e.message}` };
+    }
+    seen.set(entry.path, r);
+    return { ...r, first: true };
+  };
+  if (pkg) return checked(pkg);
+  if (!lin) return null;
+  // the attestation reads the package this run already checked; else the package alone (its bytes under the published keys and
+  // in the index), which is what it rests on, and never stands in for the package's own check
+  try {
+    const p = seen.get(lin.path);
+    if (p && !p.ok) throw new Error(`its package ${lin.path} was refused above`);
+    let verified = p?.verified ?? seen.get(`lineage:${lin.path}`);
+    if (!verified) {
+      verified = verifyRegisteredPackage(pot, lin);
+      checkPackageIndex(pot, lin, verified);
+      seen.set(`lineage:${lin.path}`, verified);
+    }
+    return { ok: true, first: true, line: (await checkCarriedLineage(pot, lin, verified)).line };
+  } catch (e) {
+    return { ok: false, first: true, why: `${rel}: ${e.message}` };
+  }
 }
 
 /** The git index must contain every verified byte, and only regular files in this

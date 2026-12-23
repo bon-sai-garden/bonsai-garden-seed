@@ -86,21 +86,23 @@ for name in ("text-card.py", "fill-greeting.py"):
     "const argv = process.argv;\n"
     "const v = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : null);\n"
     "const keys = v('--keys');\n"
-    "if (keys !== null && keys !== 'pot') {\n"
+    "if (keys !== null && keys !== 'pot' && keys !== 'bundle') {\n"
     "  process.stdout.write('FAIL     the stand-in was asked for --keys ' + keys + ': the check names no key source but a pot\\n');\n"
     "  process.exit(2);\n"
     "}\n"
     "const fail = (m) => { process.stderr.write('error: ' + m + '\\n'); process.exit(2); };\n"
+    "if (keys === 'bundle' && !v('--bundle')) fail('--keys bundle needs --bundle <package dir>');\n"
+    "if (v('--bundle') && keys !== 'bundle') fail('--bundle <dir> needs --keys bundle');\n"
     "if (keys === 'pot' && !v('--pot')) fail('--keys pot needs --pot <dir>: the pot is named, never inferred from where the file sits');\n"
     "if (v('--pot') && keys !== 'pot') fail('--pot <dir> needs --keys pot: verifying against a pot is a switch you throw on purpose');\n"
     "if (v('--expect-fp') !== null && keys !== 'pot') fail('--expect-fp pins a signer inside a pot: it needs --keys pot --pot <dir>');\n"
     "if (v('--expect-fp') !== null && !/^[0-9a-f]{32}$/.test(v('--expect-fp'))) fail(\"--expect-fp is the signer's 32-hex fingerprint\");\n"
     "if (v('--pins') !== null && (keys !== 'pot' || v('--expect-fp') !== null)) fail('--pins needs --keys pot --pot <dir>, and takes the place of --expect-fp (not both)');\n"
     "const f = v('--file');\n"
-    "const sfx = keys === 'pot' ? '.pot-answer' : '.answer';\n"
+    "const sfx = keys === 'pot' ? '.pot-answer' : keys === 'bundle' ? '.bundle-answer' : '.answer';\n"
     "const t = fs.readFileSync(fs.existsSync(f + sfx) ? f + sfx : f, 'utf8');\n"
     "const rcf = keys === 'pot' ? f + '.pot-rc' : f + '.rc';\n"
-    "const rc = fs.existsSync(rcf) ? Number(fs.readFileSync(rcf, 'utf8')) : t.startsWith('ok') || t.startsWith('pot-ok') ? 0 : 1;\n"
+    "const rc = fs.existsSync(rcf) ? Number(fs.readFileSync(rcf, 'utf8')) : t.startsWith('ok') || t.startsWith('pot-ok') || t.startsWith('garden-ok') ? 0 : 1;\n"
     "process.stdout.write(t);\n"
     "process.exit(rc);\n"
 )
@@ -993,6 +995,77 @@ for how, extra in HOWS:
         said.strip()[-300:],
     )
 shutil.rmtree(planted.parent)
+
+# garden-ok's two sentences (Mori-shin's ruling on F2 (b), 23 Dec; the gardener chose her wording, "fine"): a package checked
+# against its garden's own list says the list line; an arrival, whose package carries their home garden's vouch
+# (identity/garden-vouch.json), says the arrival line. Both are the held kind of yes: one plain line, never amber, never ok.
+GARDEN_OK_LINE = "My keys are my garden's own list, pinned by my gardener; nobody outside has checked it."
+ARRIVAL_LINE = "My keys come from my home garden, whose root my gardener here pinned; nobody outside has checked it."
+
+
+def bundle_pkg(tag, carries):
+    d = tmp / "bundles" / tag
+    (d / "identity").mkdir(parents=True)
+    (d / "identity" / carries).write_text("{}\n")
+    m = d / "MANIFEST.json"
+    m.write_text(json.dumps({"slug": "orma"}) + "\n")
+    (d / "MANIFEST.json.bundle-answer").write_text(
+        f"garden-ok   {m}  keys: bundle {d}\n  signer:      orma\n  sealed as:   owner: orma\n"
+        f"  fingerprint: {FPS['orma']}\n  timestamp:   2026-12-23T00:00:00Z\n"
+    )
+    return d
+
+
+def bundle_card(d, script=None):
+    states = {k: v for k, v in PASSING.items() if k != "fullfp"}
+    args = ["--slug", "orma", "--registry", str(REG), "--locked-salts", str(SALTS), "--keys", "bundle", "--bundle", str(d), "--sealed-file", str(d / "MANIFEST.json")]
+    for k, v in states.items():
+        args += [f"--{k}", v]
+    return run(script or RUN_CARD, *args, *[x for kv in FACTS for x in kv], "--plain")
+
+
+home_pkg, arrival_pkg = bundle_pkg("home", "garden-attestation.json"), bundle_pkg("arrival", "garden-vouch.json")
+home_card, arrival_card = bundle_card(home_pkg), bundle_card(arrival_pkg)
+check(
+    "garden-ok, a package with its garden's own list: the list line, one plain line, no amber",
+    home_card.returncode == 0 and GARDEN_OK_LINE in home_card.stdout and ARRIVAL_LINE not in home_card.stdout and "▲" not in home_card.stdout,
+    home_card.stderr.strip() or home_card.stdout,
+    show=True,
+)
+check(
+    "garden-ok, an arrival whose package carries their home garden's vouch: the arrival line, one plain line, no amber",
+    arrival_card.returncode == 0 and ARRIVAL_LINE in arrival_card.stdout and GARDEN_OK_LINE not in arrival_card.stdout and "▲" not in arrival_card.stdout,
+    arrival_card.stderr.strip() or arrival_card.stdout,
+    show=True,
+)
+ans = (arrival_pkg / "MANIFEST.json.bundle-answer").read_text()
+check(
+    "...and never ok: the arrival's verdict is garden-ok, the held kind, not a pass",
+    fg.fullfp_verdict(0, ans, "orma", FPS["orma"], keys="bundle", bundle=str(arrival_pkg))[0] == fg.GARDEN_OK != "pass",
+    repr(fg.fullfp_verdict(0, ans, "orma", FPS["orma"], keys="bundle", bundle=str(arrival_pkg))),
+)
+check(
+    "held_line: the vouch picks the arrival line, a list or no package the list line, and nothing when not garden-ok",
+    fg.held_line({"fullfp": "garden-ok"}, "", str(arrival_pkg)) == ARRIVAL_LINE
+    and fg.held_line({"fullfp": "garden-ok"}, "", str(home_pkg)) == GARDEN_OK_LINE
+    and fg.held_line({"fullfp": "garden-ok"}, "") == GARDEN_OK_LINE
+    and fg.held_line(PASSING, "", str(arrival_pkg)) == "",
+    fg.held_line({"fullfp": "garden-ok"}, "", str(arrival_pkg)),
+)
+# watched to fail: a filler that never reads the vouch gives the arrival the list line, and the arrival row goes red
+MUT = tmp / "mutant" / "core" / "skills"
+shutil.copytree(STAGE, MUT)
+mf = MUT / "bonsai-garden-portrait" / "scripts" / "fill-greeting.py"
+mt = mf.read_text(encoding="utf-8")
+mfrom = "GARDEN_OK_ARRIVAL_LINE if bundle and (Path(bundle).expanduser() / GARDEN_VOUCH).is_file() else GARDEN_OK_LINE"
+check("M the mutant is planted (the vouch is never read)", mfrom in mt)
+mf.write_text(mt.replace(mfrom, "GARDEN_OK_LINE"), encoding="utf-8")
+mut = bundle_card(arrival_pkg, MUT / "bonsai-garden-portrait" / "scripts" / "text-card.py")
+check(
+    "M a filler that ignores the vouch: the arrival's card says the list line, so the arrival row would be red",
+    mut.returncode == 0 and ARRIVAL_LINE not in mut.stdout and GARDEN_OK_LINE in mut.stdout,
+    mut.stderr.strip() or mut.stdout,
+)
 
 for script in (CARD, GATE, Path(__file__)):
     try:

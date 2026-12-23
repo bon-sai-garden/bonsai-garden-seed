@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-12-16
-# updated: 2026-12-21
+# updated: 2026-12-23
 # copyright: © 2026 Bonsai Garden · bon-sai.garden
 # ---
 """
@@ -310,6 +310,46 @@ def _is_ref(v: str) -> bool:
     return False
 
 
+
+# Values a label leads, with no outside shape of their own (2026-12-23): an app password, sixteen lowercase letters with no
+# digit, joined or spaced in fours; and a hex token, which bare is indistinguishable from a commit or a fingerprint. Each is
+# masked only within LED_WINDOW characters after its label, on the same line. A spaced app password also needs a marker
+# between label and value (":", "=", "|", "is", "was"), so prose of four-letter words after "password" is left alone,
+# unless the label itself is "app password", which names that very shape (1.2.3: "app password" then the four groups,
+# no marker, was missed every time); a hex
+# value is left alone when the words between name it as a hash.
+LED_WINDOW = 40
+# letter-and-digit boundaries, not \b: "_password_" (Markdown italics) is a label too, and "_" is a word character
+_LED_PW_LABEL = re.compile(r"(?i)(?<![A-Za-z0-9])(?:app[ _-]?)?(?:passw(?:or)?d|passwort|kennwort|passphrase|pwd)s?(?![A-Za-z0-9])")
+_LED_HEX_LABEL = re.compile(r"(?i)(?<![A-Za-z0-9])(?:token|secret|passw(?:or)?d|client[ _-]?secret|api[ _-]?key|access[ _-]?token|refresh[ _-]?token)s?(?![A-Za-z0-9])")
+_LED_APPPW = re.compile(r"(?<![A-Za-z0-9])[a-z]{4}( ?)[a-z]{4}\1[a-z]{4}\1[a-z]{4}(?![A-Za-z0-9])")
+_LED_HEX = re.compile(r"(?<![0-9A-Za-z])(?:[0-9a-fA-F]{64}|[0-9a-fA-F]{40}|[0-9a-fA-F]{32})(?![0-9A-Za-z])")
+_LED_TIGHT = re.compile(r"(?i)[\s\"'`*|:=>\-]*(?:\b(?:is|was|ist|lautet)\b[\s\"'`:]*)?")
+_LED_MARKER = re.compile(r"(?i)[:=|]|\b(?:is|was|ist|lautet)\b")
+# a password word's value in Markdown: the label bold or in a table cell, the colon inside or outside the bold, the value
+# bare or in backticks. Needs a marker (":", "=", "|") in the gap, and a value that is not a plain word: a digit, a symbol
+# or mixed case, or twelve letters or more.
+_LED_PWVAL = re.compile(r"(?<![A-Za-z0-9])`?(?P<v>[^\s`|\"'][^\s`|]{5,})")
+# With an explicit ":" or "=" after a password label, any value of 6 or more counts, a plain lowercase word included
+# (Mori-shin, 23 Dec: real passwords are often one); only a placeholder or code stays.
+# the real placeholder shapes only (Mori-shin, 23 Dec): "your-"/"my-" followed by a credential word and at most a closed
+# tail; "example" and "placeholder" alone or so followed. A name or a word after "my-", or a digit after "example", is a
+# password. (No literal sample values here: the test suite plants random ones and scans every file it writes.)
+_PW_WORD = r"(?:password|passwd|pwd|pass|token|key|secret|here|value)"
+_PW_TAIL = r"(?:[_-](?:here|value|goes[_-]here|goes[_-]in[_-]here))?"  # a closed tail: a credential word with digits after it is a password
+_LED_PW_PLACEHOLDER = re.compile(rf"(?i)(?:none|null|nil|empty|unset|required|optional|unchanged|redacted|changeme|provided|configured|"
+                                 rf"hidden|omitted|removed|n/a|tbd|todo|\*+|x{{3,}}|\.+|-+"
+                                 rf"|(?:your|my)[_-](?:\w+[_-])*{_PW_WORD}{_PW_TAIL}"
+                                 rf"|(?:example|placeholder)(?:[_-](?:\w+[_-])*{_PW_WORD}{_PW_TAIL})?)")
+# code reads in plain segments: snake or camelCase (os.environ, self.config.pw1234, cfg["pw"]); a random mixed-case run
+# with a dot or an underscore in it is a value, not a name
+_SEG = r"(?:_*[a-z][a-z0-9_]*(?:[A-Z][a-z0-9]+)*)"
+_LED_PW_CODE = re.compile(rf"{_SEG}(?:\.{_SEG})*\(.*\)\W*|{_SEG}(?:\.{_SEG})+(?:\[.*\])?\W*|{_SEG}\[.*\]\W*"
+                          r"|(?:get|set|load|read|fetch|make|build|from|use|find|lookup|resolve)[A-Z]\w*")
+_LED_CODE = re.compile(r"[A-Za-z_][\w.]*\(.*\)\W*|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+(?:\[.*\])?\W*|[A-Za-z_]\w*\[.*\]\W*|[a-z]+(?:[A-Z][a-z]+)+|[a-z]+(?:_[a-z]+)+")
+_LED_PWGAP = re.compile(r"[\s*_`|:=\"'\[\](){}<>#~\-]*")  # every Markdown or quoting mark a label sits in (Mori-shin, 23 Dec)
+_LED_HASHY = re.compile(r"(?i)sha|commit|hash|fingerprint|digest|checksum|\bulid\b|\bfp\b")
+
 class Redactor:
     def __init__(self, rules: Rules, key: bytes, known: list[str] | None = None):
         self.r = rules
@@ -364,6 +404,7 @@ class Redactor:
                 s = r.re_xml.sub(self._xml, s)
             if "-" in s:
                 s = r.re_flag.sub(self._flag, s)
+            s = self._led(s)
         if entropy and "F" in layers and r.ent_bins.search(s):
             s = r.re_run.sub(self._entropy, s)
         if "%" in s and "A" in layers and re.search(r"%[0-9A-Fa-f]{2}", s):
@@ -372,6 +413,48 @@ class Redactor:
                 u2 = self.text(u, entropy, layers)
                 if u2 != u:
                     s = u2
+        return s
+
+    def _led(self, s: str) -> str:
+        """Mask a value its label leads (see LED_WINDOW): an app password after a password word, a hex token after a
+        credential word. Left to right, so a masked value is never scanned twice."""
+        for label, shape, kind in ((_LED_PW_LABEL, _LED_APPPW, "apppw"), (_LED_HEX_LABEL, _LED_HEX, "credhex"), (_LED_PW_LABEL, _LED_PWVAL, "pwval")):
+            if not label.search(s):
+                continue
+            pos = 0
+            while True:
+                lm = label.search(s, pos)
+                if not lm:
+                    break
+                pos = lm.end()
+                m = shape.search(s, lm.end())
+                if not m or m.start() - lm.end() > LED_WINDOW:
+                    continue
+                gap = s[lm.end():m.start()]
+                if "\n" in gap or (kind == "credhex" and _LED_HASHY.search(gap)):
+                    continue
+                if kind == "apppw" and m.group(1) and not (_LED_TIGHT.fullmatch(gap) and (
+                        _LED_MARKER.search(gap) or lm.group(0)[:3].lower() == "app")):
+                    continue
+                a, z = m.span()
+                if kind == "pwval":
+                    v = m.group("v").rstrip("*\"'")
+
+                    if not _LED_PWGAP.fullmatch(gap) or v.startswith("[REDACTED") or v.startswith("$") or v.startswith("<"):
+                        continue
+                    if re.search(r"[:=]", gap):  # explicit: any 6+, not a placeholder, not code
+                        if len(v) < 6 or _LED_PW_PLACEHOLDER.fullmatch(v) or _LED_PW_CODE.fullmatch(v):
+                            continue
+                    elif "|" not in gap or len(v) < 8 or _LED_PW_PLACEHOLDER.fullmatch(v) or _LED_PW_CODE.fullmatch(v) \
+                            or not (re.search(r"[\d\W_]", v) or (re.search(r"[a-z]", v) and re.search(r"[A-Z]", v)) or len(v) >= 12):
+                        continue
+                    a = m.start("v")
+                    z = a + len(v)
+                elif _is_ref(m.group(0)):
+                    continue
+                masked = self.mask(kind, s[a:z])
+                s = s[:a] + masked + s[z:]
+                pos = a + len(masked)
         return s
 
     def _header(self, m):
@@ -434,7 +517,8 @@ class Redactor:
             return m.group(0)
         if not quoted and self._code_like(v):
             return m.group(0)
-        if not quoted and m["op"] == ":" and not (len(v) >= 8 and re.search(r"[\d_/+=\-]", v)):
+        if not quoted and m["op"] == ":" and not (len(v) >= 8 and re.search(r"[\d_/+=\-]", v)) \
+                and not (len(v) >= 12 and re.search(r"(?i)passw|passphrase|kennwort|pwd", name)):
             return m.group(0)
         masked = self.mask("assign", v)
         if quoted:

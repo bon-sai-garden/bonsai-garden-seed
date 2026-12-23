@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MAFB97JTX45SN0YTAV6C1T6Z",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-22T17:24:29Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-core-plugin/scripts/test_lineage_travels.py",
+  "file-hash": "ed1740ce0254c3fb2d052920d4b902c0c0f046dcf524c383ccee2a6c5174ee7d0e129903a34d6b8c4a59f57db3ca5a2cf6ad6dbf0d54c6c4eb756cdd3534515e",
+  "signature": "ie8ugAphNMVCorr09N7cLtnkMxH7F6PfaQ0Rp274tMWeK2ofebu0jA204KzNLCx35wQqoieYLh72KppAwkg4DQ=="
+}

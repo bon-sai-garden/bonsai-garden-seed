@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MAF4D1NGE0Y9QT52N7TGYTPT",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-22T15:03:18Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/test-arrival-lineage.mjs",
+  "file-hash": "9dc6ff4a4613a7165b07dca62004306e0d86deeb78eed353eb4a64a1da35628f7a2ee259a931583e260bb58508ba2617315896e81b7351316076f911fc8d273d",
+  "signature": "kdsK0NeiW3RwXdMEtxvt+EbiW7Sc5kDchKUW5fBiMp3qprhDZYZ2OsZHSFZ7FQ9gVdR9Ep25QcSA+8PGH+dVBg=="
+}

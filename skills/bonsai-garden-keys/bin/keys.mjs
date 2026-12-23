@@ -5,7 +5,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-06
-// updated: 2026-12-19
+// updated: 2026-12-22
 // ---
 //
 // keys.mjs — spec-gardeners-keys.md §2: detect, id, mint, recover, namespace, identity, derive,
@@ -98,12 +98,11 @@ import { potVerdict, NOT_LAB_NOTE, labNote } from '../lib/pot-verdict.mjs';
 import {
   packageEntryFor,
   verifyRegisteredPackage,
-  checkPackageIndex,
   checkAcceptedPassport,
   LEDGER_DIR,
-  lineageEntryFor,
-  checkCarriedLineage,
+  carriedVerdict,
 } from '../lib/published-package.mjs';
+import { sealedPackageOf } from '../lib/package-guard.mjs';
 import { newUlid, whyBad } from '../../bonsai-garden-sign/lib/ulid-rule.mjs';
 import { creditInfo, sealRole } from '../../bonsai-garden-sign/lib/credit.mjs';
 import { readSealPolicy, prepareV2, nowUtc, v2Payload, V2_OPTIONAL } from '../../bonsai-garden-sign/lib/seal-v2.mjs';
@@ -119,6 +118,7 @@ import {
   verify as verifyCertificates,
   roleFor,
   passportRel,
+  passportAt,
   CovenantRefusal,
 } from '../lib/covenant.mjs';
 import { plantHomes } from '../lib/homes.mjs';
@@ -604,7 +604,22 @@ const custodyExit = (e, what) => {
 /** The salt, once, from the one backend that holds this garden's item; checked against the root. */
 async function readMaster(ctx, g) {
   ctx.stopIfClosed(g.garden); // readMaster
-  const d = await detect({ pot: ctx.pot, all: ctx.all, names: ctx.names });
+  // the custody a planted garden declared is the only one asked (arrival rehearsal F4, the security ruling of 22 Dec 2026): a garden that
+  // declared its salt in a file never reaches the OS keystore, and one that declared the keystore never reaches the file. A garden that
+  // declares none (custody-tier missing or null) is refused, never defaulted: the origin declares none, and its salt is read by its own
+  // gate alone (the closed list stops it above); any other garden that declares none says so and stops here
+  const declared = g['custody-tier'];
+  if (!Object.hasOwn(RANK, String(declared)))
+    throw refuse(
+      `garden ${g.garden} declares no custody it can be read from (custody-tier: ${JSON.stringify(declared ?? null)}): its salt is not looked for on any backend; ` +
+        'a garden reached only through its own gate is read there, and any other garden names its custody in garden.json; nothing read',
+    );
+  const names = ctx.names.filter((n) => ctx.all[n]?.tier === declared);
+  if (!names.length)
+    throw refuse(
+      `garden ${g.garden} declares its custody ${declared}, and no backend offered here is of that tier (offered: ${ctx.names.join(', ')}); nothing read`,
+    );
+  const d = await detect({ pot: ctx.pot, all: ctx.all, names });
   if (d.verdict !== 'derive') throw halt(`cannot read garden ${g.garden}'s salt: ${d.reason}`);
   let hex;
   try {
@@ -1058,6 +1073,12 @@ async function identityVerb(ctx, slug, held) {
   needRoot(g);
   if (!g.namespace) throw refuse('this garden has no namespace yet: run namespace first');
   if (slug === g.name) throw refuse('the root key carries no mark (fp-attests 0); it is derived, not searched');
+  // a kin who kept their key (§3.5) has no host key and no translated ID: a second key under the slug would be two keys under one name (arrival rehearsal F18)
+  const arrived = (readJson(P.registry(ctx.pot))?.agents ?? []).find((a) => a.slug === slug); // before seed there is no registry, and no arrival
+  if (arrived && isKeptArrival(arrived))
+    throw refuse(
+      `${slug} came from another garden with their own key (${arrived.fingerprint.slice(0, 8)}) and keeps it here: no host key is derived for them; nothing written`,
+    );
   const n = ctx.f['fp-attests'] === undefined ? 2 : Number(ctx.f['fp-attests']);
   if (![1, 2].includes(n)) throw usage('--fp-attests is 1 or 2');
   const guardian = slug === GUARDIAN;
@@ -2057,6 +2078,69 @@ function stillStaged(pot, rel, bytes) {
  * Keychain, so the origin's gate, or another garden's, raises no dialog). Then the gate's fingerprint is the registry's, and
  * each signature verifies under the registry's public key before its seal is written. Anything else halts; nothing falls back.
  */
+/** A row that came with its own key (§3.5): `carried-from` names the same fingerprint the row holds. A host key (§3.4) is the host's, sealed like any kin's. */
+function isKeptArrival(entry) {
+  const cf = entry?.['carried-from'];
+  return !!cf && typeof cf.fingerprint === 'string' && cf.fingerprint === entry.fingerprint;
+}
+/** What a kept key may seal at the host: the kin's own home, and the accepted passport the gate reads. Nothing of the host's, nothing of another kin's, nothing in a package. */
+function keptMaySeal(slug, rel) {
+  return rel.startsWith(`home/${slug}/`) || rel === `${PV.INCOMING_DIR}/${slug}/passport.json`;
+}
+/**
+ * The signer of statements for a kept key (a certificate's agentic-teammate half; arrival rehearsal F3): the origin home through its gate's statement verb, as `passport enter` signs the
+ * kin's half; any other home within reach from its own custody. Returns { fingerprint, raw, sign(bytes) → base64 }; the signature is checked against the key on file by the caller.
+ */
+async function keptSigner(ctx, homeDir, slug, entry) {
+  const home = path.resolve(homeDir);
+  const hg = readJson(P.garden(home));
+  if (!hg) throw refuse(`no garden.json in ${home}; nothing written`);
+  const cf = entry['carried-from'];
+  if (cf.root && hg['root-fingerprint'] !== cf.root)
+    throw refuse(`--home-pot ${home} is garden ${hg['root-fingerprint'] ?? hg.garden}, not the one ${slug} came from (${cf.root}); nothing written`);
+  // no closed-list stop here: a closed origin signs through its gate, which is what closed means; a closed home that is not the origin is stopped by
+  // readMaster's own closed check, before any backend (the security ruling of 22 Dec 2026)
+  const on = keyOnFile(ctx.pot, slug);
+  if (!on) throw refuse(`no key on file for ${slug} in this pot; nothing written`);
+  const kin = { slug, fingerprint: entry.fingerprint, 'public-key': on.raw.toString('base64') };
+  const viaGate = PV.keptOriginSigner(home, hg, ctx.f, kin, originAsk(ctx));
+  if (viaGate) return { fingerprint: entry.fingerprint, raw: on.raw, sign: viaGate.sign };
+  const s = readLocks(home).agents[slug]?.signing_salt;
+  if (!s) throw refuse(`${slug} has no signing salt in the home pot; nothing written`);
+  const hctx = { ...ctx, pot: home, f: { ...ctx.f, pot: home } };
+  const { hex } = await readMaster(hctx, hg);
+  if (keyOf(hex, s).fingerprint !== entry.fingerprint)
+    throw halt(`${slug}'s key from the home's salt is not the fingerprint the host's registry records; stopping, nothing signed`);
+  return { fingerprint: entry.fingerprint, raw: on.raw, sign: (b) => signData(hex, s, b).toString('base64') };
+}
+
+/**
+ * The sealer for a kept key (arrival rehearsal F3, 22 Dec 2026): the home's custody signs, as `passport enter` does for the kin's half. A home that is closed, or the origin, signs through its
+ * own gate (its master salt is never read here); any other home within reach of this terminal from its own custody. The home must be the one the row came from (`carried-from.root`), and the
+ * key that signs must be the row's. The host's custody is never read for it.
+ */
+async function keptSealer(ctx, homeDir, slug, entry) {
+  const home = path.resolve(homeDir);
+  const hg = readJson(P.garden(home));
+  if (!hg) throw refuse(`no garden.json in ${home}; nothing written`);
+  const cf = entry['carried-from'];
+  if (cf.root && hg['root-fingerprint'] !== cf.root)
+    throw refuse(`--home-pot ${home} is garden ${hg['root-fingerprint'] ?? hg.garden}, not the one ${slug} came from (${cf.root}); nothing written`);
+  const hctx = { ...ctx, pot: home, f: { ...ctx.f, pot: home } };
+  const origin = PV.originHomeOf(home, hg, ctx.f);
+  if (origin || ctx.closed(hg.garden)) {
+    const s = origin ? PV.originSigningSalt(origin, slug) : readLocks(home).agents[slug]?.signing_salt;
+    if (!s) throw refuse(`${slug} has no signing salt in the home pot; nothing written`);
+    return gateSealer(hctx, hg, slug, s, entry);
+  }
+  const s = readLocks(home).agents[slug]?.signing_salt;
+  if (!s) throw refuse(`${slug} has no signing salt in the home pot; nothing written`);
+  const { hex } = await readMaster(hctx, hg);
+  if (keyOf(hex, s).fingerprint !== entry.fingerprint)
+    throw halt(`${slug}'s key from the home's salt is not the fingerprint the host's registry records; stopping, nothing sealed`);
+  return (file, { role }) => sealWith(hex, s, slug, file, { custody: hg['custody-tier'], role });
+}
+
 function gateSealer(ctx, g, slug, salt, entry) {
   const env = gateEnv(process.env);
   const ask = (args, stdin, tail = 'nothing sealed') => {
@@ -2129,55 +2213,15 @@ async function cmdSealStaged(ctx) {
     const problems = [];
     let custodyRefused = 0,
       labSoftened = 0;
-    // Installed arrivals are authenticated as complete owner-sealed packages,
-    // not re-sealed as host source files. Each package is checked once per run.
+    // Installed arrivals are authenticated as complete owner-sealed packages, not re-sealed as host source files; an arrival's
+    // lineage attestation is the parent's word, taken only as the verified package's own, byte for byte, under the published
+    // keys. The rule is core's one (carriedVerdict), which the rt doctor reads too (arrival rehearsal F23): each package is
+    // checked once per run, and a refused package stays refused, with no per-file fallback.
     const packages = new Map();
     for (const rel of [...targets].sort()) {
-      let pkg;
-      try {
-        pkg = packageEntryFor(pot, rel, reg);
-        if (pkg) {
-          if (!packages.has(pkg.path)) {
-            try {
-              // the accepted passport in the ledger first: the record before the body
-              const accepted = await checkAcceptedPassport(pot, pkg);
-              const verified = verifyRegisteredPackage(pot, pkg);
-              checkPackageIndex(pot, pkg, verified);
-              packages.set(pkg.path, verified);
-              console.log(`  ${verified.line} · ${accepted.line}`);
-            } catch (e) {
-              packages.set(pkg.path, false);
-              problems.push(`${pkg.path}: ${e.message}`);
-            }
-          }
-          continue; // a rejected package stays rejected; no per-file fallback
-        }
-      } catch (e) {
-        problems.push(`${rel}: ${e.message}`);
-        continue;
-      }
-      // an arrival's lineage attestation is the parent's word, sealed in a garden whose keys this pot does not hold: it is
-      // taken only as the verified package's own attestation, byte for byte, under the published keys
-      let lin = null;
-      try {
-        lin = lineageEntryFor(rel, reg);
-      } catch (e) {
-        problems.push(`${rel}: ${e.message}`);
-        continue;
-      }
-      if (lin) {
-        try {
-          let verified = packages.get(lin.path);
-          if (verified === false) throw new Error(`its package ${lin.path} was refused above`);
-          if (!verified) {
-            verified = verifyRegisteredPackage(pot, lin);
-            checkPackageIndex(pot, lin, verified);
-            packages.set(lin.path, verified);
-          }
-          console.log(`  ${(await checkCarriedLineage(pot, lin, verified)).line}`);
-        } catch (e) {
-          problems.push(`${rel}: ${e.message}`);
-        }
+      const c = await carriedVerdict(pot, rel, reg, packages);
+      if (c) {
+        if (c.first) c.ok ? console.log(`  ${c.line}`) : problems.push(c.why);
         continue;
       }
       const abs = path.join(pot, rel);
@@ -2212,8 +2256,12 @@ async function cmdSealStaged(ctx) {
     if (labSoftened) console.log(`  ${labNote(labSoftened)}`);
     if (custodyRefused) console.log(`  note: ${LAB_POLICY_NOTE}`);
     if (problems.length) {
+      // a package is rebuilt at home, never sealed into here (arrival rehearsal F16): the fix line says so, and offers seal-staged only for the rest
+      if (packages.size && [...packages.values()].some((v) => v === false))
+        console.log('  fix: a refused package is rebuilt by its owner at home and placed again whole; seal-staged never seals inside one');
       console.log(
-        `  fix: node ${path.relative(process.cwd(), fileURLToPath(import.meta.url)) || 'keys.mjs'} seal-staged --pot ${pot} --as <you> -- <the paths above>`,
+        `  fix: node ${path.relative(process.cwd(), fileURLToPath(import.meta.url)) || 'keys.mjs'} seal-staged --pot ${pot} --as <you> -- <the paths above that are not in a package>` +
+          ' (an arrival who keeps their key adds --home-pot <their home>)',
       );
       throw new Exit(1, null);
     }
@@ -2230,9 +2278,17 @@ async function cmdSealStaged(ctx) {
     throw refuse(
       `${slug}'s key is the origin's, and no one in this garden holds it; seal as yourself; nothing written`,
     );
+  // an arrival who keeps their key (§3.5) seals with it, from the home's custody, and only their own: home/<slug>/ and their accepted passport (arrival rehearsal F3)
+  const keptKey = isKeptArrival(entry);
+  if (!keptKey && f['home-pot'])
+    throw refuse(`--home-pot is for a kin who came with their own key; ${slug} is not one, and seals with this pot's custody; nothing written`);
+  if (keptKey && !f['home-pot'])
+    throw refuse(
+      `${slug} keeps the key of the garden they came from, and this pot holds no salt of it: seal with --home-pot <their home's pot>, whose custody signs; nothing written`,
+    );
   const locks = readLocks(pot);
-  const salt = slug === g.name ? rootSalt(g.garden) : locks.agents[slug]?.signing_salt;
-  if (!salt) throw refuse(`${slug} has no signing salt in this pot; nothing written`);
+  const salt = keptKey ? null : slug === g.name ? rootSalt(g.garden) : locks.agents[slug]?.signing_salt;
+  if (!keptKey && !salt) throw refuse(`${slug} has no signing salt in this pot; nothing written`);
   const want = f['--'] || [];
   if (!want.length) {
     throw refuse(
@@ -2261,6 +2317,23 @@ async function cmdSealStaged(ctx) {
       continue;
     }
     if (isSidecar(rel)) continue;
+    // a sealed package is never sealed into, by anyone: its owner rebuilds it at home (arrival rehearsal F16). The rule is core's one
+    // (lib/package-guard.mjs), the same the runtime asks through bin/package-of.mjs; a path it cannot judge is refused
+    let inPkg = null;
+    try {
+      inPkg = sealedPackageOf(pot, rel, reg).package;
+    } catch (e) {
+      problems.push(`${rel}: ${e.message}; refused`);
+      continue;
+    }
+    if (inPkg) {
+      problems.push(`${rel}: inside the sealed package ${inPkg}; a package is never sealed into here: its owner rebuilds it at home`);
+      continue;
+    }
+    if (keptKey && !keptMaySeal(slug, rel)) {
+      problems.push(`${rel}: ${slug}'s kept key seals only home/${slug}/ and their accepted passport (${PV.INCOMING_DIR}/${slug}/passport.json) here`);
+      continue;
+    }
     if (!inIndex.has(rel)) {
       problems.push(`${rel}: not staged; stage it first, only what you commit is sealed`);
       continue;
@@ -2288,7 +2361,11 @@ async function cmdSealStaged(ctx) {
     for (const p of problems) console.log(`  REFUSED ${p}`);
     throw refuse(`${problems.length} path(s) refused; nothing sealed`);
   }
-  const sealer = ctx.closed(g.garden) ? gateSealer(ctx, g, slug, salt, entry) : null; // seal-staged
+  const sealer = keptKey
+    ? await keptSealer(ctx, f['home-pot'], slug, entry)
+    : ctx.closed(g.garden)
+      ? gateSealer(ctx, g, slug, salt, entry)
+      : null; // seal-staged
   let hex = null;
   if (!sealer) {
     ({ hex } = await readMaster(ctx, g));
@@ -2325,12 +2402,16 @@ async function cmdSealStaged(ctx) {
     }
     // a file under agents/<x>/identity/ is <x>'s (Bonsai's gap 73): whoever else seals it holds it, and never owns it
     const idOwner = /^agents\/([^/]+)\/identity\//.exec(rel);
-    const role = idOwner && idOwner[1] !== slug ? 'custodian' : sealRole(text, rel, slug, created.has(rel));
+    // an arrival's accepted passport is their own record, whatever it credits: the gate reads it only as sealed by them as owner (arrival rehearsal F3)
+    const ownPassport = keptKey && rel === `${PV.INCOMING_DIR}/${slug}/passport.json`;
+    const role = ownPassport ? 'owner' : idOwner && idOwner[1] !== slug ? 'custodian' : sealRole(text, rel, slug, created.has(rel));
     // a seal has no default role (2026-09-24): say WHY this one, next to it (Mori-shin's note on a pot body's SKILL.md, 2026-10-11)
     const [who] = creditInfo(text, abs);
     const why =
-      idOwner && idOwner[1] !== slug
-        ? `a file under ${idOwner[1]}'s identity/ is ${idOwner[1]}'s; ${slug} holds it`
+      ownPassport
+        ? `${slug}'s accepted passport is their own record`
+        : idOwner && idOwner[1] !== slug
+          ? `a file under ${idOwner[1]}'s identity/ is ${idOwner[1]}'s; ${slug} holds it`
         : path.basename(rel) === 'SKILL.md' && !who.size && role === 'custodian'
           ? 'this SKILL.md credits what its identity document credits; none found at references/identity.md or memory/identity.md'
           : who.size
@@ -2407,6 +2488,12 @@ async function cmdSealWrite(ctx) {
     throw refuse(`${slug} is not in this pot's registry; only a key the pot lists can seal here; nothing written`);
   if (entry.origin)
     throw refuse(`${slug}'s key is the origin's, and no one in this garden holds it; nothing written`);
+  // arrival rehearsal F13: a kin who kept their key is sealed with it, through their home's custody, never with a salt of this garden
+  if (isKeptArrival(entry))
+    throw refuse(
+      `${slug} came from another garden and keeps that garden's key: no salt here seals for them, and this tool does not try. ` +
+        `Seal at the gardener's terminal with seal-staged --as ${slug} --home-pot <their home's pot>; nothing written`,
+    );
   if (slug === g.name || slug === g.gardener || !SERVICE_SEALS.has(entry.type))
     throw refuse(
       `${slug} is ${slug === g.name ? "the garden's root" : slug === g.gardener ? 'the gardener' : `a ${entry.type}`}, not a kin: ` +
@@ -2587,12 +2674,40 @@ async function cmdCertificate(ctx, sub) {
   } catch (e) {
     throw libExit(e);
   }
-  const salt = readLocks(ctx.pot).agents[slug]?.signing_salt;
-  if (!salt) throw refuse(`${slug} has no signing salt in this pot; nothing written`);
-  const { hex } = await readMaster(ctx, g);
+  // the kin's own half, on a key they kept from home (§3.5): the home's custody signs it, never this pot's (arrival rehearsal F3)
+  let signer = null,
+    salt = null,
+    hex = null;
+  const keptKin = isKeptArrival((reg.agents ?? []).find((a) => a.slug === kinSlug));
+  if (ctx.f['home-pot'] && !(who.role === 'agentic-teammate' && keptKin))
+    throw refuse(`--home-pot signs only the kin's own half for a kin who came with their own key; nothing written`);
+  if (who.role === 'agentic-teammate' && isKeptArrival(who.entry)) {
+    if (!ctx.f['home-pot'])
+      throw refuse(
+        `${slug} keeps the key of the garden they came from, and this pot holds no salt of it: sign with --home-pot <their home's pot>, whose custody signs; nothing written`,
+      );
+    signer = await keptSigner(ctx, ctx.f['home-pot'], slug, who.entry);
+  } else {
+    salt = readLocks(ctx.pot).agents[slug]?.signing_salt;
+    if (!salt) throw refuse(`${slug} has no signing salt in this pot; nothing written`);
+    // an arrival's sponsor: the order (the kin first) and every other rule are asked before this garden's custody, so a refusal never asks for the gardener's hand
+    if (keptKin && who.role === 'sponsor') {
+      let d;
+      try {
+        d = signCertificate(ctx.pot, { kin: kinSlug, slug, hex: null, salt, signer: null, g, reg, renew: !!ctx.f.renew, kinFirst: true, dry: true });
+      } catch (e) {
+        throw libExit(e);
+      }
+      if (!d.dry) {
+        console.log(`already signed: ${slug} signed ${kinSlug}'s certificate as the ${d.role}; nothing written`);
+        return;
+      }
+    }
+    ({ hex } = await readMaster(ctx, g));
+  }
   try {
-    const r = signCertificate(ctx.pot, { kin: kinSlug, slug, hex, salt, g, reg, renew: !!ctx.f.renew });
-    const rel = passportRel(who.kin);
+    const r = signCertificate(ctx.pot, { kin: kinSlug, slug, hex, salt, signer, g, reg, renew: !!ctx.f.renew, kinFirst: keptKin });
+    const rel = passportAt(ctx.pot, who.kin);
     if (!r.wrote) {
       console.log(`already signed: ${slug} signed ${kinSlug}'s certificate as the ${r.role}; nothing written`);
       return;
@@ -2766,11 +2881,11 @@ async function cmdPassport(ctx, sub) {
       }
     }
     if (kept && roles.includes('kin')) {
-      // a kept key (§3.5): the original key signs here. The closed list is asked first. An origin home's key is the gate's (debt B2, 2026-12-19): the statement verb, as consent and issue,
-      // and its master salt is never read; any other home's signs from its own custody within reach of this terminal.
+      // a kept key (§3.5): the original key signs here. An origin home's key is the gate's (debt B2, 2026-12-19): the statement verb, as consent and issue,
+      // and its master salt is never read, closed or not; any other home's signs from its own custody within reach of this terminal, and readMaster
+      // stops a closed one first (the security ruling of 22 Dec 2026: the closed list once stopped the origin here, before its own gate)
       const hg = readJson(P.garden(kept));
       if (!hg) throw refuse(`no garden.json in ${kept}; nothing signed`);
-      ctx.stopIfClosed(hg.garden);
       signers.kin = PV.keptOriginSigner(kept, hg, ctx.f, chk.input.kin, originAsk(ctx)) ?? undefined;
     }
     if (kept && roles.includes('kin') && !signers.kin) {

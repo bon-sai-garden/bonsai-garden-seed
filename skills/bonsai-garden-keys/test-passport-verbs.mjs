@@ -38,8 +38,12 @@
 //   PV33  the origin may keep its keyring in a declared home (--keyring-root) apart from its bodies (--origin-root): it reads as the whole tree does; a missing, file, keyless or empty keyring home, and one without --origin-root, are each refused by name; another kin's identity salt is not read as the kin's (Mori-shin, 2026-12-19)
 //   PV34  the binary takes --keyring-root and the usage names it
 //   PV35  an origin kin entering on the kept key (--home-pot the origin's pot): the kin's half signs through the gate (statement, role kin, the kin's own salt), over the entry's bytes, no custody read; it verifies under the key on file (debt B2, 2026-12-19)
-//   PV36  ... refused by name with no --origin-root, and a closed home, before the gate is asked; a gate's wrong key, no signature or refusal writes nothing at the host; a planted kept home is not the gate's; the origin with no gate is refused
+//   PV36  ... refused by name with no --origin-root before the gate is asked; a closed origin goes to the gate, no custody read; a gate's wrong key, no signature or refusal writes nothing at the host; a planted kept home is not the gate's; the origin with no gate is refused
 //   PV37  one body, one passport: the host's own passport is the base; a certificate it holds stays, byte for byte, beside the carried consent, exit and the entry (Mori-shin, 01MA76M7M6B50JK25BTYZ2JP2A)
+//   PV40  a closed origin signs a kept kin's certificate half through its gate, not stopped by the closed list first, no custody read; the sponsor first is
+//         refused before any custody or gate is asked
+//   PV41  a closed kept home that is not the origin is stopped at the certificate by readMaster's closed check: no gate, no custody read, nothing written
+//   PV42  only with PV_REAL_GATE (a test build of the gate): the kept kin's certificate half through the real binary, end to end
 //   PV38  a write that would drop a held item or a signature on one is refused by name; the merge adds each carried item once and a missing signature by role
 //   PV39  the origin signs through a keyring kept apart from its bodies (--keyring-root): the yes, the exit's two halves and the entry's kin half, each checked under the key on file; a gate of another key writes nothing (Mori-shin: crossings that name --keyring-root wait on this row)
 //
@@ -75,6 +79,7 @@ const [FP] = await imp('fixtures-passport.mjs');
 const [E_] = await imp('lib/passport-enter.mjs');
 const [UL] = await imp('../bonsai-garden-sign/lib/ulid-rule.mjs');
 const [FH] = await imp('fixtures-passport-host.mjs');
+const [CV] = await imp('lib/covenant.mjs');
 const SCRATCH = fs.mkdtempSync(path.join(process.env.KEYS_TEST_TMP || os.tmpdir(), 'passport-verbs-'));
 
 const rows = [];
@@ -968,7 +973,7 @@ const fs = require('node:fs'), crypto = require('node:crypto');
   const opt = (n) => (a.includes(n) ? a[a.indexOf(n) + 1] : undefined);
   if (a[0] !== 'statement' || !['kin', 'gardener'].includes(opt('--role')) || !opt('--reason')) { process.stderr.write('bonsai-gate: usage; not signing\\n'); process.exit(2); }
   const line = input.subarray(0, input.indexOf(10)).toString('utf8');
-  if (!${JSON.stringify(formats)}.includes(line)) { process.stderr.write('bonsai-gate: statement: the format line is not on the statement allowlist (${formats.join(', ')}); not signing\\n'); process.exit(4); }
+  if (${JSON.stringify(formats)} !== null && !${JSON.stringify(formats)}.includes(line)) { process.stderr.write('bonsai-gate: statement: the format line is not on the statement allowlist (${(formats ?? ['any']).join(', ')}); not signing\\n'); process.exit(4); }
   if (line !== 'bonsai-garden-exit/1' && opt('--role') !== 'kin') { process.stderr.write('bonsai-gate: statement: signature-role: only an exit takes a gardener; not signing\\n'); process.exit(4); }
   if (m === 'refuse') { process.stderr.write('bonsai-gate: statement: the person did not confirm; not signing\\n'); process.exit(4); }
   const master = fs.readFileSync(${JSON.stringify(path.join(dir, 'master'))}, 'utf8');
@@ -1001,7 +1006,7 @@ ${closed ? `  closedList: (g) => ${JSON.stringify(closed)}.includes(g),\n` : ''}
 await cli(process.argv.slice(2), deps);
 `,
   );
-  const run = (args) => spawnSync(process.execPath, [f, 'passport', ...args], { encoding: 'utf8', timeout: 60000, input: '', env: { ...process.env, HOME: o.dir, BONSAI_GATE_TEST_MASTER_SALT: 'f'.repeat(64), BONSAI_GATE_BIN: '/nowhere' } });
+  const run = (args, { top = false } = {}) => spawnSync(process.execPath, [f, ...(top ? [] : ['passport']), ...args], { encoding: 'utf8', timeout: 60000, input: '', env: { ...process.env, HOME: o.dir, BONSAI_GATE_TEST_MASTER_SALT: 'f'.repeat(64), BONSAI_GATE_BIN: '/nowhere' } });
   return { run, custodyReads: () => (fs.existsSync(tap) ? fs.readFileSync(tap, 'utf8').trim().split('\n').filter(Boolean) : []) };
 }
 const treePassport = (o, slug = 'kin-a') => G.readJson(path.join(o.tree, 'agents', slug, 'identity', 'passport.json'));
@@ -1602,16 +1607,19 @@ t('PV36-the-origin-kins-entry-half-is-refused-before-the-gate-and-checked-after-
     if (r.status === 0 || snapshot(x.dir) !== before) bad.push(`a gate in ${mode}: ${r.status} ${r.stderr.slice(0, 160)}; host changed ${snapshot(x.dir) !== before}`);
     if (mode !== 'refuse' && !/does not verify under the key on file/.test(r.stderr)) bad.push(`a gate in ${mode} was not refused for its signature: ${r.stderr.slice(0, 160)}`);
   }
-  // a closed home garden: refused before the gate is asked, nothing written at the host
+  // a closed origin: its key is the gate's, and the closed list means "read by its own signing gate and by nothing else", so the gate is asked and
+  // no custody is read (the security ruling of 22 Dec 2026, which turns this block around: it once asserted a refusal before the gate). A closed
+  // home that is not the origin has no gate route here and is stopped by readMaster's own closed check, first (test-declared-custody DC6).
   {
     const { o, x, flags } = await originArrived();
     const gate = standinGate(o);
     const ck = entryO(o, gate).run(['enter', '--pot', x.dir, '--check', ...listE(flags)]);
     const expect = (ck.stdout.match(/^expect: (\S+)$/m) ?? [])[1];
     const og = G.readJson(path.join(o.pot, 'garden.json')).garden;
-    const before = snapshot(x.dir);
-    const r = entryO(o, gate, { closed: [og] }).run(['enter', '--pot', x.dir, '--sign', '--as', 'kin', '--expect', String(expect), ...listE(flags)]);
-    if (r.status === 0 || !/is closed/.test(r.stderr) || gate.calls().length || snapshot(x.dir) !== before) bad.push(`a closed home: ${r.status} ${r.stderr.slice(0, 160)}; gate asked ${gate.calls().length}`);
+    const E = entryO(o, gate, { closed: [og] });
+    const r = E.run(['enter', '--pot', x.dir, '--sign', '--as', 'kin', '--expect', String(expect), ...listE(flags)]);
+    if (r.status !== 0 || /is closed/.test(r.stderr) || gate.calls().length !== 1 || E.custodyReads().length)
+      bad.push(`a closed origin: ${r.status} ${r.stderr.slice(0, 160)}; gate asked ${gate.calls().length}; custody ${E.custodyReads()}`);
   }
   // the library: a kept home that is not the origin's is no gate's (its own custody signs, as before); the origin's with no gate is refused
   const h = home();
@@ -1620,8 +1628,170 @@ t('PV36-the-origin-kins-entry-half-is-refused-before-the-gate-and-checked-after-
   const og = G.readJson(path.join(o.pot, 'garden.json'));
   const noGate = await fail(() => V.keptOriginSigner(o.pot, og, { 'origin-root': o.tree }, { slug: 'kin-a', fingerprint: keyOfO(o, 'kin-a').fingerprint, 'public-key': keyOfO(o, 'kin-a').b64 }, undefined));
   if (!/statement verb, and none was handed/.test(noGate ?? '')) bad.push(`the origin with no gate: ${noGate}`);
-  return [bad.length === 0, bad.join(' | ') || "the origin's tree not named, and a closed home, are refused before the gate is asked; a gate's wrong key, no signature or refusal writes nothing at the host; a planted kept home is not the gate's; the origin with no gate is refused"];
+  return [bad.length === 0, bad.join(' | ') || "the origin's tree not named is refused before the gate is asked, and a closed origin goes to the gate with no custody read; a gate's wrong key, no signature or refusal writes nothing at the host; a planted kept home is not the gate's; the origin with no gate is refused"];
 }));
+
+// ── the certificate's kin half on a kept origin key, with the origin closed (the security ruling of 22 Dec 2026): keptSigner asks the gate, never the closed list first ──
+t('PV40-a-closed-origin-signs-the-kept-kins-certificate-half-through-its-gate', needO(async () => {
+  const bad = [];
+  const { o, x } = await originArrived();
+  const k = keyOfO(o, 'kin-a');
+  G.writeKey(x.dir, 'kin-a', k.raw, k.fingerprint);
+  fs.mkdirSync(path.join(x.dir, 'agents', 'kin-a'), { recursive: true });
+  fs.writeFileSync(path.join(x.dir, 'agents', 'kin-a', 'SKILL.md'), `---\nname: kin-a\nversion: '1.0.0'\n---\n# kin-a\n`);
+  const regf = path.join(x.dir, 'agents', 'registry.json');
+  const reg = G.readJson(regf);
+  const row = reg.agents.find((a) => a.slug === 'kin-a');
+  row['carried-from'] = { fingerprint: k.fingerprint, exit: 'e'.repeat(64), residence: 'both' };
+  G.writeJson(regf, reg);
+  // a stand-in that signs any format line: what is held here is the route to the gate, not the gate's allowlist (today's real gate does not yet take a
+  // certificate, whose bytes are one canonical JSON line, covenant.mjs statementBytes; that is the gate's own change)
+  const gate = standinGate(o, { formats: null });
+  const og = G.readJson(path.join(o.pot, 'garden.json')).garden;
+  const E = entryO(o, gate, { closed: [og] });
+  // the host's two texts, laid here so the row needs nothing outside the skills it is run against (covenant write keeps what a pot holds)
+  fs.mkdirSync(path.join(x.dir, 'lore'), { recursive: true });
+  for (const [rel, title] of [['lore/covenant.md', 'the covenant'], ['lore/codex.md', 'the codex']])
+    fs.writeFileSync(path.join(x.dir, rel), `---\nid: ${UL.newUlid()}\ntitle: ${title}\n---\n\n# ${title}\n`);
+  const cw = E.run(['covenant', 'write', '--pot', x.dir], { top: true });
+  if (cw.status !== 0) return [false, `covenant write at the host: ${cw.status} ${(cw.stderr || cw.stdout).slice(0, 300)}`];
+  // the sponsor first is refused by the order before this garden's custody or any gate is asked: a refusal never asks for the gardener's hand
+  const s0 = E.run(['certificate', 'sign', '--pot', x.dir, '--for', 'kin-a', '--as', 'gardener-b'], { top: true });
+  if (s0.status === 0 || !/sign their certificate here first/.test(`${s0.stdout}${s0.stderr}`) || E.custodyReads().length || gate.calls().length)
+    bad.push(`the sponsor first: ${s0.status} ${(s0.stdout + s0.stderr).slice(0, 200)}; custody reads ${E.custodyReads().length}, gate asked ${gate.calls().length}`);
+  const r = E.run(['certificate', 'sign', '--pot', x.dir, '--for', 'kin-a', '--as', 'kin-a', '--home-pot', o.pot, '--origin-root', o.tree], { top: true });
+  const out = `${r.stdout}${r.stderr}`;
+  if (/is closed/.test(out)) bad.push(`the closed list stopped the origin before its gate: ${out.slice(0, 200)}`);
+  const calls = gate.calls();
+  if (calls.length !== 1 || calls[0].a[0] !== 'statement' || calls[0].a[calls[0].a.indexOf('--role') + 1] !== 'kin') bad.push(`the gate was asked ${JSON.stringify(calls.map((c) => c.a))}`);
+  if (E.custodyReads().length) bad.push(`custody was read: ${E.custodyReads()}`);
+  if (r.status !== 0 || !/agentic-teammate/.test(out)) bad.push(`certificate sign: ${r.status} ${out.slice(0, 300)}`);
+  const held = G.readJson(path.join(x.dir, 'agents', 'kin-a', 'identity', 'passport.json'));
+  const cert = held?.certificates?.at(-1);
+  const half = cert?.signatures?.['agentic-teammate'];
+  if (!half || !verifies(o, 'kin-a', Buffer.from(CV.statementBytes(cert.statement)), half)) bad.push("the kin's half is not there, or does not verify under kin-a's key");
+  if (calls[0]?.sha && cert && calls[0].sha !== crypto.createHash('sha256').update(CV.statementBytes(cert.statement)).digest('hex')) bad.push('the gate was handed other bytes than the certificate');
+  return [bad.length === 0, bad.join(' | ') || "a closed origin: the kept kin's certificate half is signed by its gate (statement, role kin), the closed list does not stop it first, no custody is read"];
+}));
+
+// ── the counterpart (the security ruling of 22 Dec 2026): a closed kept home that is NOT the origin has no gate route; readMaster's own closed check stops it, nothing asked ──
+t('PV41-a-closed-home-that-is-not-the-origin-is-stopped-at-the-certificate-nothing-asked', needO(async () => {
+  const bad = [];
+  const { o, x } = await originArrived();
+  const k = keyOfO(o, 'kin-a');
+  G.writeKey(x.dir, 'kin-a', k.raw, k.fingerprint);
+  fs.mkdirSync(path.join(x.dir, 'agents', 'kin-a'), { recursive: true });
+  fs.writeFileSync(path.join(x.dir, 'agents', 'kin-a', 'SKILL.md'), `---\nname: kin-a\nversion: '1.0.0'\n---\n# kin-a\n`);
+  const regf = path.join(x.dir, 'agents', 'registry.json');
+  const reg = G.readJson(regf);
+  reg.agents.find((a) => a.slug === 'kin-a')['carried-from'] = { fingerprint: k.fingerprint, exit: 'e'.repeat(64), residence: 'both' };
+  G.writeJson(regf, reg);
+  // the same home made a planted garden: it declares a custody tier (so it is no origin) and keeps its salts in the pot
+  const gf = path.join(o.pot, 'garden.json');
+  G.writeJson(gf, { ...G.readJson(gf), 'custody-tier': 'os-protected' });
+  G.writeJson(path.join(o.pot, 'locked-salts.json'), G.readJson(path.join(o.tree, 'tools', 'keyring', 'locked-salts.json')));
+  const gate = standinGate(o, { formats: null });
+  const og = G.readJson(gf).garden;
+  fs.mkdirSync(path.join(x.dir, 'lore'), { recursive: true });
+  for (const [rel, title] of [['lore/covenant.md', 'the covenant'], ['lore/codex.md', 'the codex']])
+    fs.writeFileSync(path.join(x.dir, rel), `---\nid: ${UL.newUlid()}\ntitle: ${title}\n---\n\n# ${title}\n`);
+  const E = entryO(o, gate, { closed: [og] });
+  const cw = E.run(['covenant', 'write', '--pot', x.dir], { top: true });
+  if (cw.status !== 0) return [false, `covenant write at the host: ${cw.status} ${(cw.stderr || cw.stdout).slice(0, 300)}`];
+  const before = fs.readFileSync(regf);
+  const r = E.run(['certificate', 'sign', '--pot', x.dir, '--for', 'kin-a', '--as', 'kin-a', '--home-pot', o.pot], { top: true });
+  const out = `${r.stdout}${r.stderr}`;
+  if (r.status === 0 || !/is closed/.test(out)) bad.push(`not stopped as closed: ${r.status} ${out.slice(0, 300)}`);
+  if (gate.calls().length) bad.push(`the gate was asked: ${JSON.stringify(gate.calls().map((c) => c.a))}`);
+  if (E.custodyReads().length) bad.push(`custody was read: ${E.custodyReads()}`);
+  if (fs.existsSync(path.join(x.dir, 'agents', 'kin-a', 'identity', 'passport.json'))) bad.push('a passport was written');
+  if (!fs.readFileSync(regf).equals(before)) bad.push('the registry changed');
+  // control: the same home, not closed, goes past the closed check to its custody search (this world keeps no item, so the search finds none: that it
+  // searched is what the control shows), and the gate is still not asked
+  const E2 = entryO(o, gate, {});
+  const r2 = E2.run(['certificate', 'sign', '--pot', x.dir, '--for', 'kin-a', '--as', 'kin-a', '--home-pot', o.pot], { top: true });
+  const out2 = `${r2.stdout}${r2.stderr}`;
+  if (/is closed/.test(out2) || !/cannot read garden \S+'s salt/.test(out2) || gate.calls().length) bad.push(`control, not closed: ${r2.status} ${out2.slice(0, 200)}`);
+  return [bad.length === 0, bad.join(' | ') || 'a closed kept home that is not the origin: stopped as closed by readMaster, no gate, no custody read, nothing written; not closed, the same home goes on to its custody search'];
+}));
+
+// ── PV42, only when PV_REAL_GATE names a TEST build of the signing gate (build-gate.py --test-build; arrival rehearsal, 22 Dec 2026): the path from
+// keptSigner to the real binary, end to end. A thin wrapper adds the test build's --master-salt-stdin and this world's throwaway master; no Keychain,
+// no prompt. The sponsor first is refused before the gate is asked; the kin's half is the gate's and verifies; role gardener on a certificate is the
+// gate's own refusal (exit 4). Without the variable the row is not registered, so a run never reports it passed. ──
+function realGateWrapper(o, real) {
+  const dir = path.join(o.dir, `realgate${++GN}`);
+  fs.mkdirSync(path.join(dir, 'home'), { recursive: true });
+  const bin = path.join(dir, 'bonsai-gate');
+  const log = path.join(dir, 'calls.log');
+  fs.writeFileSync(path.join(dir, 'master'), o.hex, { mode: 0o600 });
+  fs.writeFileSync(
+    bin,
+    `#!${process.execPath}
+// A WRAPPER around a TEST build of the gate (test-passport-verbs.mjs PV42): the master is this world's throwaway, handed on stdin
+const fs = require('node:fs'), cp = require('node:child_process'), crypto = require('node:crypto');
+const a = process.argv.slice(2);
+const input = fs.readFileSync(0);
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ a, sha: crypto.createHash('sha256').update(input).digest('hex') }) + '\\n');
+const master = fs.readFileSync(${JSON.stringify(path.join(dir, 'master'))}, 'utf8');
+const r = cp.spawnSync(${JSON.stringify(real)}, [...a, '--master-salt-stdin'], { input: Buffer.concat([Buffer.from(master + '\\n'), input]),
+  env: { PATH: '/usr/bin:/bin', HOME: ${JSON.stringify(path.join(dir, 'home'))}, BONSAI_GATE_LOG: ${JSON.stringify(path.join(dir, 'gate.log'))} } });
+process.stdout.write(r.stdout ?? ''); process.stderr.write(r.stderr ?? ''); process.exit(r.status ?? 1);
+`,
+    { mode: 0o755 },
+  );
+  const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  return { bin, calls };
+}
+if (process.env.PV_REAL_GATE)
+  t('PV42-the-kept-kins-certificate-half-through-the-real-gate-test-build', needO(async () => {
+    const bad = [];
+    const real = path.resolve(process.env.PV_REAL_GATE);
+    const { o, x } = await originArrived();
+    const k = keyOfO(o, 'kin-a');
+    G.writeKey(x.dir, 'kin-a', k.raw, k.fingerprint);
+    fs.mkdirSync(path.join(x.dir, 'agents', 'kin-a'), { recursive: true });
+    fs.writeFileSync(path.join(x.dir, 'agents', 'kin-a', 'SKILL.md'), `---\nname: kin-a\nversion: '1.0.0'\n---\n# kin-a\n`);
+    const regf = path.join(x.dir, 'agents', 'registry.json');
+    const reg = G.readJson(regf);
+    // a real arrival's row carries the kin's kanji id; the gate's grammar has no null, so a party with none is refused there (Mori-shin, 22 Dec)
+    Object.assign(reg.agents.find((a) => a.slug === 'kin-a'), { kanji: o.ids['kin-a'] });
+    reg.agents.find((a) => a.slug === 'kin-a')['carried-from'] = { fingerprint: k.fingerprint, exit: 'e'.repeat(64), residence: 'both' };
+    G.writeJson(regf, reg);
+    fs.mkdirSync(path.join(x.dir, 'lore'), { recursive: true });
+    for (const [rel, title] of [['lore/covenant.md', 'the covenant'], ['lore/codex.md', 'the codex']])
+      fs.writeFileSync(path.join(x.dir, rel), `---\nid: ${UL.newUlid()}\ntitle: ${title}\n---\n\n# ${title}\n`);
+    const gate = realGateWrapper(o, real);
+    const E = entryO(o, gate);
+    const cw = E.run(['covenant', 'write', '--pot', x.dir], { top: true });
+    if (cw.status !== 0) return [false, `covenant write at the host: ${cw.status} ${(cw.stderr || cw.stdout).slice(0, 300)}`];
+    // the sponsor first: refused by the order, the gate never asked
+    const s0 = E.run(['certificate', 'sign', '--pot', x.dir, '--for', 'kin-a', '--as', 'gardener-b'], { top: true });
+    if (s0.status === 0 || !/sign their certificate here first/.test(`${s0.stdout}${s0.stderr}`) || gate.calls().length || E.custodyReads().length) bad.push(`the sponsor first: ${s0.status} ${(s0.stdout + s0.stderr).slice(0, 200)}; gate asked ${gate.calls().length}`);
+    // the kin's half, through the real gate
+    const r = E.run(['certificate', 'sign', '--pot', x.dir, '--for', 'kin-a', '--as', 'kin-a', '--home-pot', o.pot, '--origin-root', o.tree], { top: true });
+    const out = `${r.stdout}${r.stderr}`;
+    if (r.status !== 0 || !/agentic-teammate/.test(out)) bad.push(`certificate sign as the kin through the real gate: ${r.status} ${out.slice(0, 400)}`);
+    const calls = gate.calls();
+    if (calls.length !== 1 || calls[0].a[calls[0].a.indexOf('--role') + 1] !== 'kin') bad.push(`the gate was asked ${JSON.stringify(calls.map((c) => c.a))}`);
+    if (E.custodyReads().length) bad.push(`custody was read: ${E.custodyReads()}`);
+    const cert = G.readJson(path.join(x.dir, 'agents', 'kin-a', 'identity', 'passport.json'))?.certificates?.at(-1);
+    const bytes = cert ? Buffer.from(CV.statementBytes(cert.statement)) : null;
+    const half = cert?.signatures?.['agentic-teammate'];
+    if (!half || !verifies(o, 'kin-a', bytes, half)) bad.push("the kin's half is not there, or does not verify under kin-a's key");
+    // role gardener on a certificate: the gate's own refusal, before any key
+    if (bytes) {
+      const g = spawnSync(gate.bin, ['statement', '--role', 'gardener', '--signing-salt', o.salts[GARDENER_O], '--reason', 'PV42'], { input: bytes, encoding: 'utf8' });
+      if (g.status !== 4 || g.stdout !== '') bad.push(`role gardener on a certificate at the real gate: ${g.status} ${JSON.stringify(g.stdout)} ${g.stderr.slice(-200)}`);
+    }
+    // then the sponsor is past the order and goes to the host's own custody (this world keeps none, so the call halts there; the rehearsal's certificate
+    // probe signs it on real file custody), and the gate is not asked again
+    const asked = gate.calls().length;
+    const s1 = E.run(['certificate', 'sign', '--pot', x.dir, '--for', 'kin-a', '--as', 'gardener-b'], { top: true });
+    const o1 = `${s1.stdout}${s1.stderr}`;
+    if (/here first/.test(o1) || !/cannot read garden \S+'s salt/.test(o1) || gate.calls().length !== asked) bad.push(`the sponsor after the kin: ${s1.status} ${o1.slice(0, 300)}`);
+    return [bad.length === 0, bad.join(' | ') || "the real gate (test build): the sponsor first is refused before any custody or gate; the kept kin's half is the gate's, role kin, and verifies; role gardener on a certificate is the gate's exit 4; the sponsor after is past the order, at the host's custody"];
+  }));
 
 // ── one body, one passport (Mori-shin, 2026-12-19, 01MA76M7M6B50JK25BTYZ2JP2A §1): at a host the body's own passport is the base, the carried items are added
 // beside what it holds, and a write that would drop a held item is refused ──────────────────────────────────────────────────────────────────────────────────

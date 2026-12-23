@@ -280,7 +280,8 @@ const NOT_ATTESTED = 'The lineage of this kin is not attested: the package that 
 
 const NOT_COPIED = 'The package that carried this kin held a record that was not copied into this pot, and the reason follows. This is a reading and not a refusal: the lineage is present, not verified.\n';
 
-/** The files the pot takes before the body (P7): the exit, the vouch (home form), the consent, and the lineage as the package carried it. */
+/** A note (`note`: its title) is a document the pot keeps and seals, so the caller writes it under a header carrying a generated id (arrival rehearsal F9): this module keeps no clock.
+ * The files the pot takes before the body (P7): the exit, the vouch (home form), the consent, and the lineage as the package carried it. */
 export function incomingFiles(passport, slug, pkg, dir, exit = null) {
   const read = readPassport(passport);
   const x = exit ? read.exits.find((e) => exitHashOfItem(e.value) === exit) : read.exits.length === 1 ? read.exits[0] : null;
@@ -300,8 +301,8 @@ export function incomingFiles(passport, slug, pkg, dir, exit = null) {
   if (pkg?.attestation && typeof pkg.attestationSeal === 'string') files.push({ path: `${base}/lineage/.attestation.md.bonsaisig`, text: pkg.attestationSeal });
   if (pkg?.lineage) files.push({ path: `${base}/lineage/lineage.md`, text: pkg.lineage });
   if (pkg?.lineage && typeof pkg.lineageSeal === 'string') files.push({ path: `${base}/lineage/.lineage.md.bonsaisig`, text: pkg.lineageSeal });
-  if (pkg?.unreadable?.length) files.push({ path: `${base}/lineage/NOT-COPIED.md`, text: `${NOT_COPIED}${pkg.unreadable.map((u) => `- ${u.why}\n`).join('')}` });
-  else if (!pkg?.attestation && !pkg?.lineage) files.push({ path: `${base}/lineage/NOT-ATTESTED.md`, text: NOT_ATTESTED });
+  if (pkg?.unreadable?.length) files.push({ path: `${base}/lineage/NOT-COPIED.md`, text: `${NOT_COPIED}${pkg.unreadable.map((u) => `- ${u.why}\n`).join('')}`, note: `${slug}: a lineage record not copied` });
+  else if (!pkg?.attestation && !pkg?.lineage) files.push({ path: `${base}/lineage/NOT-ATTESTED.md`, text: NOT_ATTESTED, note: `${slug}: lineage not attested` });
   return files;
 }
 

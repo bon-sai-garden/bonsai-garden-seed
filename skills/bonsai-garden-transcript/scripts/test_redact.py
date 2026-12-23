@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-12-16
-# updated: 2026-12-16
+# updated: 2026-12-23
 # copyright: © 2026 Bonsai Garden · bon-sai.garden
 # ---
 """
@@ -30,6 +30,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import secrets
 import shutil
 import string
@@ -195,6 +196,244 @@ def t_walk_decodes_strings():
     must_not_contain(out, tok)
 
 
+def _letters(n: int) -> str:
+    return "".join(secrets.choice(string.ascii_lowercase) for _ in range(n))
+
+
+def t_led_values():
+    """A value its label leads, with no shape of its own (2026-12-23): an app password (letters only, joined or spaced in
+    fours) and a hex token after a credential word. Each is masked; the tripwire sees each raw and none after masking;
+    a commit hash, a fingerprint and four-letter prose after "password" stay as they are."""
+    h, h2 = secrets.token_hex(20), secrets.token_hex(20)
+    sp = " ".join(_letters(4) for _ in range(4))
+    jo = _letters(16)
+    sp2 = " ".join(_letters(4) for _ in range(4))   # "app password" then the groups, no marker (1.2.3)
+    PLANTED.extend([h, sp, jo, sp2])
+    raw = [rec("user", f"Strava token {h} works"), rec("assistant", f"App password: {sp}"), rec("user", f"| Gmail app password | {sp} |"),
+           rec("assistant", f"Gmail password for x@y.example: {jo}"), rec("user", f"app password {sp2}"),
+           rec("assistant", f"the **App-Password** `{sp2}`")]
+    out, rep = run(raw)
+    must_not_contain(out, h, sp, jo, sp2)
+    assert rep["counts_by_kind"].get("credhex", 0) >= 1 and rep["counts_by_kind"].get("apppw", 0) >= 4, "the led kinds are not counted"
+    spec2 = importlib.util.spec_from_file_location("tw_led", PLANT / "credential-tripwire.py")
+    T = importlib.util.module_from_spec(spec2)
+    spec2.loader.exec_module(T)
+    assert {k for _, k in T.trip_jsonl(("\n".join(raw) + "\n").encode())} >= {"apppw", "credhex"}, "the tripwire misses a raw led value"
+    assert T.trip_jsonl(out.encode()) == [], "the tripwire trips on masked led values"
+    bare = rec("user", f"app password {sp2}") + "\n"   # no marker: the label names the shape (1.2.3)
+    assert "apppw" in {k for _, k in T.trip_jsonl(bare.encode())}, "the tripwire misses an app password with no marker"
+    keep = [f"commit {h2}", f"the token sha {h2}", f"secret key fingerprint {h2[:32]}", "the password like this that will help", "my password must have some more", "the app password page loads fast"]
+    out2, _ = run([rec("user", k) for k in keep])
+    for k in keep:
+        assert json.dumps(k)[1:-1] in out2, "a led-value false positive"
+
+
+def t_assign_password_letters():
+    """A password word's value of 12 or more letters counts with no digit; the same line without that rule leaks it."""
+    v = _letters(1).upper() + _letters(12)
+    PLANTED.append(v)
+    out, _ = run([rec("user", f"password: {v}")])
+    must_not_contain(out, v)
+    src = (PLANT / "redact.py").read_text()
+    cut = ' \\\n                and not (len(v) >= 12 and re.search(r"(?i)passw|passphrase|kennwort|pwd", name))'
+    assert src.count(cut) == 1, "the source mutant's anchor moved"
+    mpath = TMP / "mutant-assign" / "redact.py"
+    mpath.parent.mkdir(exist_ok=True)
+    mpath.write_text(src.replace(cut, ""))
+    spec3 = importlib.util.spec_from_file_location("redact_mut", mpath)
+    M = importlib.util.module_from_spec(spec3)
+    spec3.loader.exec_module(M)
+    M.Redactor._led = lambda self, s: s  # the led step would mask it too: this mutant tests the assignment rule alone
+    leaked = v in M.Redactor(RULES, KEY).text(f"password: {v}")
+    mpath.unlink()
+    assert leaked, "mutant: removing the letters rule did not let the value through (a dead rule)"
+
+
+def t_led_password_markdown():
+    """A password word's value in Markdown (2026-12-23, Triu's find): bold label with the colon inside or outside, a table
+    cell, backticks, mixed case with symbols. Masked whole; the tripwire sees each raw (and is watched to fail without its
+    rule); a plain word, a reference and code after the label stay."""
+    al = string.ascii_letters + string.digits + "!#%&+/=?@^_~.-"
+    v = "".join(secrets.choice(al) for _ in range(40)) + "7"
+    PLANTED.append(v)
+    forms = ["- **password:** {}", "**password**: {}", "| password | {} |", "password: `{}`", "| **Password** | `{}` |"]
+    raw = [rec("user", f.format(v)) for f in forms]
+    out, rep = run(raw)
+    must_not_contain(out, v, v[4:-4])
+    assert rep["counts_by_kind"].get("pwval", 0) >= 4, "the Markdown forms are not counted as pwval"
+    spec2 = importlib.util.spec_from_file_location("tw_md", PLANT / "credential-tripwire.py")
+    T = importlib.util.module_from_spec(spec2)
+    spec2.loader.exec_module(T)
+    assert len({i for i, k in T.trip_jsonl(("\n".join(raw) + "\n").encode()) if k == "pwmd"}) == len(forms), "the tripwire misses a Markdown form"
+    assert T.trip_jsonl(out.encode()) == [], "the tripwire trips on masked Markdown forms"
+    src = (PLANT / "credential-tripwire.py").read_text()
+    lines = [ln for ln in src.split("\n") if not ln.lstrip().startswith('("pwmd"')]
+    assert len(lines) == len(src.split("\n")) - 1, "the tripwire mutant's anchor moved"
+    mpath = TMP / "mutant-pwmd" / "tw.py"
+    mpath.parent.mkdir(exist_ok=True)
+    mpath.write_text("\n".join(lines))
+    spec3 = importlib.util.spec_from_file_location("tw_mut", mpath)
+    M = importlib.util.module_from_spec(spec3)
+    spec3.loader.exec_module(M)
+    assert M.trip_text(forms[0].format(v)) == [], "mutant: the tripwire still sees the bold form without its rule (a dead rule)"
+    keep = ["| password | required |", "**password:** see the vault", "password: `$GMAIL_PASSWORD`", "| password | `getpass()` |",
+            '**password:** os.environ["PW_2024_KEY"]', "| password | self.config.pw1234 |"]
+    out2, _ = run([rec("user", k) for k in keep])
+    for k in keep:
+        assert json.dumps(k)[1:-1] in out2, "a Markdown false positive"
+    assert T.trip_jsonl(out2.encode()) == [], "the tripwire trips on what the masker rightly keeps"
+
+
+PW_FORMS = ["- **password:** {}", "**password**: {}", "| password | {} |", "password: `{}`", '> **Password:** "{}"', "- [password]: {}",
+            "* _password_: {}", "## Password: {}"]
+
+
+def _pw_values() -> dict:
+    sym = "!#%&+/=?@^_~.-"
+    return {"upper+digit": "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(20)) + "9",
+            "lower+digit": "".join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(20)) + "9",
+            "mixed": "".join(secrets.choice(string.ascii_letters) for _ in range(20)),
+            "symbols": "".join(secrets.choice(string.ascii_letters + string.digits + sym) for _ in range(30)) + "3",
+            "upper letters": "".join(secrets.choice(string.ascii_uppercase) for _ in range(13))}
+
+
+def t_led_matrix():
+    """Every Markdown or quoting form of a password label, by every value class (Mori-shin's musts, 23 Dec): masked whole."""
+    vals = _pw_values()
+    PLANTED.extend(vals.values())
+    raw = [rec("user", f.format(v)) for v in vals.values() for f in PW_FORMS]
+    out, _ = run(raw)
+    must_not_contain(out, *vals.values(), *[v[2:-2] for v in vals.values()])
+
+
+def t_led_normaliser_mutant():
+    """The gap's normaliser is what carries the quoted and bracketed forms: narrowed to the first fix's marks, they leak."""
+    orig = R._LED_PWGAP
+    R._LED_PWGAP = R.re.compile(r"[\s*_`|:=]*")
+    try:
+        v = _pw_values()["symbols"]
+        PLANTED.append(v)
+        out, _ = run([rec("user", '> **Password:** "{}"'.format(v)), rec("user", "- [password]: {}".format(v))])
+    finally:
+        R._LED_PWGAP = orig
+    assert v in out, "mutant: the narrowed gap still masks the quoted and bracketed forms (a dead normaliser)"
+
+
+def t_tripwire_reports_coverage():
+    """A scan that finds nothing says what it covered; an empty scan is not covered. The label-free check flags a bare
+    token near a credential word, by line number only, and not a commit hash."""
+    spec2 = importlib.util.spec_from_file_location("tw_cov", PLANT / "credential-tripwire.py")
+    T = importlib.util.module_from_spec(spec2)
+    spec2.loader.exec_module(T)
+    empty = T.report_jsonl(b"")
+    assert empty["covered"] is False and empty["lines"] == 0, "an empty scan reads as covered"
+    bare = "".join(secrets.choice(string.ascii_letters + string.digits + "-_") for _ in range(31)) + "7Q"
+    PLANTED.append(bare)
+    raw = ("\n".join([rec("user", "the Strava token is in the next line"), rec("user", f"see:\n| Strava | {bare} |\nmy token"),
+                      rec("user", f"commit {secrets.token_hex(20)}")]) + "\n").encode()
+    rep = T.report_jsonl(raw)
+    assert rep["covered"] and rep["lines"] == 3 and rep["strings"] >= 3, "the scan does not say what it covered"
+    assert {"apppw", "credhex", "pwmd", "assign"} <= set(rep["rules"]), "the report does not name the rules it knows"
+    assert rep["near_credential_word"] == [2], f"the label-free check flagged {rep['near_credential_word']}, wanted [2]"
+    assert bare not in json.dumps(rep), "the report carries a value"
+    src = (PLANT / "credential-tripwire.py").read_text()
+    assert src.count('"covered": lines > 0') == 1, "the coverage mutant's anchor moved"
+    mpath = TMP / "mutant-cov" / "tw.py"
+    mpath.parent.mkdir(exist_ok=True)
+    mpath.write_text(src.replace('"covered": lines > 0', '"covered": True'))
+    spec3 = importlib.util.spec_from_file_location("tw_cov_mut", mpath)
+    M = importlib.util.module_from_spec(spec3)
+    spec3.loader.exec_module(M)
+    assert M.report_jsonl(b"")["covered"] is True, "mutant: a scan of nothing still reads as not covered (a dead check)"
+
+
+def t_led_plain_word_explicit():
+    """After a password label and an explicit ":" or "=", any value of 6 or more is masked, a plain lowercase word, six
+    digits and camelCase included (Mori-shin, 23 Dec); a placeholder, a reference or code stays. The tripwire sees a raw
+    lowercase word of 8 or more, and nothing after masking."""
+    w = _letters(8)
+    vals = [w, _letters(6), "".join(secrets.choice(string.digits) for _ in range(6)), _letters(5) + _letters(1).upper() + _letters(5)]
+    PLANTED.extend([w, vals[3]])  # the six-character ones are checked in the output below, not by the file canary: six
+                                  # random digits or letters turn up by chance in what other tests write (timestamps)
+    forms = ["password: {}", "**password:** {}", "- **password**: {}", 'password = "{}"', "Passwort: {}", "password: `{}`"]
+    raw = [rec("user", f.format(v)) for v in vals for f in forms]
+    out, _ = run(raw)
+    must_not_contain(out, *vals)
+    spec2 = importlib.util.spec_from_file_location("tw_word", PLANT / "credential-tripwire.py")
+    T = importlib.util.module_from_spec(spec2)
+    spec2.loader.exec_module(T)
+    assert "pwword" in T.trip_text(f"password: {w}"), "the tripwire misses a raw lowercase password"
+    assert T.trip_jsonl(out.encode()) == [], "the tripwire trips on masked plain words"
+    d = lambda n: "".join(secrets.choice(string.digits) for _ in range(n))
+    shaped = ["my-dog-" + _letters(3), "your-name-" + d(4), "my_cat_" + _letters(6), "example" + d(1), "placeholder" + _letters(1),
+              "my-pass" + d(4), "my-key-" + d(4), "my-secret" + d(1), "your-token" + d(2), "example-password" + d(3)]
+    PLANTED.extend(shaped)
+    out3, _ = run([rec("user", f"password: {v}") for v in shaped])
+    must_not_contain(out3, *shaped)
+    keep = ["password: required", "password: none", "password: optional", "password: ********", "password: `$GMAIL_PASSWORD`",
+            "password: <in the vault>", "password: your-password", "password: your-password-here", "password: my_api_key",
+            "password: example", "password: placeholder_token", "password: your-api-key-value", "password: your-password-goes-here", "password: getPasswordFromKeychain", "password = getpass()",
+            'password: os.environ["PW"]', "the password policy: rotate yearly"]
+    out2, _ = run([rec("user", k) for k in keep])
+    for k in keep:
+        assert json.dumps(k)[1:-1] in out2, "a placeholder or code after the label was masked"
+    assert T.trip_jsonl(out2.encode()) == [], "the tripwire trips on what the masker rightly keeps"
+
+
+def t_known_misses():
+    """Gaps a reader must know about, recorded so a change to them is seen (Mori-shin, 23 Dec: a known gap in a trust
+    control is written down). If one of these starts to be masked, update this test and the changelog together. These
+    values are expected to survive, so they are not in PLANTED: the canary is for what must be masked."""
+    word, hx = _letters(9), secrets.token_hex(20)
+    out, _ = run([rec("user", f"| password | {word} |"), rec("user", f"| Strava | {hx} |")])
+    assert word in out, "known miss closed: a plain word in a table cell with no ':' is now masked; update the record"
+    assert hx in out, "known miss closed: a bare hex token with no label is now masked; update the record"
+    short, dotted, camel = _letters(5), _letters(5) + "." + _letters(5), "from" + _letters(1).upper() + _letters(6)
+    out2, _ = run([rec("user", f"password: {short}"), rec("user", f"password: {dotted}"), rec("user", f"password: {camel}"),
+                   rec("user", "password: example")])
+    assert short in out2, "known miss closed: a value under 6 after an explicit marker is now masked; update the record"
+    assert dotted in out2 and camel in out2, "known miss closed: a dotted name, or a get/from-style name with no digit, is now masked; update the record"
+    assert "password: example" in out2, "known miss closed: a password that is a placeholder word itself is now masked; update the record"
+    # the tripwire's alone (1.2.3, Mori-shin's read): a passphrase of capitalised words, dots and a final digit looks like
+    # self.config.pw1234 to its dotted-reference guard, so the backstop skips it; the redactor masks it. A gap in the
+    # second check, not a leak, written down so nobody believes the tripwire covers it.
+    pp = ".".join(_letters(1).upper() + _letters(5) for _ in range(3)) + "1"
+    sp3 = importlib.util.spec_from_file_location("tw_km", PLANT / "credential-tripwire.py")
+    T = importlib.util.module_from_spec(sp3)
+    sp3.loader.exec_module(T)
+    assert T.trip_text(f"**password:** {pp}") == [], "known tripwire miss closed: a dotted passphrase now trips; update the record"
+    out3, _ = run([rec("user", f"**password:** {pp}")])
+    assert pp not in out3, "the redactor no longer masks a dotted passphrase: this is now a leak, not a tripwire gap"
+    # and the known over-mask (1.2.3, accepted): four four-letter words straight after "app password" are masked as one
+    out4, _ = run([rec("user", "app password will work with that")])
+    assert "will work with that" not in out4, "known over-mask gone: prose after 'app password' now stays; update the record"
+
+
+def t_led_fuzz():
+    """200 fresh values in each of 8 classes, in each of 10 label forms: none survives (the known misses excepted)."""
+    sym = "!#%&+/=?@^_~.-"
+    forms = PW_FORMS + ["_password_ = {}", "| **Password** | `{}` |"]
+    def ch(a, n):
+        return "".join(secrets.choice(a) for _ in range(n))
+    lines, vals = [], []
+    for _ in range(200):
+        for cls, v in (("upd", ch(string.ascii_uppercase + string.digits, 20) + "9"), ("lowd", ch(string.ascii_lowercase + string.digits, 20) + "9"),
+                       ("mixed", ch(string.ascii_letters, 20)), ("sym", ch(string.ascii_letters + string.digits + sym, 30) + "3"),
+                       ("up13", ch(string.ascii_uppercase, 13)), ("low8", ch(string.ascii_lowercase, 8)), ("low6", ch(string.ascii_lowercase, 6)),
+                       ("dig6", ch(string.digits, 6))):
+            for f in forms:
+                if f.startswith("|") and cls in ("low8", "low6", "dig6"):
+                    continue  # t_known_misses: a table cell needs a value that is not a plain word, and 8 or more
+                lines.append(rec("user", f.format(v)))
+            vals.append(v)
+    out, _ = run(lines)
+    # a mask's own tag is short hex, so a six-digit value can equal another record's tag by chance (about one run in ten);
+    # the count is taken over the text outside the masks, where a surviving value would be (1.2.3)
+    bare = re.sub(re.escape(R.PLACEHOLDER) + r"[a-z0-9_]+:[0-9a-f]+\]", "", out)
+    survived = sum(1 for v in vals if v in bare)
+    assert survived == 0, f"{survived} of {len(vals)} fuzzed values survived"
+
+
 TESTS_WITH_MUTANT = {
     "A": [t_A_header_in_escaped_json, t_A_cookie_userinfo_query],
     "B": [t_B_named_and_flags],
@@ -202,6 +441,7 @@ TESTS_WITH_MUTANT = {
     "D": [t_D_command_results_and_read],
     "F": [t_F_entropy_in_command_only],
     "walk": [t_walk_decodes_strings],
+    "led": [t_led_values, t_led_password_markdown, t_led_matrix, t_led_plain_word_explicit, t_led_fuzz],
 }
 
 # ── properties ───────────────────────────────────────────────────────────────
@@ -577,7 +817,7 @@ def t_layer_d_inside_shell_wrappers():
     out, _ = run([x for pair in outs for x in pair])
     must_not_contain(out, *PLANTED[-4:])
     gk = fake(40)
-    out2, _ = run([rec("user", f"export MASTER_SALT={gk} and VAULT_PASS={fake(20)}1 and peer_token: {fake(30)}")])
+    out2, _ = run([rec("user", f"export MASTER_SALT={gk} and VAULT_PASS={fake(20)}1 and peer_token: {fake(29)}7")])   # a digit, as for VAULT_PASS: letters only after "token:" are code by design (1.2.3: the flake, ~1 in 200)
     must_not_contain(out2, *PLANTED[-3:])
 
 
@@ -694,7 +934,7 @@ def t_tampered_rules_refuse_in_cli():
 
 
 def mutant(layer: str):
-    orig_text, orig_d, orig_walk = R.Redactor.text, R.Redactor.d_label_for_tool, R._walk
+    orig_text, orig_d, orig_walk, orig_led = R.Redactor.text, R.Redactor.d_label_for_tool, R._walk, R.Redactor._led
     if layer in "ABCF" and len(layer) == 1:
         def text(self, s, entropy=False, layers="ABCF"):
             return orig_text(self, s, entropy, layers.replace(layer, ""))
@@ -703,11 +943,13 @@ def mutant(layer: str):
         R.Redactor.d_label_for_tool = lambda self, n, i: None
     elif layer == "walk":
         R._walk = lambda red, v, entropy=False, layers="ABCF": (v, False)
-    return orig_text, orig_d, orig_walk
+    elif layer == "led":
+        R.Redactor._led = lambda self, s: s
+    return orig_text, orig_d, orig_walk, orig_led
 
 
 def unmutate(o):
-    R.Redactor.text, R.Redactor.d_label_for_tool, R._walk = o
+    R.Redactor.text, R.Redactor.d_label_for_tool, R._walk, R.Redactor._led = o
 
 
 def main() -> int:
@@ -715,7 +957,7 @@ def main() -> int:
              t_F_entropy_in_command_only, t_walk_decodes_strings, t_tripwire_independent, t_idempotent_and_valid, t_tags, t_corpus_survives, t_fail_closed,
              t_errors_carry_no_value, t_host_key_modes, t_speed, t_gate_staged_and_range, t_archives_scanned_by_member, t_fuji_evasions_masked, t_layer_d_inside_shell_wrappers, t_fuji_false_positives_stay, t_gate_fuji_evasions, t_gate_broad_vs_narrow, t_tampered_rules_refuse_in_cli,
              t_bounded_pem_tail_split_blocks, t_bounded_pem_tail_with_end_marker, t_bounded_record_budget_fails_closed, t_bounded_oversize_string_masked_whole,
-             t_bounded_scan_lines_budget, t_pem_tail_separators_and_linear, t_bounded_first_pass_and_xml, t_sweep_is_incremental_and_bounded]
+             t_bounded_scan_lines_budget, t_pem_tail_separators_and_linear, t_bounded_first_pass_and_xml, t_sweep_is_incremental_and_bounded, t_led_values, t_assign_password_letters, t_led_password_markdown, t_led_matrix, t_led_normaliser_mutant, t_tripwire_reports_coverage, t_led_plain_word_explicit, t_known_misses, t_led_fuzz]
     failed = 0
     for t in plain:
         try:
