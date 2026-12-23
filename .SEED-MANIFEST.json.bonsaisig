@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-12-23T16:56:26Z",
+  "timestamp": "2026-12-23T22:46:08Z",
   "algorithm": "ed25519+blake2b512",
   "target": "SEED-MANIFEST.json",
-  "file-hash": "ecc4f8d1771c72bed8e111657d74ca86df4ccc418dc4273669530448e68b84dbcadaacc4a1db8c2d6efeec69c08c1ea1a50445b962d616eb3fc9af134ae43405",
-  "signature": "crKK60J/SDEnEhBFf4LaNwZ3PCNIcpXPMQ1MqzazlW5PX4+Xr+Cqzn6YtNan4ICU8w0Vz1cDwbRKKysBzxNxAw=="
+  "file-hash": "0bdd6116d4c86614f41de1e74eb0319b4268d2f5a3bf1bf87519ef0c9c9bd3353898f9d72c760c7e8cc4c653a40e6993291040b7b6fcbe8e55b5e4d2ccc3a50b",
+  "signature": "sX3cmOhQ8gqOGJStspg0WyBlc8B2yYhqgxXYS3WhfsZjD6IScuEMQCXb8TV1vc+jCunSyys6OiANVOh6A9zMCA=="
 }

@@ -1,7 +1,7 @@
 {
   "format": "bonsai-garden-release-manifest/1",
   "name": "bonsai-garden-seed",
-  "version": "0.9.15-rc",
+  "version": "0.9.15.1-rc",
   "held": [],
   "files": [
     {
@@ -12,7 +12,7 @@
     },
     {
       "path": ".AGENTS.md.bonsaisig",
-      "sha256": "4bfa0a21e45e4817b1cf696e67ab1326da99fea60ed661d61f01f3d24bae169a",
+      "sha256": "a79753d15e21cfdaa4beb07e04570e86b1b2883cffdf16e042e35069ec9c6eb5",
       "bytes": 517,
       "mode": "100644"
     },
@@ -54,7 +54,7 @@
     },
     {
       "path": ".README.md.bonsaisig",
-      "sha256": "b251ae84d81dafcfd9db7cb0ecb473935dc4b43c5ba733557dc4eb8cacf46224",
+      "sha256": "09d2292ec9f9fe05af1dee8507ccb1444a598d4efa6cb4fbe9ee86673026383c",
       "bytes": 517,
       "mode": "100644"
     },
@@ -120,8 +120,8 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "461c38266510cea0e5cbf0f01f2ae1a8b7fc1492bfa532abc872cf71f14844e1",
-      "bytes": 13170,
+      "sha256": "9688b49749e37ffe8184bf59850867334f840002509670d8a29cf3d8eb4ded5c",
+      "bytes": 13172,
       "mode": "100644"
     },
     {
@@ -162,8 +162,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "87c6c248fa50c74f67dfbf1d09031a615d9993178cb542544529c45f139412c0",
-      "bytes": 18037,
+      "sha256": "42735764c56142aa34d4424300b1d638f0a9278b362ecf89b0d4cb4428ed6bc9",
+      "bytes": 18471,
       "mode": "100644"
     },
     {
