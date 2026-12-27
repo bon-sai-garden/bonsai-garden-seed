@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MAJJFD2G1P71X5TFRPPYC3KC",
+  "signer": "eisai",
+  "role": "owner",
+  "fingerprint": "0240128926629be035f20bb3eb5c4507",
+  "timestamp": "2026-12-23T23:19:52Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-greeting/templates/greeting-v6-compact.html",
+  "file-hash": "48e776680341d3dae2968b71899080dda2c110ba8352d39e98a12e22edfc25913ec6d8e060548c3736d9e83c5a9a683ad5b258043ae2604ca3fd2fadec75026b",
+  "signature": "nEbIm3aUw1v4s7BLLuxOeRVpP9CvdMG2jQdNncU44+VeS7Rtj6rzP5IF36OOmKA7gZIUKmDmYgQ+1716n4FzBQ=="
+}

@@ -131,7 +131,7 @@ check("the property found the tools it is about (a reader that finds nothing pro
       str(len(found_tools)))
 
 print("\nThe check, watched to fail")
-fg = (CORE / "skills/bonsai-garden-portrait/scripts/fill-greeting.py").read_text(encoding="utf-8")
+fg = (CORE / "skills/bonsai-garden-greeting/scripts/fill-greeting.py").read_text(encoding="utf-8")
 no_prefix = "\n".join(line for line in fg.splitlines() if not line.startswith(PREFIX))
 check("M1 the prefix line removed: refused", unguarded(no_prefix) is not None)
 lines = fg.splitlines()

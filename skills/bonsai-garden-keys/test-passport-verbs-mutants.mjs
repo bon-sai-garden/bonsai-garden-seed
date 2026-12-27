@@ -5,7 +5,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-11-09
-// updated: 2026-12-19
+// updated: 2026-12-27
 // ---
 //
 // test-passport-verbs-mutants.mjs: "a row no mutant can break is not a row" (Mori-shin's build order). The same method as test-passport-mutants.mjs: a scratch
@@ -188,10 +188,30 @@ const MUTANTS = [
   M('an-empty-keyring-home-is-the-origin-root', VERBS, "if (typeof ringGiven !== 'string' || !ringGiven) no(", 'if (false) no(', ['PV33']),
   M('the-refusal-names-the-origin-root-for-the-keyring-home', VERBS, "    ringFlag = '--keyring-root';\n", '', ['PV33']),
   M('the-keyring-flag-is-not-known', KEYS, "  'keyring-root',\n", '', ['PV34', 'PV33']),
+  // seal-staged on a kept origin key (Fuji-shin's S1, 27 Dec 2026): each refusal of the route taken out. A wrong key or signature is caught again further on,
+  // so what the rows hold is WHERE it stops: before the gate is asked, or before a seal is on disk
+  M('the-key-on-file-is-not-held-to-the-registry', KEYS, "  if (!on || crypto.createHash('sha256').update(on.raw).digest('hex').slice(0, 32) !== entry.fingerprint)\n    throw halt(`${slug}'s public key in the home pot", "  if (false)\n    throw halt(`${slug}'s public key in the home pot", ['PV44']),
+  M('the-gates-fingerprint-is-not-held-to-the-registry', KEYS, "  if (fp !== entry.fingerprint)\n    throw halt(`${slug}'s key from the origin's gate", "  if (false)\n    throw halt(`${slug}'s key from the origin's gate", ['PV45']),
+  M('a-seal-the-gate-signed-is-believed', KEYS, "    if (!/^[A-Za-z0-9+/]{86}==$/.test(signature) || !verifySignature(on.raw.toString('hex'), payload, signature))\n", '    if (false)\n', ['PV46']),
+  M('the-file-is-not-looked-at-again-after-the-gate', KEYS, '    hold();\n    return writeSealSidecar(file, { ...obj, signature });', '    return writeSealSidecar(file, { ...obj, signature });', ['PV47']),
+  // before the gate is asked the staged bytes are held three times over; only all three gone lets the changed file reach the gate
+  M('the-file-is-not-held-to-the-staged-bytes-before-the-gate', KEYS, [
+    '    if (sealer) stillStaged(pot, rel, bytes);\n',
+    '    hold();\n    const fields = {',
+    "    if (bytes && obj['file-hash'] !== crypto.createHash('blake2b512').update(bytes).digest('hex'))\n",
+  ], ['', '    const fields = {', '    if (false)\n'], ['PV47']),
+  M('a-missing-signing-salt-reaches-the-gate', VERBS, "  if (typeof s !== 'string' || !/^[\\x21-\\x7e]{1,256}$/.test(s)) no(`the origin's keyring holds no signing salt", "  if (false) no(`the origin's keyring holds no signing salt", ['PV48']),
 ];
 
 const onlyNames = process.argv[2] === '--only' ? process.argv[3].split(',') : null;
 const occurrences = (text, piece) => text.split(piece).length - 1;
+
+// --list: every mutant's name, one a line; nothing is run (the usage line named it before it existed, and a --list then
+// ran the whole suite: 25 Dec)
+if (process.argv[2] === '--list') {
+  for (const m of MUTANTS) console.log(m.name);
+  process.exit(0);
+}
 
 // --anchors: no suite is run; only that every anchor is in its file exactly once (fast, for after an edit)
 if (process.argv[2] === '--anchors') {

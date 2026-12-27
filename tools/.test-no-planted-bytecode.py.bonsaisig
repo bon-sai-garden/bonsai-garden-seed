@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-10-25T19:29:45Z",
+  "timestamp": "2026-12-23T23:06:09Z",
   "algorithm": "ed25519+blake2b512",
   "target": "tools/test-no-planted-bytecode.py",
-  "file-hash": "f220b2268462e52eeba2c2c9b8649c9998314dd01a654e179bf814878e5c773486c613a9872734e1b78bfb0670ea0fe78afb8e5e1ced2a0db6b6d48ae1241a9a",
-  "signature": "NuqN6em9QIliSPz3L98bpuzzW3ItKQL8B/bkPuaESgIFARYHp9w0JqEoMbGaCTm2HmUQQXYO9WhNAPaQj1XuDQ=="
+  "file-hash": "14bdb6b7d0e25f75cbd2a7d75b8659ca2febfc1155fff5035ccefe3ee7cb7f2b02236b3001dccc5f7fe532b655c594ad6707583d3f7859576ec39829cc33021b",
+  "signature": "MdNok3bUaJNkge5X1xFQIn9tnSUSz7xbCTacpNop3ncLhzuQ8fhDFG+xCvoaUNY1mkoX8t2QfA1pZSzOplrwBg=="
 }

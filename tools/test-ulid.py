@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-23
-# updated: 2026-12-22
+# updated: 2026-12-27
 # copyright: © 2026 Bonsai Garden · bon-sai.garden
 # ---
 """test-ulid.py — drives tools/ulid.py (or another copy via --ulid) through throwaway
@@ -560,6 +560,61 @@ def manifest_elsewhere():  # a manifest in a sibling folder lists the same relat
 
 
 staged(manifest_elsewhere, "a manifest in a sibling folder is not this file's → blocked", 1, "agents/fixpkg/memory/MEMORY.md")
+
+# ── a link that becomes a regular file (git's kind T) is a new document; a file that becomes a link is none ──
+LK = T / "link-repo"
+LK.mkdir()
+
+
+def lk(*a: str) -> str:
+    return subprocess.run(["git", "-C", str(LK), *a], capture_output=True, text=True).stdout
+
+
+lk("init", "-q")
+lk("config", "user.email", "t@t")
+lk("config", "user.name", "t")
+lk("config", "core.hooksPath", "/dev/null")
+kept = fresh()
+(LK / "src.md").write_text(f"---\nid: {kept}\n---\nsource\n")
+(LK / "was-link.md").symlink_to("src.md")
+(LK / "was-file.md").write_text(f"---\nid: {fresh()}\n---\nbody\n")
+lk("add", "-A")
+lk("commit", "-qm", "base")
+
+
+def relink(idline: str):
+    lk("reset", "-q", "--hard")
+    lk("clean", "-qfd")
+    (LK / "was-link.md").unlink()
+    (LK / "was-link.md").write_text(f"---\nid: {idline}\n---\nnew words\n")
+    lk("add", "-A")
+
+
+for label, idline, want, needle in (
+    ("link → file with a typed id → blocked", "01NT0BONSAI20260903CODEX004", 1, "was-link.md"),
+    ("link → file taking another document's id → blocked", kept, 1, "already used"),
+    ("link → file with a real id → passes", fresh(), 0, ""),
+):
+    relink(idline)
+    kinds = lk("diff", "--cached", "--name-status").split()
+    rc, out = run("check", "--staged", "--repo", str(LK))
+    check(f"staged: {label}", kinds == ["T", "was-link.md"] and rc == want and needle in out, f"{kinds} rc={rc} {out[-80:]}")
+
+lk("reset", "-q", "--hard")
+(LK / "was-file.md").unlink()
+(LK / "was-file.md").symlink_to("src.md")
+lk("add", "-A")
+rc, out = run("check", "--staged", "--repo", str(LK))
+check("staged: file → link → passes, a link carries no document", rc == 0, f"rc={rc} {out[-80:]}")
+
+# the mutant: the filter without T lets the typed id through
+relink("01NT0BONSAI20260903CODEX004")
+src = Path(ULID).read_text()
+check("mutant anchor: the staged filter names T once", src.count('"--diff-filter=ACMRT"') == 1)
+mutant = T / "ulid_mutant.py"
+mutant.write_text(src.replace('"--diff-filter=ACMRT"', '"--diff-filter=ACMR"'))
+r = subprocess.run([sys.executable, str(mutant), "check", "--staged", "--repo", str(LK)], capture_output=True, text=True)
+check("mutant: without T the typed id passes (the rows above are what catches it)", r.returncode == 0, r.stdout[-80:])
 
 print(f"\n{sum(results)}/{len(results)} pass")
 sys.exit(0 if all(results) else 1)

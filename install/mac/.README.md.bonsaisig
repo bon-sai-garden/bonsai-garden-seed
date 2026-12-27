@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MAVP4ATQBZFF689RW5XQPBAB",
+  "signer": "tasai",
+  "role": "owner",
+  "fingerprint": "008016198a47d99e0eda6b533a56cde3",
+  "timestamp": "2026-12-27T12:06:10Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "install/mac/README.md",
+  "file-hash": "f792acbc41e9e104a2e6a62b0a605c0d2ee349ecbb7e14ba86c37e8c1dbc001e2a4457cda11ed871a7ac294983b139be65308e8d145c74c2d17cfb6d33a3bceb",
+  "signature": "P6P23CeryT0AP+CSpsMqfgdizt+kOswDhrAD3K5CgxsdjvlLbCT53gr6z5VdoU4z25DEPQut8F8zhv5twlS7Cw=="
+}

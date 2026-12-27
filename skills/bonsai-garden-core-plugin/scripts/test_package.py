@@ -1676,10 +1676,10 @@ def main() -> int:
             all(
                 n in names
                 for n in (
-                    kit + "bonsai-garden-portrait/scripts/fill-greeting.py",
-                    kit + "bonsai-garden-portrait/scripts/text-card.py",
-                    kit + "bonsai-garden-portrait/scripts/check-kanji-colours.py",
-                    kit + "bonsai-garden-portrait/templates/greeting-v6-compact.html",
+                    kit + "bonsai-garden-greeting/scripts/fill-greeting.py",
+                    kit + "bonsai-garden-greeting/scripts/text-card.py",
+                    kit + "bonsai-garden-greeting/scripts/check-kanji-colours.py",
+                    kit + "bonsai-garden-greeting/templates/greeting-v6-compact.html",
                     kit + "bonsai-garden-mark/fp-kanji.py",
                     kit + "bonsai-garden-mark/kanji-1024-v1.2.json",
                     "fixkin/identity/registry-entry.json",
@@ -1693,7 +1693,7 @@ def main() -> int:
             [a.get("slug") for a in row.get("agents", [])] == ["fixkin"] and marker.get("agents") == [],
             json.dumps(row)[:300],
         )
-        fill = p12 / "scripts" / "greeting" / "bonsai-garden-portrait" / "scripts" / "fill-greeting.py"
+        fill = p12 / "scripts" / "greeting" / "bonsai-garden-greeting" / "scripts" / "fill-greeting.py"
         out_html = tmp / "x12-greeting.html"
         rc, out = run(
             [
@@ -1719,7 +1719,7 @@ def main() -> int:
             and "A planted line" in out_html.read_text(),
             out,
         )
-        card = p12 / "scripts" / "greeting" / "bonsai-garden-portrait" / "scripts" / "text-card.py"
+        card = p12 / "scripts" / "greeting" / "bonsai-garden-greeting" / "scripts" / "text-card.py"
         gate = card.with_name("check-kanji-colours.py")
         r = subprocess.run(
             [
@@ -1767,7 +1767,7 @@ def main() -> int:
             """the package's own fill-greeting.py, the package as its garden: (rc, output, the card)"""
             if pkg_dir is None:
                 return 1, "no package", ""
-            fill_g = pkg_dir / "scripts" / "greeting" / "bonsai-garden-portrait" / "scripts" / "fill-greeting.py"
+            fill_g = pkg_dir / "scripts" / "greeting" / "bonsai-garden-greeting" / "scripts" / "fill-greeting.py"
             rc_x, o_x = run(
                 [
                     sys.executable,

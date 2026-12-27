@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-23
-# updated: 2026-12-22
+# updated: 2026-12-27
 # copyright: © 2026 Bonsai Garden · bon-sai.garden
 # ---
 """
@@ -529,7 +529,7 @@ class _Members:
 def cmd_staged(repo: str) -> int:
     top = git(repo, "rev-parse", "--show-toplevel").strip()
     members = _Members(top)
-    rows = git(top, "diff", "--cached", "--name-status", "-z", "-M", "--diff-filter=ACMR").split("\0")
+    rows = git(top, "diff", "--cached", "--name-status", "-z", "-M", "--diff-filter=ACMRT").split("\0")
     staged: list[tuple[str, str, str]] = []
     i = 0
     while i < len(rows) and rows[i]:
@@ -541,6 +541,10 @@ def cmd_staged(repo: str) -> int:
             staged.append((st[0], rows[i + 1], rows[i + 1]))
             i += 2
     todo = [(st, p, o) for st, p, o in staged if _carries_id(p)]
+    if any(st == "T" for st, _, _ in todo):  # git's kind T: a link turned file is a new document; a file turned link is none
+        rows = git(top, "ls-files", "-s", "-z").split("\0")
+        links = {row.split("\t", 1)[1] for row in rows if row.startswith("120000 ")}
+        todo = [(st, p, o) for st, p, o in todo if not (st == "T" and p in links)]
     if not todo:
         return 0
     blob_of = index_blobs(top)  # the commit's view of every file

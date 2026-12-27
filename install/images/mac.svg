@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="240" viewBox="0 0 420 240" role="img" aria-label="Install on Mac: open the guide">
+<title>Install on Mac: open the guide</title>
+<rect width="420" height="240" rx="18" fill="#2e3c4a"/>
+<g font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" fill="#fdfbf5">
+<text x="32" y="56" font-size="22" font-weight="600">Install on</text>
+<text x="32" y="116" font-size="56" font-weight="700">Mac</text>
+<text x="32" y="150" font-size="20">You will use Terminal</text>
+<rect x="32" y="176" width="200" height="42" rx="21" fill="#fdfbf5"/>
+<text x="132" y="204" font-size="20" font-weight="700" fill="#2e3c4a" text-anchor="middle">Open the guide →</text>
+</g>
+</svg>

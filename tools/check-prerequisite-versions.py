@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 # ---
 # id: 01M5N3SVRQ4W3E94YW18HTPSQT
-# title: check-prerequisite-versions — the README's curl lines name the newest Node.js, Python, Git for Windows and uv, and every link answers
+# title: check-prerequisite-versions — the curl lines of README and the install guides name the newest Node.js, Python, Git for Windows and uv, and every link answers
 # type: script
 # tended-by: baisai
 # created: 2026-10-23
-# updated: 2026-10-25
+# updated: 2026-12-27
 # ---
-"""check-prerequisite-versions.py — at each release, the versions README.md tells a stranger to fetch are today's newest.
+"""check-prerequisite-versions.py — at each release, the versions the install pages tell a stranger to fetch are today's newest.
 
-The gardener, 2026-10-23: "check that everytime we push a new version". README's *Start here* fetches
-the programs a planting needs by curl (it names five), four at exact versions (Node.js, Python, Git for
+The gardener, 2026-10-23: "check that everytime we push a new version". The install guides fetch
+the programs a planting needs by curl (they name five), four at exact versions (Node.js, Python, Git for
 Windows, uv); a version that was newest when the line was written goes stale while the release waits. This gate asks,
 at the moment of the release:
 
@@ -31,12 +31,19 @@ at the moment of the release:
 
 and FAILS when a README line that runs curl names an older version of one of them than that, or names none of one of
 them, or when any http(s) link anywhere in README does not answer 200 (HEAD, redirects followed; a server that refuses
-HEAD is asked by GET, one byte read). It reads README and nothing else, and never edits it.
+HEAD is asked by GET, one byte read). It reads README.md and every guide in install/ (*/README.md, since 2026-12-27, when the
+install steps moved out of README into one guide per system) as one set, and never edits them. Each of the three guides
+(mac, windows, linux) must be there and must itself fetch what its system takes by curl (all five on a Mac and on
+Windows; Node.js, uv and Claude Code on Linux, where Python and Git come from the distribution): a guide that lost a
+download line is a finding even while another guide still names that program. And an installer a page names on another
+line (`open node-v….pkg`, `start Git-….exe`, `tar … node-v…-linux-*.tar.gz`) must be one its own curl lines fetch: a
+version moved on the download line alone leaves the reader a command that finds no file. "README" above means that
+whole set.
 
     python3 tools/check-prerequisite-versions.py --root <repo> --rev <commit>
-        README.md as that commit holds it, read from git, never the working tree: the form a release's gates run in
+        README.md and install/*/README.md as that commit holds them, read from git, never the working tree: the form a release's gates run in
     python3 tools/check-prerequisite-versions.py --readme <file>
-        a README on disk (a scratch copy, to watch it fail)
+        one page on disk, alone (a scratch copy, to watch it fail); the guides are not asked for
 
 Exit 0: every source answered, every curl line names the newest, every link answered 200. 1: findings, each named (the
 version README names, the newest, the line; or the link and what it answered). 2: could not check (a source that did not
@@ -46,6 +53,7 @@ answer or could not be read, no README): no answer is never a pass.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import re
 import subprocess
@@ -74,6 +82,15 @@ UNVERSIONED = {"Claude Code": re.compile(r"claude\.ai/install\.(?:sh|cmd)\b")}
 LINK = re.compile(r"https?://[^\s)\]>\"'`<]+")
 # a file README fetches from python.org's release folder: the version, and the file's name
 PY_FILE = re.compile(r"python\.org/ftp/python/(\d+\.\d+\.\d+)/([^\s)\]>\"'`<]+)")
+GUIDES = ("install/mac/README.md", "install/windows/README.md", "install/linux/README.md")
+# what each guide fetches by curl; on Linux, Python and Git come from the distribution
+EACH_GUIDE = {
+    "install/mac/README.md": ("Node.js", "Python", "uv", "Claude Code"),  # Git comes with Apple's tools
+    "install/windows/README.md": ("Node.js", "Python", "Git for Windows", "uv", "Claude Code"),
+    "install/linux/README.md": ("Node.js", "uv", "Claude Code"),
+}
+# a versioned installer file, as a download line's URL ends or an install line names it (a shell's * allowed)
+INSTALLER = re.compile(r"\b(?:node-v|python-|Git-)\d+\.\d+\.\d+[\w.*-]*\.(?:pkg|msi|exe|tar\.gz)\b")
 NOTES: list[str] = []  # said beside the verdict: a final release passed over as not yet installable
 
 
@@ -206,19 +223,30 @@ def answers(url: str) -> str | None:
     return "no answer"
 
 
-def check(readme: str, newest: dict, ask=answers) -> list[str]:
-    """Every finding, in README's order: an older version on a curl line, a program no curl line names, an unversioned
+def check(pages: list[tuple[str, str]], newest: dict, ask=answers) -> list[str]:
+    """Every finding, in the pages' order: an older version on a curl line, a program no curl line names, an unversioned
     installer that does not answer, a dead link."""
     out = []
-    curl = curl_lines(readme)
+    curl = [(name, i, ln) for name, text in pages for i, ln in curl_lines(text)]
     for prog, pat in NAMED.items():
-        named = [(i, v) for i, ln in curl for v in pat.findall(ln)]
+        named = [(name, i, v) for name, i, ln in curl for v in pat.findall(ln)]
         if not named:
-            out.append(f"{prog}: no curl line in README names a version of it (newest {newest[prog]})")
-        for i, v in named:
+            out.append(f"{prog}: no curl line in {' or '.join(n for n, _t in pages)} names a version of it (newest {newest[prog]})")
+        for name, i, v in named:
             if vkey(v) < vkey(newest[prog]):
-                out.append(f"{prog}: README line {i} names {v}; the newest is {newest[prog]}")
-    links = list(dict.fromkeys(u.rstrip(".,;:") for u in LINK.findall(readme)))
+                out.append(f"{prog}: {name} line {i} names {v}; the newest is {newest[prog]}")
+    for name, text in pages:
+        fetched = [f for n, _i, ln in curl if n == name for f in INSTALLER.findall(ln)]
+        for i, ln in enumerate(text.splitlines(), 1):
+            for f in INSTALLER.findall(ln):
+                if not any(fnmatch.fnmatchcase(got, f) for got in fetched):
+                    out.append(f"installer {f}: {name} line {i} names it and no curl line of that page fetches it")
+    for guide in (n for n, _t in pages if n in GUIDES):
+        for prog in EACH_GUIDE[guide]:
+            pat = NAMED.get(prog) or UNVERSIONED[prog]
+            if not any(pat.search(ln) for name, _i, ln in curl if name == guide):
+                out.append(f"{prog}: {guide} has no curl line that fetches it")
+    links = list(dict.fromkeys(u.rstrip(".,;:") for _n, text in pages for u in LINK.findall(text)))
     asked = set()
     for prog, pat in UNVERSIONED.items():
         for url in (u for u in links if pat.search(u)):
@@ -231,6 +259,33 @@ def check(readme: str, newest: dict, ask=answers) -> list[str]:
         if said:
             out.append(f"link {url}: {said}, not 200")
     return out
+
+
+def at_rev(root: Path, rev: str, path: str) -> str:
+    r = subprocess.run(["git", "-C", str(root), "show", f"{rev}:{path}"], capture_output=True)
+    if r.returncode:
+        raise Refuse(f"{path} at {rev} in {root}: {r.stderr.decode(errors='replace').strip()}")
+    return r.stdout.decode("utf-8")
+
+
+def on_disk(p: Path) -> str:
+    try:
+        return p.read_text(encoding="utf-8")
+    except OSError as e:
+        raise Refuse(f"{p}: cannot be read ({e.strerror})") from e
+
+
+def pages_of(root: Path, rev: str | None) -> list[tuple[str, str]]:
+    """README.md and every install/*/README.md. One of the three guides missing refuses: its versions were not checked."""
+    if rev:
+        r = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "--name-only", rev, "install/"], capture_output=True, text=True)
+        if r.returncode:
+            raise Refuse(f"install/ at {rev} in {root}: {r.stderr.strip()}")
+        found = r.stdout.splitlines()
+    else:
+        found = [f"install/{p.parent.name}/README.md" for p in (root / "install").glob("*/README.md")]
+    names = ["README.md", *GUIDES, *sorted(n for n in found if n.endswith("/README.md") and n not in GUIDES)]
+    return [(n, at_rev(root, rev, n) if rev else on_disk(root / n)) for n in names]
 
 
 def main() -> int:
@@ -246,26 +301,20 @@ def main() -> int:
     try:
         if a.readme and a.rev:
             raise Refuse("--readme reads a file on disk; --rev reads a commit's README: name one")
-        if a.rev:
-            root = a.root.resolve()
-            r = subprocess.run(["git", "-C", str(root), "show", f"{a.rev}:README.md"], capture_output=True)
-            if r.returncode:
-                raise Refuse(f"README.md at {a.rev} in {root}: {r.stderr.decode(errors='replace').strip()}")
-            readme, where = r.stdout.decode("utf-8"), f"README.md at {root.name} {a.rev[:12]}"
+        if a.readme:
+            pages, where = [("README", on_disk(a.readme))], str(a.readme)
         else:
-            p = a.readme or (a.root / "README.md")
-            try:
-                readme, where = p.read_text(encoding="utf-8"), str(p)
-            except OSError as e:
-                raise Refuse(f"{p}: cannot be read ({e.strerror})") from e
-        installers = python_installers(readme)
+            root = a.root.resolve()
+            pages = pages_of(root, a.rev)
+            where = f"README.md and {len(pages) - 1} install guides at {root.name} {(a.rev or 'on disk')[:12]}"
+        installers = python_installers("\n".join(text for _n, text in pages))
         newest = {
             "Node.js": newest_node(a.node_index),
             "Python": newest_python(a.python_ftp, installers),
             "Git for Windows": newest_git(a.git_latest),
             "uv": newest_uv(a.uv_latest),
         }
-        found = check(readme, newest)
+        found = check(pages, newest)
     except Refuse as e:
         print(f"check-prerequisite-versions: REFUSED, not checked: {e}. No answer is never a pass.", file=sys.stderr)
         return 2

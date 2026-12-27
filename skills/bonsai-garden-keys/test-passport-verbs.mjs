@@ -5,7 +5,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-11-09
-// updated: 2026-12-19
+// updated: 2026-12-27
 // ---
 //
 // test-passport-verbs.mjs — lib/passport-verbs.mjs and the `passport` verbs of bin/keys.mjs. Every pot here is scratch, every key a THROWAWAY derived from a random master salt made for this run.
@@ -43,6 +43,12 @@
 //   PV40  a closed origin signs a kept kin's certificate half through its gate, not stopped by the closed list first, no custody read; the sponsor first is
 //         refused before any custody or gate is asked
 //   PV41  a closed kept home that is not the origin is stopped at the certificate by readMaster's closed check: no gate, no custody read, nothing written
+//   PV44  seal-staged on a kept origin key: a public key in the home pot that is not the registry's is refused before the gate is asked anything
+//   PV45  ... a gate whose fingerprint is not the registry's is refused before it is asked to sign
+//   PV46  ... a signature by another key, one over other bytes, or an answer that is no signature: refused, no seal on disk
+//   PV47  ... a file that changes while the gate is asked, before or during the signature: refused, no seal on disk
+//   PV48  ... no usable signing salt in the origin's keyring: refused before the gate is asked anything
+//   PV49  this file's own --only: a name that matches no row is refused, never `0 of 0 rows pass` and exit 0
 //   PV42  only with PV_REAL_GATE (a test build of the gate): the kept kin's certificate half through the real binary, end to end
 //   PV38  a write that would drop a held item or a signature on one is refused by name; the merge adds each carried item once and a missing signature by role
 //   PV39  the origin signs through a keyring kept apart from its bodies (--keyring-root): the yes, the exit's two halves and the entry's kin half, each checked under the key on file; a gate of another key writes nothing (Mori-shin: crossings that name --keyring-root wait on this row)
@@ -1674,6 +1680,181 @@ t('PV40-a-closed-origin-signs-the-kept-kins-certificate-half-through-its-gate', 
   return [bad.length === 0, bad.join(' | ') || "a closed origin: the kept kin's certificate half is signed by its gate (statement, role kin), the closed list does not stop it first, no custody is read"];
 }));
 
+// ── seal-staged on a kept origin key (an arrival, 23 Dec 2026): the origin's gate signs a seal through `sign`, no `--garden` and no `built-for:`
+// line asked of it; a planted gate is refused before it signs; the `built-for:` check of a planted garden's own route is untouched ──
+// `item`, when given, is what the stand-in's `item` verb prints; by default the real gate's three lines for the origin's legacy item
+// (runtime signing-gate/bonsai-gate.swift: keychainService and keychainAccount with no --garden), so the match is held to what the real gate says
+// `says`, `signs` and `during` make it answer wrongly, one thing at a time: another fingerprint; a signature by another salt's key ('salt'), over other
+// bytes ('bytes') or none at all ('words'); and a file written while one verb is being asked ({ verb, file, text })
+function originSealGate(o, { plantedFor = null, item = null, says = null, signs = null, during = null } = {}) {
+  const dir = path.join(o.dir, `sgate${++GN}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const bin = path.join(dir, 'bonsai-gate');
+  const log = path.join(dir, 'calls.log');
+  fs.writeFileSync(path.join(dir, 'master'), o.hex, { mode: 0o600 });
+  const derive = pathToFileURL(path.join(SKILLS, 'bonsai-garden-sign', 'lib', 'derive-key.mjs')).href;
+  fs.writeFileSync(bin, `#!${process.execPath}
+// A STAND-IN GATE (test-passport-verbs.mjs, PV43), never a real one: persons, item, fingerprint and sign, as an origin's or a planted garden's
+const fs = require('node:fs');
+(async () => {
+  const a = process.argv.slice(2);
+  const input = fs.readFileSync(0);
+  fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ a }) + '\\n');
+  const D = await import(${JSON.stringify(derive)});
+  const planted = ${JSON.stringify(plantedFor)};
+  const opt = (n) => (a.includes(n) ? a[a.indexOf(n) + 1] : undefined);
+  if (a[0] === 'persons') { console.log('injected: true'); if (planted) console.log('built-for: ' + planted); return; }
+  if (a[0] === 'item') { console.log(${JSON.stringify(item)} ?? (planted ? 'service: bon-sai.garden\\naccount: ' + planted + '/master-salt\\ngarden:  ' + planted : 'service: Bonsai Garden Master Salt\\naccount: bonsai-master-salt\\ngarden:  origin (the legacy item, until the origin garden is re-provisioned)')); return; }
+  if (planted && opt('--garden') !== planted) { process.stderr.write('bonsai-gate: this gate is built for garden ' + planted + ' alone; not reading\\n'); process.exit(4); }
+  const master = fs.readFileSync(${JSON.stringify(path.join(dir, 'master'))}, 'utf8');
+  const salt = opt('--signing-salt');
+  const during = ${JSON.stringify(during)};
+  if (during && a[0] === during.verb) fs.writeFileSync(during.file, during.text);
+  if (a[0] === 'fingerprint' && ${JSON.stringify(says)}) { console.log(${JSON.stringify(says)}); return; }
+  const signs = ${JSON.stringify(signs)};
+  if (a[0] === 'sign' && signs) { console.log(signs.words ?? D.signData(master, signs.salt ?? salt, signs.bytes ? Buffer.concat([input, Buffer.from('x')]) : input).toString('base64')); return; }
+  if (a[0] === 'fingerprint') { console.log(require('node:crypto').createHash('sha256').update(Buffer.from(D.derivePublicKey(master, salt).publicKeyHex, 'hex')).digest('hex').slice(0, 32)); return; }
+  if (a[0] === 'sign') { if (!input.subarray(0, 15).equals(Buffer.from('bonsai-seal-v2\\n'))) process.exit(2); console.log(D.signData(master, salt, input).toString('base64')); return; }
+  process.exit(2);
+})();
+`, { mode: 0o755 });
+  const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  return { bin, calls };
+}
+
+/** A host with one staged note of kin-a's, whose kept key is the origin's: what seal-staged is asked to seal, and where the seal would land. */
+async function originNote() {
+  const { o, x } = await originArrived();
+  const k = keyOfO(o, 'kin-a');
+  G.writeKey(x.dir, 'kin-a', k.raw, k.fingerprint);
+  const regf = path.join(x.dir, 'agents', 'registry.json');
+  const reg = G.readJson(regf);
+  reg.agents.find((a) => a.slug === 'kin-a')['carried-from'] = { fingerprint: k.fingerprint, exit: 'e'.repeat(64), residence: 'both' };
+  G.writeJson(regf, reg);
+  const git = (...a) => spawnSync('git', ['-C', x.dir, ...a], { encoding: 'utf8' });
+  if (!fs.existsSync(path.join(x.dir, '.git'))) git('init', '-q');
+  const rel = 'home/kin-a/working/note.md';
+  fs.mkdirSync(path.join(x.dir, 'home', 'kin-a', 'working'), { recursive: true });
+  fs.writeFileSync(path.join(x.dir, rel), `---\nid: ${UL.newUlid()}\ntitle: a note\n---\n\nkin-a's own.\n`);
+  git('add', '--', rel);
+  const sidecar = path.join(x.dir, 'home', 'kin-a', 'working', '.note.md.bonsaisig');
+  const args = ['seal-staged', '--pot', x.dir, '--as', 'kin-a', '--home-pot', o.pot, '--origin-root', o.tree, '--', rel];
+  return { o, x, k, file: path.join(x.dir, rel), sidecar, args };
+}
+/** One refusal of that route: run it with this gate, and say what is wrong unless it is refused in these words, no seal is on disk, and the gate was asked no verb of `never`. */
+function refusedNote(n, gate, what, words, never) {
+  const r = entryO(n.o, gate).run(n.args, { top: true });
+  const out = `${r.stdout}${r.stderr}`;
+  const asked = gate.calls().map((c) => c.a[0]);
+  const wrong = [];
+  if (r.status === 0 || !words.test(out)) wrong.push(`exit ${r.status}, ${out.slice(0, 300)}`);
+  if (fs.existsSync(n.sidecar)) wrong.push('a seal is on disk');
+  if (asked.some((v) => never === 'any' || never.includes(v))) wrong.push(`the gate was asked ${asked}`);
+  return wrong.length ? [`${what}: ${wrong.join('; ')}`] : [];
+}
+
+t('PV43-seal-staged-on-a-kept-origin-key-signs-through-the-origins-gate', needO(async () => {
+  const bad = [];
+  const { o, k, sidecar, args } = await originNote();
+  // a planted gate handed for the origin: refused before it signs, nothing written
+  const pg = originSealGate(o, { plantedFor: '01M6XP2MNH3E81MH66VNNWG67T' });
+  const r0 = entryO(o, pg).run(args, { top: true });
+  if (r0.status === 0 || !/planted garden's/.test(`${r0.stdout}${r0.stderr}`) || fs.existsSync(sidecar) || pg.calls().some((c) => c.a[0] === 'sign'))
+    bad.push(`a planted gate for the origin: ${r0.status} ${(r0.stdout + r0.stderr).slice(0, 300)}`);
+  // an item that is not the origin's, read whole (Mori-shin's read, 24 Dec): each refused before any key is asked, nothing written
+  for (const [why, item] of [
+    ['origin-x', 'service: Bonsai Garden Master Salt\naccount: bonsai-master-salt\ngarden:  origin-x'],
+    ['another account', 'service: Bonsai Garden Master Salt\naccount: bonsai-master-salt-2\ngarden:  origin (the legacy item)'],
+    ['another service', 'service: bon-sai.garden\naccount: bonsai-master-salt\ngarden:  origin (the legacy item)'],
+    ['the garden word alone, no names', 'garden:  origin (the legacy item)'],
+    ['two account lines', 'service: Bonsai Garden Master Salt\naccount: bonsai-master-salt\naccount: other\ngarden:  origin'],
+  ]) {
+    const ig = originSealGate(o, { item });
+    const ri = entryO(o, ig).run(args, { top: true });
+    if (ri.status === 0 || !/does not read the origin's item/.test(`${ri.stdout}${ri.stderr}`) || fs.existsSync(sidecar) || ig.calls().some((c) => c.a[0] === 'fingerprint' || c.a[0] === 'sign'))
+      bad.push(`an item that is not the origin's (${why}): ${ri.status} ${(ri.stdout + ri.stderr).slice(0, 300)}`);
+  }
+  // the origin's gate: sealed through `sign`, never with --garden, and the seal verifies under kin-a's key
+  const og = originSealGate(o);
+  const E = entryO(o, og);
+  const r = E.run(args, { top: true });
+  const out = `${r.stdout}${r.stderr}`;
+  const calls = og.calls();
+  if (r.status !== 0 || !fs.existsSync(sidecar)) bad.push(`seal-staged through the origin's gate: ${r.status} ${out.slice(0, 400)}`);
+  if (calls.some((c) => c.a.includes('--garden'))) bad.push(`the origin's gate was asked with --garden: ${JSON.stringify(calls.map((c) => c.a))}`);
+  if (!calls.some((c) => c.a[0] === 'sign') || calls.some((c) => c.a[0] === 'statement')) bad.push(`the gate was asked ${JSON.stringify(calls.map((c) => c.a[0]))}`);
+  if (E.custodyReads().length) bad.push(`custody was read: ${E.custodyReads()}`);
+  if (fs.existsSync(sidecar)) {
+    const sc = G.readJson(sidecar);
+    if (sc.signer !== 'kin-a' || sc.fingerprint !== k.fingerprint) bad.push(`the seal names ${sc.signer} ${sc.fingerprint}`);
+  }
+  return [bad.length === 0, bad.join(' | ') || "a kept origin key seals at the host through the origin's gate (sign, no --garden, no custody read); a planted gate handed for the origin is refused before it signs, nothing written"];
+}));
+
+t('PV44-a-public-key-on-file-that-is-not-the-registrys-is-refused-before-the-gate-is-asked', needO(async () => {
+  const n = await originNote();
+  const other = keyOfO(n.o, GARDENER_O);
+  G.writeKey(n.o.pot, 'kin-a', other.raw, other.fingerprint);
+  const bad = refusedNote(n, originSealGate(n.o), "the home pot holds another key as kin-a's", /public key in the home pot is not the one the registry records/, 'any');
+  return [bad.length === 0, bad.join(' | ') || "a public key in the home pot that is not the registry's is refused by name, the gate asked nothing, no seal on disk"];
+}));
+
+t('PV45-a-gate-with-another-fingerprint-is-refused-before-it-signs', needO(async () => {
+  const n = await originNote();
+  const bad = refusedNote(n, originSealGate(n.o, { says: keyOfO(n.o, GARDENER_O).fingerprint }), "a gate that answers with another key's fingerprint", /from the origin's gate is not the fingerprint the registry records/, ['sign']);
+  return [bad.length === 0, bad.join(' | ') || "a gate whose fingerprint is not the registry's is refused by name before it is asked to sign, no seal on disk"];
+}));
+
+t('PV46-a-signature-that-does-not-verify-leaves-no-seal', needO(async () => {
+  const bad = [];
+  const n = await originNote();
+  for (const [what, signs] of [
+    ["a signature by another kin's key", { salt: n.o.salts[GARDENER_O] }],
+    ['a signature over other bytes', { bytes: true }],
+    ['an answer that is no signature', { words: 'signed' }],
+  ])
+    bad.push(...refusedNote(n, originSealGate(n.o, { signs }), what, /signature for kin-a does not verify under the key the registry records/, []));
+  return [bad.length === 0, bad.join(' | ') || "a signature by another key, one over other bytes, and an answer that is no signature are each refused by name, no seal on disk"];
+}));
+
+t('PV47-a-file-that-changes-while-the-gate-is-asked-leaves-no-seal', needO(async () => {
+  const bad = [];
+  for (const [what, verb, never] of [
+    ['changed before the signature is asked', 'fingerprint', ['sign']],
+    ['changed while the signature is asked', 'sign', []],
+  ]) {
+    const n = await originNote();
+    const text = `${fs.readFileSync(n.file, 'utf8')}another line, never staged\n`;
+    bad.push(...refusedNote(n, originSealGate(n.o, { during: { verb, file: n.file, text } }), what, /changed since/, never));
+  }
+  return [bad.length === 0, bad.join(' | ') || 'a file that changes after it was staged is refused by name, whether before the signature is asked (then it is not asked) or while it is; no seal on disk'];
+}));
+
+t('PV48-no-usable-signing-salt-in-the-origins-keyring-is-refused-before-the-gate-is-asked', needO(async () => {
+  const bad = [];
+  for (const [what, edit] of [
+    ['no signing salt', (row) => delete row.signing_salt],
+    ['a signing salt that is not one line', (row) => (row.signing_salt = 'kin-a-sign#7\nx')],
+  ]) {
+    const n = await originNote();
+    const ringFile = path.join(n.o.tree, 'tools', 'keyring', 'locked-salts.json');
+    const ring = G.readJson(ringFile);
+    edit(ring.agents['kin-a']);
+    G.writeJson(ringFile, ring);
+    bad.push(...refusedNote(n, originSealGate(n.o), what, /holds no signing salt for kin-a/, 'any'));
+  }
+  return [bad.length === 0, bad.join(' | ') || "a keyring with no signing salt for the kin, or one that is not one line, is refused by name, the gate asked nothing, no seal on disk"];
+}));
+
+t('PV49-only-refuses-a-name-that-matches-no-row', async () => {
+  const bad = [];
+  for (const names of ['nothing', 'PV45,nothing']) {
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--only', names], { encoding: 'utf8', timeout: 60000 });
+    if (r.status !== 2 || !/--only nothing matches no row/.test(r.stderr) || /rows pass/.test(r.stdout)) bad.push(`--only ${names}: ${r.status} ${(r.stderr || r.stdout).slice(0, 200)}`);
+  }
+  return [bad.length === 0, bad.join(' | ') || '--only with a name that matches no row exits 2 and names it, also beside one that does; no row is run'];
+});
+
 // ── the counterpart (the security ruling of 22 Dec 2026): a closed kept home that is NOT the origin has no gate route; readMaster's own closed check stops it, nothing asked ──
 t('PV41-a-closed-home-that-is-not-the-origin-is-stopped-at-the-certificate-nothing-asked', needO(async () => {
   const bad = [];
@@ -1929,6 +2110,12 @@ t('PV39-the-origin-signs-through-a-keyring-kept-apart-from-its-bodies', needO(as
   return [bad.length === 0, bad.join(' | ') || "with the bodies in --origin-root and the keyring in --keyring-root: the yes, both halves of the exit and the kin's half of the entry are signed by the gate with the salts the keyring home holds; each verifies under the key on file; a gate signing with another key is refused and nothing in the pot, the trees or the host is written; nothing lands in the keyring home; no custody read"];
 }));
 
+for (const o of only ?? []) {
+  if (rows.some((r) => r.name.startsWith(`${o}-`))) continue;
+  console.error(`--only ${o} matches no row (a row is named by its number, as PV43); nothing was run`);
+  fs.rmSync(SCRATCH, { recursive: true, force: true });
+  process.exit(2);
+}
 let failed = 0;
 let ran = 0;
 for (const r of rows) {

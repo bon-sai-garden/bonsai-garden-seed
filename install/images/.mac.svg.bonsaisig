@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MAVP33MTSHP7A50WBEVV9T5Z",
+  "signer": "tasai",
+  "role": "owner",
+  "fingerprint": "008016198a47d99e0eda6b533a56cde3",
+  "timestamp": "2026-12-27T12:02:33Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "install/images/mac.svg",
+  "file-hash": "ca20d0a89fc63a700e0e6fdec94e81b0e5b998a39c19dd8937a00112a3e895e6c4a6df12ccf2e8ffba62be9c05f2894e9bd005914212864af5723dd19662b42e",
+  "signature": "evdCqHyHM73ODlMbtMUB4i9CY+5RVVvBXTFRjIDSpzLNmYXDVPEgget93o3N0ZV/X2S8nZBSQV9V9LWfJ/H/Cw=="
+}

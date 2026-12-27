@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-10-23
-# updated: 2026-10-25
+# updated: 2026-12-27
 # ---
 """test-check-prerequisite-versions.py — tools/check-prerequisite-versions.py (2026-10-23), offline.
 
@@ -123,6 +123,106 @@ CASES = []
 def case(fn):
     CASES.append(fn)
     return fn
+
+
+def run_tree(guides: dict, rev: bool = False, front: str = "# Seed\n") -> tuple[int, str]:
+    """A tree with README.md and install/<name>/README.md (2026-12-27), read on disk or as a commit holds it."""
+    with tempfile.TemporaryDirectory() as t:
+        root = Path(t)
+        (root / "README.md").write_text(front, encoding="utf-8")
+        (root / "install").mkdir()
+        for name, text in guides.items():
+            (root / "install" / name).mkdir()
+            (root / "install" / name / "README.md").write_text(text, encoding="utf-8")
+        args = ["--root", str(root)]
+        if rev:
+            git = ["git", "-C", t, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "core.hooksPath=/dev/null"]
+            for c in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "t"]):
+                subprocess.run([*git, *c], check=True, capture_output=True)
+            for name in guides:  # the commit is what is read: the working tree is emptied
+                (root / "install" / name / "README.md").write_text("", encoding="utf-8")
+            args += ["--rev", "HEAD"]
+        r = subprocess.run(
+            [sys.executable, str(GATE), *args, "--node-index", f"{BASE}/node/index.json"]
+            + ["--python-ftp", f"{BASE}/py/", "--git-latest", f"{BASE}/git/latest", "--uv-latest", f"{BASE}/uv/latest"],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        return r.returncode, r.stdout + r.stderr
+
+
+def three(**changed) -> dict:
+    g = {"mac": readme(), "windows": readme(), "linux": readme()}
+    g.update(changed)
+    WORLD.clear(), WORLD.update(world())
+    for text in g.values():
+        links_for(text)
+    return {k: v for k, v in g.items() if v}
+
+
+@case
+def the_three_guides_are_read_on_disk_and_at_a_commit():
+    a, out_a = run_tree(three())
+    b, out_b = run_tree(three(), rev=True)
+    return a == 0 and b == 0 and "3 install guides" in out_a and "3 install guides" in out_b, out_a + out_b
+
+
+@case
+def an_old_version_in_one_guide_fails_and_names_that_guide():
+    a, out_a = run_tree(three(linux=readme(node="24.9.0")))
+    b, out_b = run_tree(three(windows=readme(uv="0.13.4")), rev=True)
+    return (
+        a == 1 and "Node.js: install/linux/README.md line" in out_a and b == 1 and "uv: install/windows/README.md line" in out_b,
+        out_a + out_b,
+    )
+
+
+@case
+def a_guide_that_lost_its_download_lines_fails_while_the_others_still_have_them():
+    rc, out = run_tree(three(linux="# Install on Linux\n"))
+    return rc == 1 and all(f"{p}: install/linux/README.md has no curl line" in out for p in ("Node.js", "uv", "Claude Code")), out
+
+
+@case
+def a_mac_or_windows_guide_that_lost_python_or_git_fails_while_another_guide_has_it():
+    py = "".join(ln for ln in readme().splitlines(True) if "python.org" not in ln)
+    git = "".join(ln for ln in readme().splitlines(True) if "git-for-windows" not in ln)
+    a, out_a = run_tree(three(mac=py))
+    b, out_b = run_tree(three(windows=git), rev=True)
+    c, out_c = run_tree(three(linux="".join(ln for ln in py.splitlines(True) if "git-for-windows" not in ln)))
+    return (
+        a == 1 and "Python: install/mac/README.md has no curl line" in out_a
+        and b == 1 and "Git for Windows: install/windows/README.md has no curl line" in out_b and c == 0,
+        out_a + out_b + out_c,
+    )
+
+
+@case
+def an_install_line_naming_a_file_no_curl_line_of_that_page_fetches_fails():
+    a, out_a = run_tree(three(mac=readme(extra="open node-v24.9.0.pkg\n")))
+    b, out_b = run_tree(three(windows=readme(extra="start Git-2.55.0-64-bit.exe\n")), rev=True)
+    c, out_c = run_tree(three(mac=readme(extra="open node-v26.12.1.pkg\ntar -xzf node-v26.12.1*.pkg\n")))
+    return (
+        a == 1 and "installer node-v24.9.0.pkg: install/mac/README.md line" in out_a
+        and b == 1 and "installer Git-2.55.0-64-bit.exe: install/windows/README.md line" in out_b and c == 0,
+        out_a + out_b + out_c,
+    )
+
+
+@case
+def a_missing_guide_refuses():
+    a, out_a = run_tree(three(windows=""))
+    b, out_b = run_tree(three(windows=""), rev=True)
+    return a == 2 and b == 2 and "install/windows/README.md" in out_a and "install/windows/README.md" in out_b, out_a + out_b
+
+
+@case
+def a_dead_link_in_a_guide_fails():
+    g = three(mac=readme(extra=f"[gone]({BASE}/gone)\n"))
+    WORLD.pop("/gone", None)
+    rc, out = run_tree(g)
+    return rc == 1 and "/gone: HTTP 404" in out, out
 
 
 @case
@@ -392,8 +492,19 @@ def mutants() -> list[tuple[str, bool, str]]:
          a_source_only_newest_release_is_not_yet_installable_and_the_one_before_it_is_the_newest),
         ("M2 the first installer only", "for t in installers if", "for t in installers[:1] if",
          a_newest_release_with_one_platforms_installer_only_is_not_yet_installable),
-        ("M3 the installers taken from no README", "    installers = python_installers(readme)\n",
-         "    installers = []\n", a_newest_release_with_one_platforms_installer_only_is_not_yet_installable),
+        ("M3 the installers taken from no page", '        installers = python_installers("\\n".join(text for _n, text in pages))\n',
+         "        installers = []\n", a_newest_release_with_one_platforms_installer_only_is_not_yet_installable),
+        ("M4 a guide not held to its own download lines", "    for guide in (n for n, _t in pages if n in GUIDES):\n",
+         "    for guide in ():\n", a_guide_that_lost_its_download_lines_fails_while_the_others_still_have_them),
+        ("M5 only the guides that are there are read", 'names = ["README.md", *GUIDES, *sorted(n for n in found if n.endswith("/README.md") and n not in GUIDES)]',
+         'names = ["README.md", *sorted(n for n in found if n.endswith("/README.md"))]', a_missing_guide_refuses),
+        ("M6 the guides not read at all", "for n in names]\n", 'for n in names if n == "README.md"]\n',
+         an_old_version_in_one_guide_fails_and_names_that_guide),
+        ("M7 every guide held to the same three programs", "for prog in EACH_GUIDE[guide]:",
+         'for prog in EACH_GUIDE["install/linux/README.md"]:',
+         a_mac_or_windows_guide_that_lost_python_or_git_fails_while_another_guide_has_it),
+        ("M8 install lines not held to the download lines", "if not any(fnmatch.fnmatchcase(got, f) for got in fetched):",
+         "if False:", an_install_line_naming_a_file_no_curl_line_of_that_page_fetches_fails),
     ):
         if src.count(anchor) != 1:
             out.append((name, False, f"the anchor is not in the gate once: {anchor!r}"))

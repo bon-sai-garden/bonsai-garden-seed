@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MAVP34A45VT1TFGB3TV9JY3H",
+  "signer": "tasai",
+  "role": "owner",
+  "fingerprint": "008016198a47d99e0eda6b533a56cde3",
+  "timestamp": "2026-12-27T12:02:34Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "install/images/linux.svg",
+  "file-hash": "b99c5d80ae2d0147acf145fb3d9319397bf699b4148ed2912f73d70a9d36542b05bb8c4d150e5265a99fb4676423bc5725f8c27e4cf67c584569ce8bec9b7eed",
+  "signature": "GKPZire8XN74+0AyuO6O5EeFQXLC/0HohsNAEv0yItUUxB/5c2gagBD9c4UdH/iZg25Q978G9jyc7fOIPs4oCA=="
+}

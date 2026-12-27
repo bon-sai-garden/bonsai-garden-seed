@@ -70,6 +70,7 @@
       ],
       "why": "scripts/fixtures/ holds the suites' test data (Project Wycheproof's Ed25519 vectors, 2026-10-29): development material, read by test_text_only.py only"
     },
+    "core:skills/bonsai-garden-greeting",
     "core:skills/bonsai-garden-mark",
     {
       "skill": "core:skills/bonsai-garden-keys",

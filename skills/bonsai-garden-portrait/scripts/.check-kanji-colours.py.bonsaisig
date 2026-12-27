@@ -1,12 +1,12 @@
 {
   "format": "bonsaisig/2",
-  "id": "01M51QPA4G2C1H9ATBXN2ZQWHC",
-  "signer": "tasai",
+  "id": "01MAJHSVAE0YCMGKSNV3HYZ5H5",
+  "signer": "baisai",
   "role": "owner",
-  "fingerprint": "008016198a47d99e0eda6b533a56cde3",
-  "timestamp": "2026-10-16T11:51:08Z",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-27T16:52:21Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-portrait/scripts/check-kanji-colours.py",
-  "file-hash": "1d6e7be85deeac6ed35fdce0890b2004573390352a2431581287fed30350e4de76ff0510f453d50650d04732a4377c21a3b52c281506ef07a2a7836c6bdbfc74",
-  "signature": "vpHFBsS2hVWUEUleZqbwdH5gB21QeUkncJ6vB1Y3A7W+mQPY9ihXNiO8aNto2BboHxxN8zq65J+ekUK8xXRsDg=="
+  "file-hash": "b9857a908628ea93369826401d4c86793d831bdb998fe1f2c75a9fee133207c188af29b6ecfca273c4292eb240a0d5b66c228b049f4a9da7c9e5c2674a4c56a3",
+  "signature": "J3HOk27RtjNG6Tb7Nawvro24OWw0n8x9FObwM7GmU0VedhKO/dKE3xFQZrmlV9E786nhcCE6G71G8oPw21MQAg=="
 }

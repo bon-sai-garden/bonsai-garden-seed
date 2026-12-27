@@ -5,7 +5,7 @@ description: >
   private key ever touching disk. HKDF-SHA256 (info "ed25519-agent-key") → Ed25519, with OS-native custody
   (macOS Keychain, Linux Secret Service, Windows DPAPI) behind one interface.
   The signing half of the garden's identity layer — mechanism only, no roster.
-version: 1.5.6
+version: 1.5.7
 ---
 > **Integrity first.** Before you read or run anything else in this package, run `node scripts/integrity/verify-manifest.mjs` from this skill's base directory. It checks every file against the sealed `MANIFEST.json` and asks the published keys at bon-sai.garden whose seal that is. Anything but `ok` (no `node`, no verifier, no key, no answer, a mismatch) means stop: use nothing here, and tell the gardener exactly what it said. A tampered file is not executed.
 
@@ -58,7 +58,7 @@ node bin/sign.mjs verify-sidecar --file <any-file>  [--keys published|garden]
 node bin/sign.mjs verify-sidecar --file <any-file>  --keys pot --pot <dir> [--expect-fp <fp32> | --pins <file>]
 ```
 
-**Whose keys a verdict trusts** (`references/trust-anchor.md`). By default, the published keys: the seal goes to `https://bon-sai.garden/verify`, and the answer is believed only when the workshop verifier key has signed it. If the site cannot be reached, the verdict is `keys-unreachable`, which is a FAIL. There is no offline pass and no fallback. `--keys garden` reads the signer's key from a garden checkout instead. It is for host tooling that holds the source the site is built from, and it has to be named.
+**Whose keys a verdict trusts** (`references/trust-anchor.md`). By default, the published keys: the seal goes to `https://bon-sai.garden/verify`, and the answer is believed only when the workshop verifier key has signed it. If the site cannot be reached, the verdict is `keys-unreachable`, which is a FAIL. There is no offline pass and no fallback. A slow, broken or garbled answer is asked for again, three attempts in all within 30 seconds; a definitive refusal is never asked twice (`RETRY` in `lib/published-keys.mjs`). `--keys garden` reads the signer's key from a garden checkout instead. It is for host tooling that holds the source the site is built from, and it has to be named.
 
 **The call home's receipt, and one question about one root** (`lib/published-keys.mjs`, used by `bonsai-garden-keys`). `adjudicateReceipt` believes a receipt only when it is in the expected format, `ok: true`, signed under the pinned verifier key and for the envelope that was sent; a check given no format, or no envelope to check against (a 64-hex hash, a 32-hex root, a `sequence` that is a count when one is named), believes nothing (`receipt-unchecked`). `lookupFingerprint` posts a fingerprint and nothing else, and only a 32-lowercase-hex one (`bad-fingerprint` otherwise, nothing posted); it believes a relayed or lapsed answer only when the same key has signed it and it echoes the fingerprint asked. An answer that carries `until`, `expires` or `created`, any key of `relayed` beyond `root`, `namespace`, `custody`, `lab-preview` and `holder` (the garden's ULID, `garden`, is not one of them: it is the planting day), a day or an epoch by shape (the verifier's issue time and the asker's echo aside), or a `lapsed` that is not `true`, is the miss; so is one whose `relayed.holder` is absent, not a string or none of the three words `HOLDERS` holds (`gardener`, `shin`, `garden`: what the garden lists the key as, its own word and unchecked, never guessed), one with a `kind` beside `relayed` (the origin's frames are for its own kin), one with a `holder` outside `relayed`, and a lapsed one that carries `relayed`; a stray key is drawn as the miss and never dropped, so that a build which put one back fails where it is used; `HOLDERS` and `keyHolders(body)`, the one function that reads which slot of an accepted body a key is in, are core's and are emitted with the reader (`lib/attestation-reader.mjs`), so the origin's store and this reader type the set once; `ok: true` beside `lapsed: true` is malformed. The call home's address, `PUBLISHED_ATTEST_URL`, sits beside the verify address and is moved by no flag, file or variable; `lookupFingerprint` takes its address as an argument with the pinned constant as its default, the one seam a later reading elsewhere needs.
 
@@ -84,10 +84,11 @@ Three things a reimplementation gets wrong, all of which these tests exist to ca
 
 ```
 node     test-document-format.mjs           14 unit checks
-node     test-published-negative.mjs        14 checks on the published path; --live also asks the site
+node     test-published-negative.mjs        39 checks on the published path; --live also asks the site
+node     test-published-retry.mjs           29 checks: the transient is retried, a definitive answer never
 ```
 
-Four more run only where the Python signer sits beside this one: 28 function-level checks and 18 round trips against it, the corpus harness (143 real `.bonsaisig` files, both tools, same verdict), and 34 negative checks, every one of them a guard failing.
+Four more run only where the Python signer sits beside this one: 28 function-level checks and 18 round trips against it, the corpus harness (143 real `.bonsaisig` files, both tools, same verdict), and 85 negative checks, on keys made for the run.
 
 The corpus harness is the one to believe. Fixtures are written by the same hand that writes the port, so they agree with its misunderstandings; the 143 sidecars in the origin garden's repository do not. Nine of them carry genuinely stale seals nobody planted, and the port has to flag exactly those nine — passing 134 and disagreeing on the nine that matter is a failure, not a near miss.
 
@@ -97,7 +98,7 @@ The corpus harness is the one to believe. Fixtures are written by the same hand 
 
 Before 2026-09-15 it signed them anyway: it hashed the whole file, the stale seal included, and returned an envelope with exit 0. Zensai hit it on his own `about-me.md` at the gardener's instruction and nothing said the document had not been sealed. That is the detached-only signer rule.
 
-The guard is narrow. Plain markdown still signs; only a *sealed* document is refused. `lib/document-format.mjs` ports `tools/core/frontmatter.py`'s boundary rather than re-deriving it — and ports its *accessor semantics* too, verified 10/10 against the Python on the awkward inputs. Regression test: `node test-document-format.mjs` (12 assertions, the first four on the refusal).
+The guard is narrow. Plain markdown still signs; only a *sealed* document is refused. `lib/document-format.mjs` ports `tools/core/frontmatter.py`'s boundary rather than re-deriving it — and ports its *accessor semantics* too, verified 10/10 against the Python on the awkward inputs. Regression test: `node test-document-format.mjs` (14 checks, the first four on the refusal).
 
 ## Open
 

@@ -4,8 +4,8 @@ title: Routines — Bonsai Session Sequences
 type: routines
 tended-by: bonsai
 created: 2026-09-02
-updated: 2026-10-23
-version: 0.4.0
+updated: 2026-12-27
+version: 0.4.1
 status: active
 ---
 
@@ -86,9 +86,9 @@ Run at first wake: the first conversation with a gardener who has no memory of m
 
 The commands and their values are in SKILL.md's *Greeting*. Take the first rung that works; below the first, say why in one plain line:
 
-1. **The widget**: `scripts/greeting/bonsai-garden-portrait/scripts/fill-greeting.py --garden .` from this skill's base directory, its fragment shown through `show_widget`. My face is a link from a pinned faces file, never base64; where there is none, my seal stands in the circle.
+1. **The widget**: `scripts/greeting/bonsai-garden-greeting/scripts/fill-greeting.py --garden .` from this skill's base directory, its fragment shown through `show_widget`. My face is a link from a pinned faces file, never base64; where there is none, my seal stands in the circle.
 2. **The text card**: no inline widget tool, a fill that refuses (exit 2), or a widget that does not render. `text-card.py --plain`, its output in a fenced code block.
-3. **The plain card**: no `python3`, or nothing can run here. `assets/portrait-card.txt` as it is, in a fenced code block; it needs no program. The one line names the fix: Python, under "Before you begin" in the seed's README.
+3. **The plain card**: no `python3`, or nothing can run here. `assets/portrait-card.txt` as it is, in a fenced code block; it needs no program. The one line names the fix: Python, in the guide for your computer under "Install" in the seed's README.
 4. **Then the introduction, always**: Routine 2. The card is the form; the introduction is never optional.
 
 A check that stopped me draws no card at all: the stop reply in SKILL.md is the whole first reply. The scripts and the registry row they read travel in this package (`scripts/greeting/`, `identity/registry-entry.json`); nothing is fetched but my face.

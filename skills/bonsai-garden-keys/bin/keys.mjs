@@ -5,7 +5,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-06
-// updated: 2026-12-22
+// updated: 2026-12-27
 // ---
 //
 // keys.mjs — spec-gardeners-keys.md §2: detect, id, mint, recover, namespace, identity, derive,
@@ -2128,8 +2128,12 @@ async function keptSealer(ctx, homeDir, slug, entry) {
     throw refuse(`--home-pot ${home} is garden ${hg['root-fingerprint'] ?? hg.garden}, not the one ${slug} came from (${cf.root}); nothing written`);
   const hctx = { ...ctx, pot: home, f: { ...ctx.f, pot: home } };
   const origin = PV.originHomeOf(home, hg, ctx.f);
-  if (origin || ctx.closed(hg.garden)) {
-    const s = origin ? PV.originSigningSalt(origin, slug) : readLocks(home).agents[slug]?.signing_salt;
+  if (origin) {
+    const s = PV.originSigningSalt(origin, slug); // refuses by itself when the keyring holds none (PV48)
+    return originGateSealer(hctx, slug, s, entry);
+  }
+  if (ctx.closed(hg.garden)) {
+    const s = readLocks(home).agents[slug]?.signing_salt;
     if (!s) throw refuse(`${slug} has no signing salt in the home pot; nothing written`);
     return gateSealer(hctx, hg, slug, s, entry);
   }
@@ -2159,8 +2163,62 @@ function gateSealer(ctx, g, slug, salt, entry) {
   const fp = ask(['fingerprint', '--signing-salt', salt, '--garden', g.garden]);
   if (fp !== entry.fingerprint)
     throw halt(`${slug}'s key from the gate is not the fingerprint the registry records; stopping, nothing sealed`);
-  // `bytes` and `hold` are seal-staged's: what the seal must cover, and the check that it is still what is staged, made before
-  // the gate is asked and again when it returns (the time passes at the prompt)
+  return sealerOver(slug, entry, on, (payload) => ask(['sign', '--signing-salt', salt, '--garden', g.garden], payload, 'this file is not sealed'));
+}
+
+/**
+ * The sealer for a kept key whose home is the origin (an arrival, 23 Dec 2026: seal-staged halted at the origin's gate, which is built for no
+ * planted garden and so prints no `built-for:` line). The origin's gate is asked as the origin is asked everywhere: `sign` with the kin's signing salt from
+ * the origin's keyring, and no `--garden`. Its own route, not a relaxed gateSealer (Mori-shin's ruling: the `built-for:` check stays): the gate must say it
+ * is the origin's (no `built-for:` line, and its item is the origin's), the key it derives must be the registry's fingerprint, and every signature must
+ * verify under the key on file. (`statement` is no route for this: the gate refuses a seal payload there by design.)
+ *
+ * The item is matched whole (Mori-shin's read, 24 Dec): the gate's `service:` and `account:` lines must be exactly the origin's legacy item, as the gate's
+ * own source names it (runtime signing-gate/bonsai-gate.swift, keychainService and keychainAccount when no --garden is given), and its `garden:` line must
+ * be the word `origin` alone or followed by a parenthesised note (the real gate prints `origin (the legacy item, until the origin garden is
+ * re-provisioned)`); `origin-x` is not it. `item` makes no Keychain call: the gate prints the names only. The item and built-for lines only keep us from
+ * asking the wrong gate for a salt; the wall is the signature check in sealerOver.
+ *
+ * The kin's signing salt travels to the gate as an argument (`--signing-salt`), so a local process listing sees it while the gate runs. It is already
+ * stored in the keyring file in the garden, and the old route passed it the same way: nothing new is exposed.
+ */
+const ORIGIN_ITEM = { service: 'Bonsai Garden Master Salt', account: 'bonsai-master-salt' };
+function originItemSays(said) {
+  const lines = String(said).split('\n').map((l) => l.replace(/\s+$/, ''));
+  const one = (k) => {
+    const hit = lines.filter((l) => l.startsWith(`${k}:`));
+    return hit.length === 1 ? hit[0].slice(k.length + 1).trim() : null;
+  };
+  return one('service') === ORIGIN_ITEM.service && one('account') === ORIGIN_ITEM.account && /^origin(?: \([^)]*\))?$/.test(one('garden') ?? '');
+}
+function originGateSealer(ctx, slug, salt, entry) {
+  const env = gateEnv(process.env);
+  const ask = (args, stdin, tail = 'nothing sealed') => {
+    try {
+      return askGate(args, stdin, env, { bin: ctx.gateBin, caller: 'keys (bonsai-garden-keys)' });
+    } catch (e) {
+      throw halt(`${String(e.message).split('\n')[0]}; stopping, ${tail}`);
+    }
+  };
+  const on = keyOnFile(ctx.pot, slug);
+  if (!on || crypto.createHash('sha256').update(on.raw).digest('hex').slice(0, 32) !== entry.fingerprint)
+    throw halt(`${slug}'s public key in the home pot is not the one the registry records; stopping, nothing sealed`);
+  const built = ask(['persons']).split('\n').find((l) => l.startsWith('built-for:'));
+  if (built) throw halt(`the gate at ${ctx.gateBin} is a planted garden's (${built}), not the origin's; stopping, nothing sealed`);
+  if (!originItemSays(ask(['item'])))
+    throw halt(`the gate at ${ctx.gateBin} does not read the origin's item; stopping, nothing sealed`);
+  const fp = ask(['fingerprint', '--signing-salt', salt]);
+  if (fp !== entry.fingerprint)
+    throw halt(`${slug}'s key from the origin's gate is not the fingerprint the registry records; stopping, nothing sealed`);
+  return sealerOver(slug, entry, on, (payload) => ask(['sign', '--signing-salt', salt], payload, 'this file is not sealed'));
+}
+
+/**
+ * The sealer both gate routes share: `signPayload(payload)` is one question to a gate, returning its base64. What comes back must verify under the key the
+ * registry records, over exactly the payload, or nothing is written. `bytes` and `hold` are seal-staged's: what the seal must cover, and the check that it
+ * is still what is staged, made before the gate is asked and again when it returns (the time passes at the prompt).
+ */
+function sealerOver(slug, entry, on, signPayload) {
   return (file, { custody = null, role, bytes = null, hold = () => {} }) => {
     hold();
     const fields = { signer: slug, role, fingerprint: entry.fingerprint, timestamp: nowUtc() };
@@ -2169,7 +2227,7 @@ function gateSealer(ctx, g, slug, salt, entry) {
     if (bytes && obj['file-hash'] !== crypto.createHash('blake2b512').update(bytes).digest('hex'))
       throw halt(`${path.basename(file)}: changed since it was staged; stopping, this file is not sealed`);
     const payload = v2Payload(obj);
-    const signature = ask(['sign', '--signing-salt', salt, '--garden', g.garden], payload, 'this file is not sealed');
+    const signature = String(signPayload(payload)).trim();
     if (!/^[A-Za-z0-9+/]{86}==$/.test(signature) || !verifySignature(on.raw.toString('hex'), payload, signature))
       throw halt(`the gate's signature for ${slug} does not verify under the key the registry records; stopping, this file is not sealed`);
     hold();

@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-12-16
-# updated: 2026-12-23
+# updated: 2026-12-27
 # copyright: © 2026 Bonsai Garden · bon-sai.garden
 # ---
 """
@@ -930,6 +930,37 @@ def t_tampered_rules_refuse_in_cli():
     assert r.returncode == 2 and "REFUSED" in r.stderr
 
 
+def t_gate_link_to_file():
+    """A link that becomes a regular file (git's kind T) is scanned, staged and in a range. The mutant is the old filter."""
+    repo = mkrepo("linkfile")
+    (repo / "seen.txt").write_text("plain\n")
+    (repo / "note.txt").symlink_to("seen.txt")
+    sh("git", "add", "-A", cwd=repo)
+    sh("git", "commit", "-qm", "a link", cwd=repo)
+    g = fake_ghp()
+    (repo / "note.txt").unlink()
+    (repo / "note.txt").write_text(f"K = '{g}'\n")
+    sh("git", "add", "-A", cwd=repo)
+    status = sh("git", "diff", "--cached", "--name-status", cwd=repo).stdout.split()
+    assert status == ["T", "note.txt"], f"the fixture is not a type change: {status}"
+    r = sh(sys.executable, str(PLANT / "redact.py"), "scan-staged", "--repo", str(repo))
+    assert r.returncode == 1 and "note.txt" in r.stdout and g not in r.stdout + r.stderr, "scan-staged did not see a link turned into a file"
+    d = TMP / "mutant-linkfile"
+    shutil.copytree(PLANT, d, ignore=shutil.ignore_patterns("__pycache__"))
+    src = (d / "redact.py").read_text()
+    for args, anchor in ((["scan-staged"], '"--name-only", "--diff-filter=ACMRT"'), (["scan-range", "HEAD^!"], '"--no-renames", "--diff-filter=ACMRT"')):
+        if args[0] == "scan-range":
+            sh("git", "commit", "-qm", "now a file", cwd=repo)
+            r = sh(sys.executable, str(PLANT / "redact.py"), *args, "--repo", str(repo))
+            assert r.returncode == 1 and "note.txt" in r.stdout and g not in r.stdout + r.stderr, "scan-range did not see a link turned into a file"
+        assert src.count(anchor) == 1, "the source mutant's anchor moved"
+        (d / "redact.py").write_text(src.replace(anchor, anchor.replace("ACMRT", "ACMR")))
+        r = sh(sys.executable, str(d / "redact.py"), *args, "--repo", str(repo))
+        assert r.returncode == 0 and "note.txt" not in r.stdout, f"mutant: {args[0]} still sees it without T (a dead row)"
+    shutil.rmtree(repo)
+    shutil.rmtree(d)
+
+
 # ── the mutants: a layer with no failing test is dead weight ─────────────────
 
 
@@ -955,7 +986,7 @@ def unmutate(o):
 def main() -> int:
     plain = [t_A_header_in_escaped_json, t_A_cookie_userinfo_query, t_B_named_and_flags, t_C_prefixes_and_pem, t_D_command_results_and_read,
              t_F_entropy_in_command_only, t_walk_decodes_strings, t_tripwire_independent, t_idempotent_and_valid, t_tags, t_corpus_survives, t_fail_closed,
-             t_errors_carry_no_value, t_host_key_modes, t_speed, t_gate_staged_and_range, t_archives_scanned_by_member, t_fuji_evasions_masked, t_layer_d_inside_shell_wrappers, t_fuji_false_positives_stay, t_gate_fuji_evasions, t_gate_broad_vs_narrow, t_tampered_rules_refuse_in_cli,
+             t_errors_carry_no_value, t_host_key_modes, t_speed, t_gate_staged_and_range, t_archives_scanned_by_member, t_fuji_evasions_masked, t_layer_d_inside_shell_wrappers, t_fuji_false_positives_stay, t_gate_fuji_evasions, t_gate_broad_vs_narrow, t_tampered_rules_refuse_in_cli, t_gate_link_to_file,
              t_bounded_pem_tail_split_blocks, t_bounded_pem_tail_with_end_marker, t_bounded_record_budget_fails_closed, t_bounded_oversize_string_masked_whole,
              t_bounded_scan_lines_budget, t_pem_tail_separators_and_linear, t_bounded_first_pass_and_xml, t_sweep_is_incremental_and_bounded, t_led_values, t_assign_password_letters, t_led_password_markdown, t_led_matrix, t_led_normaliser_mutant, t_tripwire_reports_coverage, t_led_plain_word_explicit, t_known_misses, t_led_fuzz]
     failed = 0

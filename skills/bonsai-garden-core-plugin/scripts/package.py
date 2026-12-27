@@ -521,11 +521,11 @@ MARKER = {
 # by its own relative paths. Each file travels with its own seal; the copies are checked byte for byte against core.
 GREETING_DIR = "scripts/greeting"
 GREETING_KIT = (
-    "bonsai-garden-portrait/scripts/fill-greeting.py",
-    "bonsai-garden-portrait/scripts/text-card.py",
-    "bonsai-garden-portrait/scripts/check-kanji-colours.py",
-    "bonsai-garden-portrait/templates/greeting-v6-compact.html",
-    "bonsai-garden-portrait/templates/greeting-v6.html",
+    "bonsai-garden-greeting/scripts/fill-greeting.py",
+    "bonsai-garden-greeting/scripts/text-card.py",
+    "bonsai-garden-greeting/scripts/check-kanji-colours.py",
+    "bonsai-garden-greeting/templates/greeting-v6-compact.html",
+    "bonsai-garden-greeting/templates/greeting-v6.html",
     "bonsai-garden-mark/fp-kanji.py",
     "bonsai-garden-mark/kanji-1024-v1.2.json",
 )
@@ -561,8 +561,8 @@ EVERY_KIN_TRAILER = """
 What *Every kin* names by its garden path sits here, so an installed body is self-contained:
 
 - **The greeting kit**, core's own files as core lays them out, under `scripts/greeting/`: \
-`bonsai-garden-portrait/scripts/fill-greeting.py` (its templates beside it; `greeting-v6-compact.html` is the \
-default), `bonsai-garden-portrait/scripts/text-card.py` with its gate `check-kanji-colours.py`, and \
+`bonsai-garden-greeting/scripts/fill-greeting.py` (its templates beside it; `greeting-v6-compact.html` is the \
+default), `bonsai-garden-greeting/scripts/text-card.py` with its gate `check-kanji-colours.py`, and \
 `bonsai-garden-mark/fp-kanji.py` with its set.
 - **This kin's own registry row**, `identity/registry-entry.json`: pass this package's root as `--garden` to \
 `fill-greeting.py`, or the file as `--registry` to `text-card.py`. `agents/registry.json` at the root is the \
@@ -2921,7 +2921,7 @@ def _stage_face_pin(u: Unit, stage: Path) -> None:
     side = _sidecar_of(pin)
     if side is not None:
         _cp(side, (stage / FACES_ROW).parent / side.name)  # both are named faces.json, so the sidecar's name holds
-    fill = stage / GREETING_DIR / "bonsai-garden-portrait" / "scripts" / "fill-greeting.py"
+    fill = stage / GREETING_DIR / "bonsai-garden-greeting" / "scripts" / "fill-greeting.py"
     mod = _load(f"_fill_greeting_{u.name}", fill)
     try:
         url, found = mod.find_face([stage], u.name)

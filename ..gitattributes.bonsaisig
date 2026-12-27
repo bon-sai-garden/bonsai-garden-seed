@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MAVP34MC6EH0W0XPJ3PPTGKX",
+  "signer": "tasai",
+  "role": "owner",
+  "fingerprint": "008016198a47d99e0eda6b533a56cde3",
+  "timestamp": "2026-12-27T12:02:34Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": ".gitattributes",
+  "file-hash": "8277d2256a74ed84d1ebfdf3449935d258d04da927f7af6f385378985dbf2b02ceb169ce1bbce7630f37b93bf06ea5c63efac2dddeb58537975652f1fd55e804",
+  "signature": "OdVV9TQrdIoGsX97+HNwJgvLPHuC+Ekpj5z2Bmn9SHeXGmjteXCzrqIwnpz735XmppwXE29bBuDJD8vBEZevAg=="
+}

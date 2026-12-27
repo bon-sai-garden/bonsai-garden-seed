@@ -165,7 +165,7 @@ if (process.env.WAKE_CONTROL) {
 """
 
 
-PORTRAIT = T.CORE / "skills" / "bonsai-garden-portrait" / "scripts"
+PORTRAIT = T.CORE / "skills" / "bonsai-garden-greeting" / "scripts"
 FILL, CARD = PORTRAIT / "fill-greeting.py", PORTRAIT / "text-card.py"
 
 
@@ -608,9 +608,9 @@ def main() -> int:
 
         # the fillers' guards, on a copy of the three skills they sit among (they find the verifier and the kit by their own location)
         fd = tmp / "fillers"
-        for s_ in ("bonsai-garden-portrait", "bonsai-garden-sign", "bonsai-garden-mark"):
+        for s_ in ("bonsai-garden-greeting", "bonsai-garden-sign", "bonsai-garden-mark"):
             shutil.copytree(T.CORE / "skills" / s_, fd / "skills" / s_, ignore=shutil.ignore_patterns("fixtures", "test-*", "custody", "__pycache__"))
-        fcopy = fd / "skills" / "bonsai-garden-portrait" / "scripts" / "fill-greeting.py"
+        fcopy = fd / "skills" / "bonsai-garden-greeting" / "scripts" / "fill-greeting.py"
         orig = fcopy.read_text(encoding="utf-8")
 
         def with_filler(old_: str, new_: str) -> Path:

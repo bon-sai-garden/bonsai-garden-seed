@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MAVP33ZY6VQN7ZMPKZ65QN83",
+  "signer": "tasai",
+  "role": "owner",
+  "fingerprint": "008016198a47d99e0eda6b533a56cde3",
+  "timestamp": "2026-12-27T12:02:34Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "install/images/windows.svg",
+  "file-hash": "8f856e22edf6bb2bb41b2ef459e7685c1945d22ae4735fb32bf44bdfc655c5715e380a092f84a95308f6e4e7b66f6b1a91fdb9e8876b729145478497ad1e9175",
+  "signature": "B4fp2N80J7NOwkC5IuzRQxyvsmZbtNulmiyUJrm5MSA/BDMnb7k5obtqkJeIXhMPdFSIEwRIrCMmA/ZAEMc4Aw=="
+}

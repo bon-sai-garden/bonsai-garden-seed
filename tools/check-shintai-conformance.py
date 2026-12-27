@@ -757,7 +757,7 @@ def owner_seal_lines(findings: list[dict]) -> tuple[list[str], list[str]]:
 
 
 FILL_GREETING = (
-    Path(__file__).resolve().parent.parent / "skills" / "bonsai-garden-portrait" / "scripts" / "fill-greeting.py"
+    Path(__file__).resolve().parent.parent / "skills" / "bonsai-garden-greeting" / "scripts" / "fill-greeting.py"
 )
 CORE_ROOT = Path(__file__).resolve().parent.parent
 GREETING_ROOTS: list[Path] = []  # --greeting-root; default: the body's own repo, then core

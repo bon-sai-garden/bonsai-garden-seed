@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MAVP4B4H793A33ENWEVQ94EK",
+  "signer": "tasai",
+  "role": "owner",
+  "fingerprint": "008016198a47d99e0eda6b533a56cde3",
+  "timestamp": "2026-12-27T12:06:10Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "install/windows/README.md",
+  "file-hash": "3e310edd70d2c9b0f115846415f7b6dd5a0b7163773c141f151abef87f939289847ae40edbc31e54829ca208351d24a798e0f40419999ad3a525dea52179ad12",
+  "signature": "N25OS012TVO1BB0/HV+dDOo6iMelBudw7yBRy0tgMxkYnkzc01WE1GRuHJ5d3CCwDShGOY2HQj/UrgJEM++ZDw=="
+}

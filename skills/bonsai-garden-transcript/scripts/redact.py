@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-12-16
-# updated: 2026-12-23
+# updated: 2026-12-27
 # copyright: © 2026 Bonsai Garden · bon-sai.garden
 # ---
 """
@@ -975,7 +975,7 @@ def cmd_scan_file(args) -> int:
 def cmd_scan_staged(args) -> int:
     rules, key, allow = load_rules(), host_key(), load_allow()
     under = tuple(args.under) if args.under else NARROW_PATHS
-    names = _git(args.repo, "-c", "core.quotepath=false", "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").decode("utf-8", "replace").split("\0")
+    names = _git(args.repo, "-c", "core.quotepath=false", "diff", "--cached", "--name-only", "--diff-filter=ACMRT", "-z").decode("utf-8", "replace").split("\0")
     bad = 0
     for path in filter(None, names):
         if path == RULES_RELPATH:
@@ -1005,7 +1005,7 @@ def cmd_scan_range(args) -> int:
     commits = _git(args.repo, "rev-list", "--reverse", args.range).decode().split()
     bad = 0
     for c in commits:
-        diff = _git(args.repo, "-c", "core.quotepath=false", "diff-tree", "-p", "-a", "-U0", "--no-color", "--root", "--no-renames", "--diff-filter=ACMR", "-r", c)
+        diff = _git(args.repo, "-c", "core.quotepath=false", "diff-tree", "-p", "-a", "-U0", "--no-color", "--root", "--no-renames", "--diff-filter=ACMRT", "-r", c)
         path = None
         in_hunk = False
         added: dict[str, list[str]] = {}

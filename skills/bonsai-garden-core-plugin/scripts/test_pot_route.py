@@ -71,7 +71,7 @@ _spec.loader.exec_module(N)
 X, T, P = N.X, N.T, N.P
 VM = N.VM
 SHINTAI_GATE = N.SHINTAI_GATE
-PORTRAIT = T.CORE / "skills" / "bonsai-garden-portrait" / "scripts"
+PORTRAIT = T.CORE / "skills" / "bonsai-garden-greeting" / "scripts"
 FILL, CARD = PORTRAIT / "fill-greeting.py", PORTRAIT / "text-card.py"
 first_line, word = N.first_line, N.word
 

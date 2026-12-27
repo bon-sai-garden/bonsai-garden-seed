@@ -4,7 +4,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-06
-// updated: 2026-11-01
+// updated: 2026-12-25
 // ---
 //
 // test-keys-mutants.mjs — a guard is not trusted until it has been watched to fail.
@@ -20,6 +20,18 @@
 //   node skills/bonsai-garden-keys/test-keys-mutants.mjs            every mutant
 //   node skills/bonsai-garden-keys/test-keys-mutants.mjs --only n,m  the named mutants
 //   node skills/bonsai-garden-keys/test-keys-mutants.mjs --dry       every replacement matches once; nothing is run
+//   node skills/bonsai-garden-keys/test-keys-mutants.mjs --shard k/n  only the mutants whose place in the whole list,
+//        counted from 0, leaves k-1 over when divided by n; n runs of k = 1..n run every mutant exactly once (the whole
+//        suite takes about two hours alone, so before a release the n shards run side by side)
+//   node skills/bonsai-garden-keys/test-keys-mutants.mjs --list      every mutant's name, one a line, in the list's order
+//   node skills/bonsai-garden-keys/test-keys-mutants.mjs --control   no mutant: every case any mutant names, run on an
+//                                                                     unmutated copy, must print PASS (Fuji-shin's must of
+//                                                                     25 Dec: a kill counts only against a green control;
+//                                                                     a case that throws prints FAIL, so a red baseline
+//                                                                     would read as every mutant killed). Last line:
+//                                                                     `control: <g> of <t> cases green`; exit 0 only if g = t.
+//
+// Every run that is not --list ends with one line the gate reads: `mutants: ran <r> of <total>[ shard k/n]`.
 //
 // The real tree is never modified.
 
@@ -35,6 +47,18 @@ const TMP = fs.mkdtempSync(path.join(process.env.KEYS_TEST_TMP || os.tmpdir(), '
 const argv = process.argv.slice(2);
 const only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].split(',') : null;
 const dry = argv.includes('--dry');
+const list = argv.includes('--list');
+const control = argv.includes('--control');
+let shard = null;
+if (argv.includes('--shard')) {
+  const m = /^([1-9][0-9]*)\/([1-9][0-9]*)$/.exec(argv[argv.indexOf('--shard') + 1] || '');
+  if (!m || Number(m[1]) > Number(m[2])) {
+    console.error('--shard takes k/n with 1 <= k <= n, as 2/4');
+    fs.rmSync(TMP, { recursive: true, force: true }); // its own empty scratch directory, made above
+    process.exit(2);
+  }
+  shard = { k: Number(m[1]), n: Number(m[2]) };
+}
 
 const K = 'bonsai-garden-keys/bin/keys.mjs';
 const C = 'bonsai-garden-keys/lib/custody.mjs';
@@ -1430,7 +1454,7 @@ const CALL_HOME_MUTANTS = [
   ],
   [
     'lookup-follows-a-redirect',
-    [['bonsai-garden-sign/lib/published-keys.mjs', "      redirect: 'error', // never followed (the P7 read, should 1): one address, moved by nothing\n", "      redirect: 'follow',\n"]],
+    [[PK, "      redirect: 'error', // never followed: the address is the constant's, and a redirect would send the bytes on to a host it never named\n", "      redirect: 'follow',\n"]],
     [ROW.RED],
     'send',
   ],
@@ -1642,19 +1666,19 @@ const CALL_HOME_MUTANTS = [
   ],
   [
     'lookup-asks-more-than-the-root',
-    [[PK, '      body: JSON.stringify({ fingerprint }),', "      body: JSON.stringify({ fingerprint, card: 'x' }),"]],
+    [[PK, '    body: { fingerprint },', "    body: { fingerprint, card: 'x' },"]],
     [ROW.L1, ROW.S11B],
     'send',
   ],
   [
     'lookup-ignores-its-address-argument',
-    [[PK, "    resp = await fetchImpl(url, {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify({ fingerprint }),", "    resp = await fetchImpl(PUBLISHED_VERIFY_URL, {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: JSON.stringify({ fingerprint }),"]],
+    [[PK, '    url,\n    body: { fingerprint },', '    url: PUBLISHED_VERIFY_URL,\n    body: { fingerprint },']],
     [ROW.L1],
     'send',
   ],
   [
     'lookup-default-from-the-environment',
-    [[PK, '  url = PUBLISHED_VERIFY_URL,\n}) {\n  if (typeof fingerprint', '  url = process.env.BONSAI_VERIFY_URL || PUBLISHED_VERIFY_URL,\n}) {\n  if (typeof fingerprint']],
+    [[PK, '  url = PUBLISHED_VERIFY_URL,\n  retry,\n}) {\n  if (typeof fingerprint', '  url = process.env.BONSAI_VERIFY_URL || PUBLISHED_VERIFY_URL,\n  retry,\n}) {\n  if (typeof fingerprint']],
     [ROW.L1],
     'send',
   ],
@@ -1684,29 +1708,108 @@ const CALL_HOME_MUTANTS = [
   ],
 ];
 
+function runSuite(suite, dir, cases) {
+  return (
+    suite === 'keys'
+      ? spawnSync(process.execPath, [path.join(HERE, 'test-keys.mjs'), '--only', cases.join(',')], {
+          env: { ...process.env, KEYS_SKILL_DIR: path.join(dir, 'bonsai-garden-keys'), KEYS_TEST_TMP: TMP },
+          encoding: 'utf8',
+          timeout: 900000,
+        })
+      : suite === 'release-record'
+        ? spawnSync(process.execPath, [path.join(HERE, 'test-release-record.mjs')], {
+            env: { ...process.env, RELEASE_TEST_SRC_CORE: dir, KEYS_TEST_TMP: TMP },
+            encoding: 'utf8',
+            timeout: 900000,
+          })
+        : suite === 'send'
+          ? spawnSync(process.execPath, [path.join(HERE, 'test-send.mjs'), '--only', cases.join(',')], {
+              env: { ...process.env, SEND_TEST_SRC_CORE: dir, KEYS_TEST_TMP: TMP },
+              encoding: 'utf8',
+              timeout: 900000,
+            })
+          : spawnSync(process.execPath, [path.join(HERE, 'test-attestation.mjs'), '--only', cases.join(',')], {
+              env: { ...process.env, ATTEST_TEST_SRC_CORE: dir, KEYS_TEST_TMP: TMP },
+              encoding: 'utf8',
+              timeout: 900000,
+            })
+  );
+}
+
 let killed = 0,
   survived = 0,
   broken = 0,
   ran = 0;
-for (const [name, edits, cases, suite = 'keys'] of [
+const ALL = [
   ...MUTANTS,
   ...RELEASE_MUTANTS.map((m) => [...m, 'release-record']),
   ...ATTEST_MUTANTS.map((m) => [...m, 'attestation']),
   ...CALL_HOME_MUTANTS,
-]) {
+];
+if (list) {
+  for (const [name] of ALL) console.log(name);
+  fs.rmSync(TMP, { recursive: true, force: true }); // its own empty scratch directory, made above
+  process.exit(0);
+}
+// Copy the three skills, unmutated, where a suite of this kind reads them (as a mutant's copy is made, below).
+function copyFor(suite, dir) {
+  const into = suite === 'keys' ? dir : path.join(dir, 'skills');
+  for (const s of ['bonsai-garden-keys', 'bonsai-garden-sign', 'bonsai-garden-mark']) {
+    fs.cpSync(path.join(SKILLS, s), path.join(into, s), { recursive: true });
+  }
+  if (suite !== 'keys') {
+    fs.mkdirSync(path.join(dir, 'tools'), { recursive: true });
+    fs.copyFileSync(path.join(SKILLS, '..', 'tools', 'ulid.py'), path.join(dir, 'tools', 'ulid.py'));
+    // the attestation suite reads its COST sentence from the spec of the core under test. Without the spec in the copy, A39 and
+    // A40's consent row were red under every mutant, so a kill resting on them alone was false (the control's first real run,
+    // 25 Dec: 135 of 139)
+    fs.mkdirSync(path.join(dir, 'rituals', 'specs'), { recursive: true });
+    fs.copyFileSync(
+      path.join(SKILLS, '..', 'rituals', 'specs', 'spec-gardeners-keys.md'),
+      path.join(dir, 'rituals', 'specs', 'spec-gardeners-keys.md'),
+    );
+  }
+}
+if (control) {
+  const want = new Map(); // suite -> every case a mutant of that suite names
+  for (const [, , cases, suite = 'keys'] of ALL) {
+    if (!want.has(suite)) want.set(suite, new Set());
+    for (const c of cases) want.get(suite).add(c);
+  }
+  let green = 0,
+    total = 0;
+  for (const [suite, set] of want) {
+    const cases = [...set];
+    const dir = path.join(TMP, `control-${suite}`);
+    copyFor(suite, dir);
+    const r = runSuite(suite, dir, cases);
+    const out = r.stdout || '';
+    const red = cases.filter((c) => !new RegExp(`^PASS  ${c}\\b`, 'm').test(out));
+    total += cases.length;
+    green += cases.length - red.length;
+    if (r.status === 0 && !red.length) console.log(`CONTROL   ${suite}  — ${cases.length} case(s) green, unmutated`);
+    else
+      console.log(
+        `RED       ${suite}  — exit ${r.status}; ${red.length} of ${cases.length} case(s) not PASS unmutated: ${red.slice(0, 12).join(', ')}\n${(out + (r.stderr || ''))
+          .split('\n')
+          .filter((l) => /^(FAIL|Error|\s+at )/.test(l))
+          .slice(0, 8)
+          .map((l) => `            ${l.slice(0, 160)}`)
+          .join('\n')}`,
+      );
+    if (r.status !== 0 && !red.length) green -= cases.length; // every case said PASS, yet the suite exited non-zero: not green
+  }
+  console.log(`control: ${green} of ${total} cases green`);
+  fs.rmSync(TMP, { recursive: true, force: true }); // its own scratch, made above
+  process.exit(green === total ? 0 : 1);
+}
+for (const [i, [name, edits, cases, suite = 'keys']] of ALL.entries()) {
+  if (shard && i % shard.n !== shard.k - 1) continue;
   if (only && !only.includes(name)) continue;
   ran++;
   const dir = path.join(TMP, name);
   const into = dry ? SKILLS : suite === 'keys' ? dir : path.join(dir, 'skills'); // dry: the real tree, read only
-  if (!dry) {
-    for (const s of ['bonsai-garden-keys', 'bonsai-garden-sign', 'bonsai-garden-mark']) {
-      fs.cpSync(path.join(SKILLS, s), path.join(into, s), { recursive: true });
-    }
-    if (suite !== 'keys') {
-      fs.mkdirSync(path.join(dir, 'tools'), { recursive: true });
-      fs.copyFileSync(path.join(SKILLS, '..', 'tools', 'ulid.py'), path.join(dir, 'tools', 'ulid.py'));
-    }
-  }
+  if (!dry) copyFor(suite, dir);
   let bad = null;
   const edited = new Map(); // dry: each file's text as the edits before this one left it, never written
   for (const [file, find, repl] of edits) {
@@ -1737,30 +1840,7 @@ for (const [name, edits, cases, suite = 'keys'] of [
     console.log(`MATCHES   ${name}`);
     continue;
   }
-  const r =
-    suite === 'keys'
-      ? spawnSync(process.execPath, [path.join(HERE, 'test-keys.mjs'), '--only', cases.join(',')], {
-          env: { ...process.env, KEYS_SKILL_DIR: path.join(dir, 'bonsai-garden-keys'), KEYS_TEST_TMP: TMP },
-          encoding: 'utf8',
-          timeout: 900000,
-        })
-      : suite === 'release-record'
-        ? spawnSync(process.execPath, [path.join(HERE, 'test-release-record.mjs')], {
-            env: { ...process.env, RELEASE_TEST_SRC_CORE: dir, KEYS_TEST_TMP: TMP },
-            encoding: 'utf8',
-            timeout: 900000,
-          })
-        : suite === 'send'
-          ? spawnSync(process.execPath, [path.join(HERE, 'test-send.mjs'), '--only', cases.join(',')], {
-              env: { ...process.env, SEND_TEST_SRC_CORE: dir, KEYS_TEST_TMP: TMP },
-              encoding: 'utf8',
-              timeout: 900000,
-            })
-          : spawnSync(process.execPath, [path.join(HERE, 'test-attestation.mjs'), '--only', cases.join(',')], {
-              env: { ...process.env, ATTEST_TEST_SRC_CORE: dir, KEYS_TEST_TMP: TMP },
-              encoding: 'utf8',
-              timeout: 900000,
-            });
+  const r = runSuite(suite, dir, cases);
   const out = r.stdout || '';
   const red = cases.filter((c) => new RegExp(`^FAIL  ${c}\\b`, 'm').test(out));
   if (r.status !== 0 && red.length === cases.length) {
@@ -1782,5 +1862,6 @@ console.log(
     ? `\n${ran - broken}/${ran} replacements match once${broken ? `, ${broken} BROKEN` : ''}; nothing was run`
     : `\n${killed}/${ran} mutants killed${survived ? `, ${survived} SURVIVED` : ''}${broken ? `, ${broken} BROKEN` : ''}   (scratch: ${TMP})`,
 );
+console.log(`mutants: ran ${ran} of ${ALL.length}${shard ? ` shard ${shard.k}/${shard.n}` : ''}`);
 if (dry) fs.rmSync(TMP, { recursive: true, force: true }); // its own empty scratch directory, made above
 process.exit(survived || broken ? 1 : 0);

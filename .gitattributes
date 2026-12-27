@@ -1,0 +1,3 @@
+# Every file keeps the exact bytes it was committed with, on every system. A seal and a checksum are over a file's
+# bytes, and Git for Windows rewrites line endings on checkout by default, which breaks both.
+* -text

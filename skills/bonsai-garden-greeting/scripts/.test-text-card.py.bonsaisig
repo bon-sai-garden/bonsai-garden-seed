@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01M51QPA4G2C1H9ATBXN2ZQWHD",
+  "signer": "tasai",
+  "role": "owner",
+  "fingerprint": "008016198a47d99e0eda6b533a56cde3",
+  "timestamp": "2026-12-23T23:17:21Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-greeting/scripts/test-text-card.py",
+  "file-hash": "5b33b29150f8764f126a4aa3c7d56efe4ba4591ac79e9895e33d56b8349c5bbb6d7d66c411fd9f706883e0e983ee1b378ecb7ee8410cf032c054adaaab7e85cc",
+  "signature": "HKEx0RaZEKjN3p/kBl/sK/gzsJyuYydW63guSGZeq9eKc8q7pelGQHLb6qI64f93ZLWhJFdAVsBYVg6TrxX+CQ=="
+}

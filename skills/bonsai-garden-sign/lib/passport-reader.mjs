@@ -432,7 +432,7 @@ export function passportProblems(passport) {
 }
 
 /**
- * The kin's yes comes first (Mori-shin's ruling): the other hand (the gardener's) never signs a statement while the kin's half of it is still owed, in this call or already in the file.
+ * The kin's yes comes first (Mori-shin's ruling, F4): the other hand (the gardener's) never signs a statement while the kin's half of it is still owed, in this call or already in the file.
  * One master for the sentence and the rule, so the exit's and the entry's verbs, and the terminal's, read alike. → the refusal's words, or null. `noun` is `exit` or `entry`.
  */
 export function kinFirstWords(pending, roles, noun) {
