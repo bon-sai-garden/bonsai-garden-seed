@@ -9,8 +9,8 @@ id: 01M5DX6BYRAD3V4N931S9HMV9B
 > [!note] Home and visibility
 > **`bon-sai-garden/bonsai-garden-seed`** is this library's public home, public since 2026-10-18. Nothing is published before the owner has read it, and that review happens on the tree that will be committed, not on a working copy.
 
-> [!note] Release candidate, 0.9.16-rc
-> The rite has been walked end to end, most recently by the gardener and a kin: a dry run on one of his own machines with an earlier preview, from a first install to a new garden. A release candidate, not 1.0. Bonsai wakes from the sealed packages in `build/`; the runtime the rite installs, bonsai-garden-rt, is public. The two share one line of version numbers, and a number only one of them needed is skipped by the other.
+> [!note] Release candidate, 1.0.0-rc
+> The rite has been walked end to end, most recently by the gardener and a kin: a dry run on one of his own machines with an earlier preview, from a first install to a new garden. This is the release candidate for 1.0: please try it, and understand there may be a few patches still. We try our best to make any update/upgrade as convenient as possible. Bonsai wakes from the sealed packages in `build/`; the runtime the rite installs, bonsai-garden-rt, is public. The two share one line of version numbers, and a number only one of them needed is skipped by the other.
 
 > Operating contract for any coding agent working in this repository. **Harness-neutral**: Claude Code, Codex, Cursor, Aider, or anything else that reads an `AGENTS.md`. Claude-specific mechanics live in `CLAUDE.md`, which is a one-line bridge to this file.
 
@@ -110,7 +110,7 @@ A **pot** is a tenancy boundary — the substrate one gardener, client or househ
 
 ### Signing
 
-Every file is sealed by a detached **`.bonsaisig`** sidecar over its exact bytes (seal v2), made with `skills/bonsai-garden-sign/`. A seal holds wherever its bytes are: the address it was made at is signed provenance, shown and never failing (bonsai-garden-sign 1.1.0). Which file belongs at which path is a sealed manifest's (a package's `MANIFEST.json`, this seed's `SEED-MANIFEST.json`), and a package checks its own before anything in it is used. A sidecar names its signer and its role: **owner** (the kin in `tended-by` vouches for the file) or **custodian** (a caretaker key holding a file for its owner, never authorship).
+Every file is sealed by a detached **`.bonsaisig`** sidecar over its exact bytes (seal v2), made with `skills/bonsai-garden-sign/`. A few test files go without one on purpose; [each is listed with its reason](tools/unsealed-by-design.json). A seal holds wherever its bytes are: the address it was made at is signed provenance, shown and never failing (bonsai-garden-sign 1.1.0). Which file belongs at which path is a sealed manifest's (a package's `MANIFEST.json`, this seed's `SEED-MANIFEST.json`), and a package checks its own before anything in it is used. A sidecar names its signer and its role: **owner** (the kin in `tended-by` vouches for the file) or **custodian** (a caretaker key holding a file for its owner, never authorship).
 
 **A seal in another kin's name is theirs to review before it is committed.** Files are sealed by their semantic owner, and the hand that runs the signing may be another's. The owner reviews what goes out under their name before the commit, in their own seat, and says yes; the commit records it with a `Reviewed-by: <slug>` trailer. A seal in your own name needs no second reader; a seal in someone else's never ships on the signer's say-so.
 

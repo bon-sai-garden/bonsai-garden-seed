@@ -1,12 +1,25 @@
 {
-  "format": "bonsai-garden-unsealed-list/1",
-  "_what": "Files under skills/ that carry no seal on purpose, each with its reason. tools/check-skill-conformance.py reads this list (its check 7): every tracked file in a skill folder is sealed, or is named here; a listed file that is sealed, or that is gone, is a finding too, so the list cannot go stale. A file belongs here only when a seal would defeat it: a stand-in a test plants and reads, or a retired seal shape that must stay exactly as it is. Nothing outside skills/ is read from here.",
-  "_tended-by": "baisai",
-  "files": {
-    "skills/bonsai-garden-crew-page/fixtures/fake_render.py": "a stand-in renderer the crew page's test (scripts/test_build_crew_data.py) runs in place of the real seal drawing; a seal on a stand-in would say it is the real thing",
-    "skills/bonsai-garden-crew-page/fixtures/fake_verify.py": "the stand-in verifier beside it: it answers from a .fakeseal sidecar with no keys, so the test never touches a real seal",
-    "skills/bonsai-garden-sign/fixtures/embedded-v1/synthetic-v1.md": "a synthetic document carrying only a retired embedded v1 seal, a negative fixture of the sign skill's tests; a v2 sidecar beside it would make it something else",
-    "skills/bonsai-garden-sign/fixtures/embedded-v1/root/agents/fixture-signer/identity/fixture-signer-fingerprint.txt": "the fixture signer's fingerprint, part of the planted root that fixture is verified against; the signer's key exists nowhere, so nothing could seal it",
-    "skills/bonsai-garden-sign/fixtures/embedded-v1/root/agents/fixture-signer/identity/fixture-signer-public-key.bin": "the same fixture signer's public key, for the same reason"
-  }
+ "format": "bonsai-garden-unsealed-list/1",
+ "_what": "Files that carry no seal on purpose, each with its reason: every other file of a release is sealed. The release's own gate holds the whole release to this list: a file with no seal that is not named here is a finding, and so is a name here whose file is sealed or gone. tools/check-skill-conformance.py (check 7) asks the same of each skill folder. A file belongs here only when a seal would defeat the file: a stand-in a test plants and reads, or a retired seal shape that must stay exactly as made.",
+ "_tended-by": "baisai",
+ "files": {
+  "skills/bonsai-garden-crew-page/fixtures/fake_render.py": "a stand-in renderer the crew page's test (scripts/test_build_crew_data.py) runs in place of the real seal drawing; a seal on a stand-in would say it is the real thing",
+  "skills/bonsai-garden-crew-page/fixtures/fake_verify.py": "the stand-in verifier beside it: it answers from a .fakeseal sidecar with no keys, so the test never touches a real seal",
+  "skills/bonsai-garden-sign/fixtures/embedded-v1/synthetic-v1.md": "a synthetic document carrying only a retired embedded v1 seal, a negative fixture of the sign skill's tests; a v2 sidecar beside it would make it something else",
+  "skills/bonsai-garden-sign/fixtures/embedded-v1/root/agents/fixture-signer/identity/fixture-signer-fingerprint.txt": "the fixture signer's fingerprint, part of the planted root that fixture is verified against; the signer's key exists nowhere, so nothing could seal it",
+  "skills/bonsai-garden-sign/fixtures/embedded-v1/root/agents/fixture-signer/identity/fixture-signer-public-key.bin": "the same fixture signer's public key, for the same reason",
+  "skills/bonsai-garden-sign/fixtures/embedded-v1/root/agents/registry.json": "the planted root's registry, which lists that fixture signer; it makes the folder a garden root of its own, where no kin has a key to seal with",
+  "tools/readiness-gate/fixtures/corpus/n01-formation-notes.md": "a planted document of the readiness gate's self-test: that test reads every file in this folder, so a seal here would be read as one more document; no id either, since the text stands for a document as somebody finds one",
+  "tools/readiness-gate/fixtures/corpus/n02-credit-the-kin.md": "a planted document of the readiness gate's self-test: that test reads every file in this folder, so a seal here would be read as one more document; no id either, since the text stands for a document as somebody finds one",
+  "tools/readiness-gate/fixtures/corpus/n03-role-companion.md": "a planted document of the readiness gate's self-test: that test reads every file in this folder, so a seal here would be read as one more document; no id either, since the text stands for a document as somebody finds one",
+  "tools/readiness-gate/fixtures/corpus/n04-sign-block.md": "a planted document of the readiness gate's self-test: that test reads every file in this folder, so a seal here would be read as one more document; no id either, since the text stands for a document as somebody finds one",
+  "tools/readiness-gate/fixtures/corpus/n05-generic-paths.md": "a planted document of the readiness gate's self-test: that test reads every file in this folder, so a seal here would be read as one more document; no id either, since the text stands for a document as somebody finds one",
+  "tools/readiness-gate/fixtures/corpus/n06-information-density.md": "a planted document of the readiness gate's self-test: that test reads every file in this folder, so a seal here would be read as one more document; no id either, since the text stands for a document as somebody finds one",
+  "tools/readiness-gate/fixtures/corpus/n07-animation-budget.md": "a planted document of the readiness gate's self-test: that test reads every file in this folder, so a seal here would be read as one more document; no id either, since the text stands for a document as somebody finds one",
+  "tools/readiness-gate/fixtures/corpus/p01-caller-identity-spec.md": "a planted document of the readiness gate's self-test: that test reads every file in this folder, so a seal here would be read as one more document; no id either, since the text stands for a document as somebody finds one",
+  "tools/readiness-gate/fixtures/corpus/p03-script-inventory.md": "a planted document of the readiness gate's self-test: that test reads every file in this folder, so a seal here would be read as one more document; no id either, since the text stands for a document as somebody finds one",
+  "tools/readiness-gate/fixtures/corpus/p04-routines-excerpt.md": "a planted document of the readiness gate's self-test: that test reads every file in this folder, so a seal here would be read as one more document; no id either, since the text stands for a document as somebody finds one",
+  "tools/readiness-gate/fixtures/corpus/p05-deploy-with-token.sh": "a planted document of the readiness gate's self-test: that test reads every file in this folder, so a seal here would be read as one more document; no id either, since the text stands for a document as somebody finds one",
+  "tools/readiness-gate/fixtures/corpus/p06-sprint-record.md": "a planted document of the readiness gate's self-test: that test reads every file in this folder, so a seal here would be read as one more document; no id either, since the text stands for a document as somebody finds one"
+ }
 }

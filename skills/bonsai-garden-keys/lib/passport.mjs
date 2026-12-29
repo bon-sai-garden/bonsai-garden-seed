@@ -40,6 +40,7 @@
 
 import crypto from 'node:crypto';
 import {
+  TOO_DEEP,
   canonical,
   entityRows,
   exactProblems,
@@ -49,6 +50,7 @@ import {
   keyHolds,
   keyProblems,
   namesIn,
+  tooDeep,
   twiceProblems,
 } from './attestation.mjs';
 
@@ -205,6 +207,7 @@ export function vouchProblems(v, where = 'the vouch', held = []) {
   // 5b, M1 (Mori-shin's R-red): a vouch FILE may hold any JSON (`null`, a string, a number, an array), and this reader is the wake's: a throw there is an unnamed refusal and a stack trace where a
   // named word belongs. A thing that is not an object is a `shape` row, as the envelope reader gives it.
   if (!isObj(v)) return [{ reason: R.SHAPE, detail: `${where} is not an object` }];
+  if (tooDeep(v)) return [{ reason: R.SHAPE, detail: `${where}: ${TOO_DEEP}` }];
   const out = [];
   const no = (reason, detail) => out.push({ reason, detail });
   out.push(...exactProblems(v, ['body', 'format'], where, ['signature'], 'a vouch'));
@@ -357,6 +360,10 @@ export function readPassport(passport) {
   const no = (reason, detail) => r.problems.push({ reason, detail });
   if (!isObj(passport)) {
     no(R.SHAPE, 'the passport is not an object');
+    return r;
+  }
+  if (tooDeep(passport)) {
+    no(R.SHAPE, `the passport: ${TOO_DEEP}`);
     return r;
   }
   if (passport.format !== FORMATS.passport) {

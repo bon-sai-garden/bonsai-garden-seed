@@ -4,9 +4,9 @@
   "signer": "tasai",
   "role": "owner",
   "fingerprint": "008016198a47d99e0eda6b533a56cde3",
-  "timestamp": "2026-12-27T12:06:10Z",
+  "timestamp": "2026-12-29T11:08:01Z",
   "algorithm": "ed25519+blake2b512",
   "target": "install/windows/README.md",
-  "file-hash": "3e310edd70d2c9b0f115846415f7b6dd5a0b7163773c141f151abef87f939289847ae40edbc31e54829ca208351d24a798e0f40419999ad3a525dea52179ad12",
-  "signature": "N25OS012TVO1BB0/HV+dDOo6iMelBudw7yBRy0tgMxkYnkzc01WE1GRuHJ5d3CCwDShGOY2HQj/UrgJEM++ZDw=="
+  "file-hash": "2c15214f50fed0c91bb357b14ae5d949c9b3110f1f68d5218af25566bec85040863fe8305af0b9e78272717392a1145f088b3fa349e42bc625e3cf3964d2e09f",
+  "signature": "fxsCFOtWu27AOnJMU4ttKUBSQX8nf61Bb6KCwi1JZ3WQ6NL97EzRWxa9NXOtuGKqb6GinSmV7cNagOJX1egYCg=="
 }

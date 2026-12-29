@@ -134,8 +134,9 @@ EXEMPT_GLOBS = (
 
 # The names that carry no id: a COPY of core's tools/ulid.py NO_ID_NAMES and NO_ID_NAME_RE, because a skill runs from
 # its own folder (test-ulid.py fails on drift). A README is the forge's front page, where a frontmatter block renders as
-# a table: one with no frontmatter is not an error, and its id lives in its seal. SKILL.md's own contract asks for one.
-NO_ID_NAMES = ("SKILL.md", "README.md")
+# a table: one with no frontmatter is not an error, and its id lives in its seal; a SECURITY.md,
+# which the forge shows as the security policy, likewise. SKILL.md's own contract asks for one.
+NO_ID_NAMES = ("SKILL.md", "README.md", "SECURITY.md")
 NO_ID_NAME_RE = re.compile(r"README\.[a-z0-9-]+\.md")
 
 # Trust-bearing types that should carry a non-empty sign: block.
@@ -610,7 +611,7 @@ def validate_file(
         name = Path(rel_path).name
         if name != "SKILL.md" and (name in NO_ID_NAMES or NO_ID_NAME_RE.fullmatch(name)):
             result.issues.append(
-                Issue("info", rel_path, 1, "readme-no-frontmatter", "a README carries no frontmatter; its id is its seal's")
+                Issue("info", rel_path, 1, "readme-no-frontmatter", f"{name} carries no frontmatter; its id is its seal's")
             )
             return result
         result.issues.append(Issue("error", rel_path, 1, "no-frontmatter", "missing YAML frontmatter block"))

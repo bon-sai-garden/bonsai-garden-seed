@@ -4,9 +4,9 @@
   "signer": "mori-shin",
   "role": "owner",
   "fingerprint": "3b4054bab2e8f668fdec615d8d67287e",
-  "timestamp": "2026-12-16T08:17:13Z",
+  "timestamp": "2026-12-29T09:33:25Z",
   "algorithm": "ed25519+blake2b512",
   "target": "rituals/specs/spec-passport.md",
-  "file-hash": "91821f53cb79f0efa2f9ee5e4bea30be3c4b9010fa567a47f6ad677a590fddd42d8f5e3e5db0e0dc1d1913e2b3679a1b6c245487aff7a0ca7a7176a8246c27bb",
-  "signature": "modCgyST1BnAls6iGa7hp09XaRDff7LGHmlpQ3uE+Zx4Gra4To8NcVX0IISdHmJmmMGDWNHZviCmVWrQitVGAQ=="
+  "file-hash": "d286cc75a28c7c2f914d39dac119974a0396c7e89709bdcb12bddc6184379ffe2da9ca729ff626f52a39a4db4730e6a38d225c8ee1c8ae29cfe5e758ed3a3bd5",
+  "signature": "hrOnzKVQ31pDg6B2QjXEpJl16Ug5M3kRNqoRYx/QzCUTkaxjZVCK2wZXxmWMlj/K40JjIaiE791nW6hpzijJAg=="
 }

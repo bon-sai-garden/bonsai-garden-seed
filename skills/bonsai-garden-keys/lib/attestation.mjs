@@ -123,6 +123,23 @@ const SPKI = Buffer.from('302a300506032b6570032100', 'hex');
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
+/** At most this many objects and lists stand inside one another in a paper, the outermost one counted (key format ruling R36). */
+export const MAX_LEVELS = 64;
+export const TOO_DEEP = `more than ${MAX_LEVELS} objects and lists stand inside one another`;
+
+/** Is a parsed paper nested deeper than that? Asked at each reader's door, before anything walks the paper or writes a part of it as text: both call
+ * themselves once a level, and a paper nobody has signed could stop the program with no verdict. This one keeps a list and never calls itself. */
+export function tooDeep(paper) {
+  const left = [[paper, 1]];
+  while (left.length) {
+    const [v, level] = left.pop();
+    if (v === null || typeof v !== 'object') continue;
+    if (level > MAX_LEVELS) return true;
+    for (const x of Object.values(v)) left.push([x, level + 1]);
+  }
+  return false;
+}
+
 /** The one serialization the three sign: keys sorted, arrays in their order, nothing a parser could read two ways. */
 export function canonical(v) {
   if (typeof v === 'string' || typeof v === 'boolean') return JSON.stringify(v);
@@ -336,6 +353,10 @@ export function bodyProblems(body, { parent = null } = {}) {
     no(R.SHAPE, 'the body is not an object');
     return out;
   }
+  if (tooDeep(body)) {
+    no(R.SHAPE, `the body: ${TOO_DEEP}`);
+    return out;
+  }
   for (const p of namesIn(body, 'body', []))
     no(R.NAMES, `${p}: the envelope names no one; its keys say the role and the public key says who`);
   const exactly = (o, want, where, optional = []) => out.push(...exactProblems(o, want, where, optional));
@@ -445,6 +466,10 @@ export function keyHolds(b64, bytes, sig) {
 export function signatureProblems(env, { need = NEEDS } = {}) {
   const out = [];
   const no = (reason, detail) => out.push({ reason, detail });
+  if (tooDeep(env)) {
+    no(R.SHAPE, `the envelope: ${TOO_DEEP}`);
+    return out;
+  }
   const body = env?.body;
   const sigs = env?.signatures;
   if (!Array.isArray(sigs)) {
@@ -518,6 +543,7 @@ export function signatureProblems(env, { need = NEEDS } = {}) {
 /** The whole envelope: its own shape, the body's table, and each signature. */
 export function envelopeProblems(env, { parent = null, need = NEEDS } = {}) {
   if (!isObj(env)) return [{ reason: R.SHAPE, detail: 'the envelope is not an object' }];
+  if (tooDeep(env)) return [{ reason: R.SHAPE, detail: `the envelope: ${TOO_DEEP}` }];
   const out = [];
   for (const k of ENVELOPE_KEYS) if (!(k in env)) out.push({ reason: R.SHAPE, detail: `the envelope lacks ${k}` });
   for (const k of Object.keys(env))

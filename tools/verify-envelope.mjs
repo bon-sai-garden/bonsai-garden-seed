@@ -71,7 +71,23 @@ const canon = (v) =>
           .join(',') +
         '}';
 
+// an envelope with more than 64 objects and lists inside one another is refused before `canon`, which calls itself once a level
+const tooDeep = (paper) => {
+  const left = [[paper, 1]];
+  while (left.length) {
+    const [v, level] = left.pop();
+    if (v === null || typeof v !== 'object') continue;
+    if (level > 64) return true;
+    for (const x of Object.values(v)) left.push([x, level + 1]);
+  }
+  return false;
+};
+
 const env = JSON.parse(fs.readFileSync(args.envelope, 'utf8'));
+if (tooDeep(env)) {
+  check('0   envelope is v2', false, 'more than 64 objects and lists stand inside one another');
+  process.exit(1);
+}
 const e = env.envelope;
 if (e?.v !== 2) {
   check('0   envelope is v2', false, `v=${e?.v}`);
@@ -147,7 +163,7 @@ if (env['public-key-hex'])
 // 4. The signature: Ed25519, under your key, over the 64 bytes of env-hash.
 check(
   '4   signature verifies under the trusted key',
-  crypto.verify(null, Buffer.from(envHash, 'hex'), key, Buffer.from(env.signature || '', 'base64')),
+  crypto.verify(null, Buffer.from(envHash, 'hex'), key, Buffer.from(typeof env.signature === 'string' ? env.signature : '', 'base64')),
 );
 
 // 5. Optional: the private reveal opens the public place-commitment.

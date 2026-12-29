@@ -188,6 +188,7 @@ async function main() {
   const libVerify = path.join(SIGN_HOME, 'lib', 'verify.mjs');
   if (!fs.existsSync(libVerify)) fail(`no verifier at ${path.relative(pkg, libVerify) || libVerify}`);
   const verify = await import(pathToFileURL(libVerify).href);
+  (await import(pathToFileURL(path.join(SIGN_HOME, 'lib', 'ledger-sources.mjs')).href)).showNotesAtExit();
   const finder = await import(pathToFileURL(path.join(SIGN_HOME, 'lib', 'sidecar-format.mjs')).href);
   const manifestFile = path.join(pkg, 'MANIFEST.json');
   for (const p of [finder.sidecarPathFor(manifestFile), finder.legacySidecarPathFor(manifestFile)])
@@ -357,7 +358,8 @@ async function main() {
           if (canon && canon !== key.fingerprint)
             fail(`manifest seal: bad-signature — the key at ${keyHome} is not the one ${r}'s registry records for '${want}'`);
         }
-        verdict = verify.verifySidecarFile(manifestPath, { bundle: { key, signer: want, lab: false } });
+        // the key home names no garden: the roster's garden.json does, and with it which key ledger answers (Mori-shin, W15)
+        verdict = verify.verifySidecarFile(manifestPath, { bundle: { key, signer: want, lab: false, roster: root } });
       } else {
         verdict = verify.verifySidecarFile(manifestPath, { root });
       }

@@ -4,9 +4,9 @@ title: "bonsai-garden-greeting — identity"
 type: identity
 tended-by: baisai
 created: 2026-12-23
-updated: 2026-12-24
+updated: 2026-12-29
 skill: bonsai-garden-greeting
-version: 1.0.0
+version: 1.0.1
 ---
 
 # bonsai-garden-greeting — identity

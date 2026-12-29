@@ -4,9 +4,9 @@
   "signer": "fuji-shin",
   "role": "owner",
   "fingerprint": "02005daa83f430ae21122e42cea925a0",
-  "timestamp": "2026-12-13T10:09:07Z",
+  "timestamp": "2026-12-29T07:30:55Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-validate/references/identity.md",
-  "file-hash": "180eb40c49d7224e7e262453a17c5051312c17bcc60ea126922060f17f12c8c41ef88b0e348d0770205b3aaae201c717fbd0f8d45e0daecad888b939a2e779ae",
-  "signature": "VsO3JvaCEvunfCSeqMRc3gqiQYnHWfgbawc0mlFJLGGgf1YaUdi0LAXjR8l/W84mn5MkDdcE1m1PbZ7DNZFuCQ=="
+  "file-hash": "fb7cd74bfd0b6516802bba16a0d9697e4a6cd5564a4c94662a78fcadeb6ac61b2f5bcec29df137c3f43df899bc7dea446cb89a19f628540b1b98e1fdc20adc05",
+  "signature": "YS0PByYGgiY6A3bEbfcYPFaUSUZ+u2UWW3uzG14T+FAlA0022b7SUXa/Y6IQPXW77kxLxuoActPEvx06JmyXDA=="
 }

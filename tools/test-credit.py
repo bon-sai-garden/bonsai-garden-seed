@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-24
-# updated: 2026-09-24
+# updated: 2026-12-27
 # ---
 """test-credit.py — credit.py's rule on named cases, and its Node twin on the same cases and on a
 corpus (every tracked header-bearing file in the given repos). Exit 0 = all passed.
@@ -46,6 +46,7 @@ CASES = {  # rel path -> (text, expected credit)
     "d.md": ("---\ntended-by:\n  - fuji-shin\n  - mori-shin  # a note\ntags: [x]\n---\n", ["fuji-shin", "mori-shin"]),
     "e.py": ("#!/usr/bin/env python3\n# ---\n# id: x\n# tended-by: baisai\n# ---\nprint(1)\n", ["baisai"]),
     "f.mjs": ("// ---\n// tended-by: mori-shin\n// ---\n", ["mori-shin"]),
+    "s.swift": ("#!/usr/bin/swift\n// ---\n// id: x\n// tended-by: mori-shin\n// ---\nimport Foundation\n", ["mori-shin"]),
     "g.md": (
         "---\ntype: letter\nfrom: tasai\nto: hissai\ntended-by: baisai\n---\n",
         ["hissai"],
@@ -174,6 +175,7 @@ check(
 )
 print("seal_role — three outcomes, Python and Node alike (Tasai, 2026-09-25):")
 ROLE_CASES = [  # (rel, text, signer, created, want)
+    ("r/g.swift", "// ---\n// tended-by: mori-shin\n// ---\n", "baisai", True, "custodian"),  # a Swift file has an owner
     ("r/a.md", "---\ntended-by: tasai\n---\n", "tasai", False, "owner"),  # credited to the signer
     ("r/b.md", "---\ntended-by: hissai\n---\n", "tasai", True, "custodian"),  # credited elsewhere, even if created
     ("r/c.txt", "loose\n", "tasai", True, "owner"),  # uncredited, created here

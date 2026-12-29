@@ -4,9 +4,9 @@ title: "bonsai-garden-keys — identity"
 type: identity
 tended-by: baisai
 created: 2026-10-06
-updated: 2026-12-27
+updated: 2026-12-29
 skill: bonsai-garden-keys
-version: 0.15.0
+version: 0.16.0
 mark: 根技
 mark-meaning: "根 (316) root + 技 (582) skill, craft"
 mark-salt: "bonsai-garden-keys#1386092"

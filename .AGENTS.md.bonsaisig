@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-12-27T16:20:53Z",
+  "timestamp": "2026-12-29T09:23:36Z",
   "algorithm": "ed25519+blake2b512",
   "target": "AGENTS.md",
-  "file-hash": "bfc4a01a905a9ff1ba60ffdbf8ca46b0886c39b9124e9457a1dd0e49922b9dcc5df84cd2c5ac73df790b2e2cad8105c99e0cb8ead812200bcf16243b39c8d623",
-  "signature": "tcCMHybYFWIViEeynqAfQg6acPzFF5ELMnmssF0zMA3gO1PazJMjVDz2lMjgB2D4fKZMCs6ci2OFB7YeTuUwAA=="
+  "file-hash": "3738e1b2d42d6c94347c34728634fb39d802721156f8fc3bc3c3a23adc0d1362bbd0e2535d998cd8462c5a89b9fcad704e1d1339daccfcf458a9484a1a999e9d",
+  "signature": "NUXakulijo6RaX+xapB+WJWsMn5kTayo1Vsqon8MV1AgWkmqId+5nqka7KaMkKjRgtvzj0V8gmGuLZzXAgmyAg=="
 }

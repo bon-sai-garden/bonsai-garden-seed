@@ -20,6 +20,9 @@
 //           a v2 seal's verdict adds {"sealedAt", "foundAt", "moved"}: the address it was sealed at, the address it is
 //           found at (null with no seal root above it), and whether they differ. Provenance, never a verdict (F-12,
 //           2026-10-21); the first line names it only when moved, as sign.mjs prints it.
+//           under a key ledger (key architecture v2) a seal an ended key made while it was good reads `retired  <file>`, with
+//           `ended: true` and never `ok: true`: a caller that asks for ok does not take it. `says` is the format's sentence, for any
+//           verdict that has one. `retired: true` keeps its meaning, a v1 seal.
 //           find-sidecar (file = a target)  adds {"status": "ok"|"two-sidecars"|"no-sidecar", "sidecar": path|null}
 //           target-of    (file = a sidecar) adds {"status": "ok"|"ambiguous-sidecar"|"not-a-sidecar", "target": path|null, "exists": bool}
 //
@@ -52,6 +55,7 @@ import {
   verifySidecarFilePublished,
 } from '../skills/bonsai-garden-sign/lib/verify.mjs';
 import { resolveGardenRoot } from '../skills/bonsai-garden-sign/lib/garden-root.mjs';
+import { ledgerWords } from '../skills/bonsai-garden-sign/lib/ledger-verdict.mjs';
 import * as SEAL from '../skills/bonsai-garden-sign/lib/seal-v2.mjs';
 const { RETIRED_V1 } = SEAL;
 // the status word is an interface (the first token of a line callers grep); read from seal-v2.mjs, which owns it,
@@ -59,6 +63,7 @@ const { RETIRED_V1 } = SEAL;
 const RETIRED_SIDECAR_NAME = SEAL.RETIRED_SIDECAR_NAME ?? 'retired-sidecar-name';
 import { findSidecar, targetPathFor } from '../skills/bonsai-garden-sign/lib/sidecar-format.mjs';
 import { potTrust, loadPins, potTrustPinned } from '../skills/bonsai-garden-sign/lib/pot-keys.mjs';
+import { showNotesAtExit } from '../skills/bonsai-garden-sign/lib/ledger-sources.mjs';
 
 const flag = (n) => {
   const j = process.argv.indexOf(n);
@@ -170,7 +175,12 @@ function claimsOf(r) {
   };
 }
 
-function firstLineOf({ status, open, accepted, sealedAt, moved }, file) {
+function firstLineOf({ status, open, accepted, ended, sealedAt, moved, ledger }, file) {
+  // the ledger's reason and sentence belong to its own word only, as in sign.mjs's reportVerdict
+  const word = ledger?.verdict === status ? ledger : null;
+  const says = word && ledgerWords(word) ? { says: ledgerWords(word) } : {};
+  if (word && status === 'retired' && ended)
+    return { ok: false, retired: false, ended: true, first: `retired  ${file}`, ...says };
   const at = moved ? `  sealed at ${sealedAt}` : '';
   if (status === 'open') return { ok: false, retired: false, first: `OPEN     ${file}` };
   if (status === 'open-expired' && open)
@@ -183,7 +193,8 @@ function firstLineOf({ status, open, accepted, sealedAt, moved }, file) {
     return { ok: true, retired: false, retiredName: true, first: `ok       ${file}  [${RETIRED_SIDECAR_NAME}]${at}` };
   if (status === 'no-signature') return { ok: false, retired: false, first: `unsigned ${file}` };
   if (status === 'no-sidecar') return { ok: false, retired: false, first: `no-sidecar ${file}` };
-  return { ok: false, retired: false, first: `FAIL     ${file}  [${status}]` };
+  const why = word?.reason ? `: ${word.reason}` : '';
+  return { ok: false, retired: false, first: `FAIL     ${file}  [${status}${why}]`, ...says };
 }
 
 async function verdict(verb, file) {
@@ -269,7 +280,8 @@ async function verdict(verb, file) {
           foundAt: r.foundAt,
           moved: r.moved,
         };
-      return firstLine({ ...r, accepted: false }, file); // a pot's only yes is pot-ok
+      // a pot's only yes is pot-ok; `retired` is a ledger's word, and no yes either
+      return firstLine({ ...r, accepted: false }, file);
     } catch (err) {
       return { ok: false, retired: false, first: `error verifying sidecar for ${file}: ${err.message}` };
     }
@@ -297,6 +309,7 @@ async function verdict(verb, file) {
   }
 }
 
+showNotesAtExit(); // the key ledger's sources, on stderr: the answers on stdout stay one line a job
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
 for await (const line of rl) {
   if (!line.trim()) continue;

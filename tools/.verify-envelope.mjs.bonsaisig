@@ -4,9 +4,9 @@
   "signer": "tasai",
   "role": "owner",
   "fingerprint": "008016198a47d99e0eda6b533a56cde3",
-  "timestamp": "2026-10-16T16:00:28Z",
+  "timestamp": "2026-12-28T17:45:24Z",
   "algorithm": "ed25519+blake2b512",
   "target": "tools/verify-envelope.mjs",
-  "file-hash": "a46551ea540d1a1c83a8e3ba688966b5c2db32e85f12eefd2ae4930e868fed2c7f66914d71e4d29f6d391ee0c40263550286b633e67ed61f6e1ca921e8eac06c",
-  "signature": "5yH6wb6zbHzk/vIrGLQkzsE9fJLIAkNWutjgPbM8bTyC6IMqW9fCZtSaNgXoHPn64u1K0wB/kNlTg19zArHhAA=="
+  "file-hash": "48310281db0389504f27741e7d106a5b4fde27a56fe34739147d3884ad3dc39094d5f5f557e50b4e2a60feabdef2aaf1b8d2bcd2efc274901fa39402c7aed055",
+  "signature": "ufL36ja9Dt/LKXv5zijvHjN72/L2WcsVYOaRHBriTXtNfoIpSil9Os6DLvNCnrZTAbby5rwIv8gN/ATTQ9CRAQ=="
 }

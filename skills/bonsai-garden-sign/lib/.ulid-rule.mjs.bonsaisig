@@ -2,11 +2,11 @@
   "format": "bonsaisig/2",
   "id": "01M3BS43SWHQACH8Y1P2M4JHK8",
   "signer": "baisai",
-  "role": "custodian",
+  "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-10-21T15:03:53Z",
+  "timestamp": "2026-12-29T07:26:46Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-sign/lib/ulid-rule.mjs",
-  "file-hash": "b32c05085f9d0480dcc386c001fc099d9c079b9455463088bf36860102dd911a90faa142695287386c39ad843838baa2220e217af0b508fc562a9c6ec34e5953",
-  "signature": "YXd2ZFoOLNRw64sJuCB5592VjsGxah41sbGwJF7Cv3NeE/BKf9bC+Bsj7U6PUc7yk7yfunSk5veMJIS8F+jcCA=="
+  "file-hash": "904d448338ea82b342d51ec1fa22af203654e5d6f420939cb7b4fe554a71c7ad35cd41bc1a8bb75bc3808aad6e818158a7f9c70ecda9ec5b2f3660dc3f23ba2b",
+  "signature": "kITlN/drGYnxWBWQg5MO6HpQqgzNtBghzhAh1G18jY83Q59mW2lZZ4c1WS8r0Ng0Ui7uRSijbSd7Ac0HukvcCg=="
 }

@@ -4,7 +4,7 @@
 // type: script
 // tended-by: mori-shin
 // created: 2026-09-24
-// updated: 2026-10-21
+// updated: 2026-12-27
 // ---
 /**
  * credit.mjs — who a file's own header credits: `tended-by:`, plus a letter's receiver (`to:`).
@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { isCard } from './ulid-rule.mjs';
 
 const MD_EXT = ['.md', '.markdown'];
-const SCRIPT_EXT = ['.py', '.sh', '.mjs', '.js', '.ts', '.cjs', '.bash', '.zsh', '.rb'];
+const SCRIPT_EXT = ['.py', '.sh', '.mjs', '.js', '.ts', '.cjs', '.bash', '.zsh', '.rb', '.swift'];
 const PREFIX = /^[ \t]*(?:#|\/\/|\*|--|;)?[ \t]?/;
 const KEY = /^([A-Za-z][\w-]*)[ \t]*:[ \t]*(.*)$/;
 const SLUG = /[a-z][a-z0-9]*(?:-[a-z0-9]+)*/;

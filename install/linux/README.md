@@ -26,7 +26,8 @@ You need five programs. Node.js, Python, uv and Git are free. Claude Code needs 
 Open a terminal and go to a folder for the downloads:
 
 ```bash
-mkdir -p ~/Downloads && cd ~/Downloads
+mkdir -p ~/Downloads
+cd ~/Downloads
 ```
 
 The downloads use `curl`, and some systems (Ubuntu's desktop among them) come without it. Check:
@@ -35,10 +36,14 @@ The downloads use `curl`, and some systems (Ubuntu's desktop among them) come wi
 curl --version
 ```
 
-If it answers `command not found` on Debian, Ubuntu or Mint, install it. On another system, install the package named `curl` the usual way.
+If it answers `command not found` on Debian, Ubuntu or Mint, install it. On another system, install the package named `curl` the usual way. Run the first box, wait until it has finished, then the second:
 
 ```bash
-sudo apt update && sudo apt install -y curl
+sudo apt update
+```
+
+```bash
+sudo apt install -y curl
 ```
 
 **Node.js** comes in two builds. Ask your computer which one it needs:
@@ -74,12 +79,16 @@ Stay in the same terminal window. `sudo` asks for your password.
 
 ### Python and Git
 
-They come from your distribution. Run the one line that fits yours.
+They come from your distribution. Run only what fits yours.
 
-Debian, Ubuntu, Mint and Raspberry Pi OS:
+Debian, Ubuntu, Mint and Raspberry Pi OS, one box after the other:
 
 ```bash
-sudo apt update && sudo apt install -y python3 git unzip
+sudo apt update
+```
+
+```bash
+sudo apt install -y python3 git unzip
 ```
 
 Fedora:

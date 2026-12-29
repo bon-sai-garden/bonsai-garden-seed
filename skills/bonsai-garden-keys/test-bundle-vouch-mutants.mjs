@@ -25,6 +25,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// An argument this script does not read would start the whole suite: refused, before any work (27 Dec).
+{
+const a = process.argv.slice(2);
+if (!(a.length === 0 || (a.length === 1 && ['--list', '--anchors'].includes(a[0])) || (a.length === 2 && a[0] === '--only' && !a[1].startsWith('--')))) {
+  console.error(`unknown argument or missing value: ${a.join(' ')}; known: --list | --anchors | --only a,b`);
+  process.exit(2);
+}
+}
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILLS = path.dirname(HERE);
 const TESTS = path.join(HERE, 'test-bundle-vouch.mjs');
@@ -42,8 +51,8 @@ const MUTANTS = [
   M(
     'the-emitted-vouch-reader-throws-on-a-non-object',
     READER,
-    "  if (!isObj(v)) return [{ reason: R.SHAPE, detail: `${where} is not an object` }];\n  const out = [];\n  const no = (reason, detail) => out.push({ reason, detail });\n  out.push(...exactProblems(v, ['body', 'format']",
-    "  const out = [];\n  const no = (reason, detail) => out.push({ reason, detail });\n  out.push(...exactProblems(v, ['body', 'format']",
+    "  if (!isObj(v)) return [{ reason: R.SHAPE, detail: `${where} is not an object` }];\n  if (tooDeep(v)) return [{ reason: R.SHAPE, detail: `${where}: ${TOO_DEEP}` }];\n  const out = [];\n  const no = (reason, detail) => out.push({ reason, detail });\n  out.push(...exactProblems(v, ['body', 'format']",
+    "  if (tooDeep(v)) return [{ reason: R.SHAPE, detail: `${where}: ${TOO_DEEP}` }];\n  const out = [];\n  const no = (reason, detail) => out.push({ reason, detail });\n  out.push(...exactProblems(v, ['body', 'format']",
     ['BV6'],
   ),
   // the seal's key: the kin's alone

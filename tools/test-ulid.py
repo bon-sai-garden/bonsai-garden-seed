@@ -128,6 +128,19 @@ check("a JSDoc header's typed id is read and BAD", rc == 1, out[-60:])
 p = T / "j2.mjs"
 p.write_text(f"/**\n * ---\n * id: {fresh()}\n * ---\n */\n")
 check("a JSDoc header's real id passes", run("check", str(p))[0] == 0)
+p = T / "j.swift"
+p.write_text("// ---\n// id: 01NT0BONSAI20260903CODEX001\n// ---\nimport Foundation\n")
+rc, out = run("check", str(p))
+check("a .swift header's typed id is read and BAD (not skipped)", rc == 1 and "BAD" in out, out[-60:])
+p.write_text(f"// ---\n// id: {fresh()}\n// ---\nimport Foundation\n")
+check("a .swift header's real id passes", run("check", str(p))[0] == 0)
+p.write_text("// ---\n// id: 01NT0BONSAI20260903CODEX001\n// ---\n")
+src = Path(ULID).read_text()
+check("mutant anchor: SCRIPT_EXT names .swift once", src.count(', ".swift")') == 1)
+m = T / "ulid_noswift.py"
+m.write_text(src.replace(', ".swift")', ")"))
+r = subprocess.run([sys.executable, str(m), "check", str(p)], capture_output=True, text=True)
+check("mutant: without .swift the typed id passes (the row above catches it)", r.returncode == 0, r.stdout[-80:])
 rc, out = run("check", str(md("dup.md", f"id: {fresh()}\nid: 01NT0BONSAI20260903CODEX007")))
 check("two id: keys in one header are BAD (structure)", rc == 1 and "structure" in out, out[-60:])
 rc, out = run("check", str(md("empty.md", "id:")))
@@ -449,16 +462,17 @@ subprocess.run(["git", "init", "-q", str(FD)], check=True)
 (FD / "docs").mkdir()
 (FD / "docs" / "README.md").write_text("# docs\n")
 (FD / "README.rt.md").write_text("# rt\n")
+(FD / "SECURITY.md").write_text("# Security policy\n")  # the forge's security policy, by the same rule
 subprocess.run(["git", "-C", str(FD), "add", "-A"], check=True)
 rc, out = run("check", "--staged", "--repo", str(FD))
-check("staged: a README.md and a README.<name>.md without frontmatter pass, at the root and below", rc == 0, out[-160:])
+check("staged: a README.md, a README.<name>.md and a SECURITY.md without frontmatter pass, at the root and below", rc == 0, out[-160:])
 check(
     "… none of them is an id carrier; SKILL.md still is not",
-    not any(U._carries_id(p) for p in ("README.md", "docs/README.md", "README.rt.md", "a/SKILL.md")),
+    not any(U._carries_id(p) for p in ("README.md", "docs/README.md", "README.rt.md", "SECURITY.md", "a/SKILL.md")),
 )
 check(
-    "… and the rule did not widen: README.MD, READMEX.md, README..md, README.a.b.md, notes.md still carry an id",
-    all(U._carries_id(p) for p in ("README.MD", "READMEX.md", "README..md", "README.a.b.md", "notes.md")),
+    "… and the rule did not widen: README.MD, READMEX.md, README..md, README.a.b.md, SECURITY.MD, SECURITY.rt.md, notes.md still carry an id",
+    all(U._carries_id(p) for p in ("README.MD", "READMEX.md", "README..md", "README.a.b.md", "SECURITY.MD", "SECURITY.rt.md", "notes.md")),
 )
 # the validator keeps a COPY of the names that carry no id (a skill runs from its own folder); any drift fails
 m_nn = re.search(r"^NO_ID_NAMES = (\([^)]*\))", vsrc, re.M)

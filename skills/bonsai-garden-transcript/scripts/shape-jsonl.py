@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-24
-# updated: 2026-10-25
+# updated: 2026-12-29
 # copyright: © 2026 Bonsai Garden · bon-sai.garden
 # ---
 """
@@ -41,6 +41,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -68,8 +69,23 @@ def core_root() -> Path:
     raise RuntimeError(f"no core root (LAYERS.md + tools/ulid.py) above {here} — cannot mint an id")
 
 
+# In a package the id comes from the generator in the package's own checking kit, at this one address: covered by the
+# sealed MANIFEST.json, so nothing found above the package is ever run. In a core checkout there is no kit here.
+KIT_RULE = Path(__file__).resolve().parent / "integrity" / "bonsai-garden-sign" / "lib" / "ulid-rule.mjs"
+
+
 def new_id() -> str:
-    """A document id is generated, never typed — by core's ulid.py, the reference."""
+    """A document id is generated, never typed: by the package's own kit, or in a core checkout by ulid.py, the reference."""
+    if KIT_RULE.is_file():
+        code = "const m = await import(process.argv[1]); process.stdout.write(m.newUlid())"
+        cmd = ["node", "--input-type=module", "-e", code, KIT_RULE.as_uri()]
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        except FileNotFoundError:
+            raise RuntimeError("node was not found, and the document id is generated with it") from None
+        if r.returncode or not re.fullmatch(r"[0-7][0-9A-HJKMNP-TV-Z]{25}", r.stdout):
+            raise RuntimeError(f"the package's id generator gave no id: {(r.stderr or r.stdout).strip()[-300:]}")
+        return r.stdout
     core_tools = core_root() / "tools"
     sys.path.insert(0, str(core_tools))
     try:

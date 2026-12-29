@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-12-27T15:43:01Z",
+  "timestamp": "2026-12-29T07:26:46Z",
   "algorithm": "ed25519+blake2b512",
   "target": "tools/test-ulid.py",
-  "file-hash": "55040b1e028db3d2ae2c79fef6984ac5019bc94d50b324fa7d63a5784eb38837657cb67e40bcc9a29f539c06fc05d81bc49814b5034201855f91de049a29763e",
-  "signature": "cfAQbLz40WXH0Vx7QAgPs18d6Kryknb12QHFUTz84zDmvz1ksSL+wy4OIH3blzxtzeEtjxBcPcBLwZf6/hINBQ=="
+  "file-hash": "3138e465681e304cf21111fd4ca9b9f1ab46aba939c18777e40e9ff9527e0922288753f1838ab2c94b3880a50ee1ad5645c34aed4fe19729b865f6cd97e266c4",
+  "signature": "8hsZ9mqK8ZTbr4kXeT53V0osxb7pRhz4QPwoTP42GCZbjIpBWVvDgteVMhGkAGM+vU2TsjWY+33jCpqKVkE2Bg=="
 }

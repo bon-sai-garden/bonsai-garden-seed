@@ -19,7 +19,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { whyBad } from '../bonsai-garden-sign/lib/ulid-rule.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -122,6 +122,19 @@ t('check-agrees-with-ulid-py-file-for-file', () => {
   const differ = verdicts.filter(([, a, b]) => a !== b);
   return [differ.length === 0, verdicts.map(([k, a, b]) => `${k} ${a ? 'ok' : 'bad'}/${b ? 'ok' : 'bad'}`).join(', ')];
 });
+
+// The seal verifier's copy of the rule reads a .swift header too, and a copy without .swift is seen not to.
+const RULE = path.join(HERE, '..', 'bonsai-garden-sign', 'lib', 'ulid-rule.mjs');
+const swift = '// ---\n// id: 01NT0BONSAI20260903CODEX001\n// ---\n';
+const src = fs.readFileSync(RULE, 'utf8');
+const cut = src.replace(", '.swift']", ']');
+const without = await import(pathToFileURL(put('ulid-rule-noswift.mjs', cut)).href);
+const real = await import(pathToFileURL(RULE).href);
+t('the-verifier-rule-reads-a-swift-header', () => {
+  const [has, id] = real.readId(swift, 'a.swift');
+  return [has && id === '01NT0BONSAI20260903CODEX001', `has=${has}`];
+});
+t('mutant-without-swift-the-header-is-not-read', () => [cut !== src && without.readId(swift, 'a.swift')[0] === false, 'copy without .swift']);
 
 const failed = results.filter((x) => !x).length;
 console.log(

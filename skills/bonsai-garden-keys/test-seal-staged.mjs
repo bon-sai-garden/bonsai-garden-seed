@@ -4,7 +4,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-10
-// updated: 2026-10-10
+// updated: 2026-12-27
 // ---
 //
 // test-seal-staged.mjs — rt's spec §7 and the P2 minimum of the move into core: in a pot the keys arc seeded, `keys.mjs seal-staged` seals named staged files with the
@@ -389,6 +389,35 @@ t('nothing-reached-for-mono-or-the-network', () => {
   return [
     !W.siteAsked().network && touched.length === 0,
     `network ${W.siteAsked().network}, mentions of the unreachable root ${touched.length}`,
+  ];
+});
+
+// git's kind T: a tracked link that becomes a regular file is neither added nor modified, and was checked by nothing
+// (27 Dec 2026). The link is committed before the file takes its place.
+t('a-link-that-becomes-a-regular-file-is-checked-and-can-be-sealed', () => {
+  const p = pot();
+  sealArc(p);
+  const base = git(p, 'commit', '-q', '-m', 'the arc');
+  fs.symlinkSync('nowhere', path.join(p, 'was-a-link.txt'));
+  git(p, 'add', '--', 'was-a-link.txt');
+  const linked = git(p, 'commit', '-q', '--no-verify', '-m', 'the link');
+  fs.rmSync(path.join(p, 'was-a-link.txt'));
+  fs.writeFileSync(path.join(p, 'was-a-link.txt'), 'now a file\n');
+  git(p, 'add', '--', 'was-a-link.txt');
+  const kind = git(p, 'diff', '--cached', '--name-status').stdout.trim();
+  const before = check(p);
+  const s = seal(p, 'ana', ['was-a-link.txt']);
+  const after = check(p);
+  return [
+    base.code === 0 &&
+      linked.code === 0 &&
+      kind.startsWith('T') &&
+      before.code === 1 &&
+      /REFUSED was-a-link\.txt: its seal reads/.test(before.stdout) &&
+      s.code === 0 &&
+      after.code === 0 &&
+      /\b[12] staged/.test(after.stdout),
+    `kind ${kind}, check ${before.code}: ${before.stdout.trim().split('\n').pop()}, seal ${s.code}, check ${after.code}`,
   ];
 });
 

@@ -103,7 +103,13 @@ claude --version
 | uv | a version number |
 | Claude Code | a version number |
 
-If `python3` is not found, type `python --version` instead. If a command is not found, restart the computer once and check again.
+If `python3` is not found, type this instead:
+
+```bat
+python --version
+```
+
+If a command is not found, restart the computer once and check again.
 
 ---
 

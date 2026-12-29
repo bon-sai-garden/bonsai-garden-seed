@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-10-21T18:15:50Z",
+  "timestamp": "2026-12-27T21:26:34Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-keys/test-seal-staged.mjs",
-  "file-hash": "862dd5088e984cbefc56dcd0104057981b8da0c0029e97762d4ef70dc8abbb0c236b5c12ecfa98e317e6ca0de9b1036ab947ac4471d9d41193c099ff1bb39ed3",
-  "signature": "dUuuNHHi1dK/mG0j9Y4ZVckMS92DZSkrxni9rnJ6uUrAOQE1LW6WdLmvfKUGr4eIZUrSZkc9qkgyfJ/5v1cdCg=="
+  "file-hash": "f2759b43a11673a0adb7e8500f7b513afcecab6eabe6b1f4cafa8ad98c3ca80b8497ac2b5c7dc92337067fa78502adfe6338a7c2aac1044cbf1405f6e804a195",
+  "signature": "GHM9Ytwms7Tl6WwyZ6dLrTT1qvQIV1vbyw+nrnGR93CC/OO+JQKFFxavqY7jH0v38oRWjp6C8yPogzwzfTJ1BQ=="
 }

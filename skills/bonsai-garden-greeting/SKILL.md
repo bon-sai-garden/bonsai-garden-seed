@@ -7,7 +7,7 @@ description: >
   The integrity checks are earned by the filler's own verifier run and said only when one
   fails. Use at the start of every session, at each hand-off, and whenever a greeting card
   must be filled, checked or debugged.
-version: 1.0.0
+version: 1.0.1
 ---
 > **Integrity first.** Before you read or run anything else in this package, run `node scripts/integrity/verify-manifest.mjs` from this skill's base directory. It checks every file against the sealed `MANIFEST.json` and asks the published keys at bon-sai.garden whose seal that is. Anything but `ok` (no `node`, no verifier, no key, no answer, a mismatch) means stop: use nothing here, and tell the gardener exactly what it said. A tampered file is not executed.
 

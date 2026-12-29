@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MB0B3JSWEEJ3J94GD4QNNX4G",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-29T07:26:47Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "tools/readiness-gate/fixtures/labels.json",
+  "file-hash": "23b3ce45c004c2525007985fd3c175cd5ad20e8fe8c0e8571cf20422f54a76a9b69b1ea973392bf76026f0adb529f57e85027afc1c6ba4e2bd7b4af03d3466d2",
+  "signature": "dN5Iew/mvJZIqX6CsAnUkj/gjlkYxnXbcYbK87x3lna/g/nCFCW04aL0hCP1Oyo34T8wjQbszS9UOzcbWG5YDQ=="
+}

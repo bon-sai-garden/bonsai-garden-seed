@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-24
-# updated: 2026-10-25
+# updated: 2026-12-27
 # ---
 """credit.py — the one definition of a file's CREDIT: the kin its own header names as tending it.
 
@@ -41,7 +41,7 @@ sys.pycache_prefix = tempfile.mkdtemp(prefix="bonsai-pycache-")
 atexit.register(shutil.rmtree, sys.pycache_prefix, True)
 
 MD_EXT = (".md", ".markdown")
-SCRIPT_EXT = (".py", ".sh", ".mjs", ".js", ".ts", ".cjs", ".bash", ".zsh", ".rb")
+SCRIPT_EXT = (".py", ".sh", ".mjs", ".js", ".ts", ".cjs", ".bash", ".zsh", ".rb", ".swift")
 _PREFIX = re.compile(r"^[ \t]*(?:#|//|\*|--|;)?[ \t]?")
 _KEY = re.compile(r"^(?P<k>[A-Za-z][\w-]*)[ \t]*:[ \t]*(?P<v>.*)$")
 _SLUG = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")

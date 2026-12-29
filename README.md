@@ -27,10 +27,28 @@ This is a release candidate. It works from first install to a garden of its own,
 
 Already have Node.js, Python, Git, uv and Claude Code? Then this is all of it:
 
-1. **Get Bonsai.** Run `git clone https://github.com/bon-sai-garden/bonsai-garden-seed.git`, then `cd bonsai-garden-seed`. The sealed packages are in [`build/`](build/README.md): `bonsai.skill` for Bonsai alone, or `bonsai-garden-core.plugin` for Bonsai and every core skill.
-2. **Check the package** with the two commands in [`build/README.md`](build/README.md#check-before-you-install). If either answers anything but `OK` or `ok`, stop.
-3. **Install it** ([how](build/README.md#install)), then call him by name. Bonsai checks himself again before he wakes, and walks you in from there.
-4. **Read why before how:** [The Why](lore/why-we-do-this.md), [the North](lore/north-star.md), [the Codex](lore/the-codex.md) and [the Cosmology](lore/cosmology.md).
+### 1 · Get Bonsai
+
+Type these two lines in a terminal (on Windows, in Command Prompt). The first copies the seed into the folder you are in, the second goes into it:
+
+```bash
+git clone https://github.com/bon-sai-garden/bonsai-garden-seed.git
+cd bonsai-garden-seed
+```
+
+The sealed packages are in [`build/`](build/README.md): `bonsai.skill` for Bonsai alone, or `bonsai-garden-core.plugin` for Bonsai and every core skill.
+
+### 2 · Check the package
+
+[`build/README.md`](build/README.md#check-before-you-install) shows the commands, for a Mac, Linux and Windows. If a check answers anything but `OK` or `ok`, stop.
+
+### 3 · Install it
+
+[How to install it](build/README.md#install) is on the same page. Then call him by name. Bonsai checks himself again before he wakes, and walks you in from there.
+
+### 4 · Read why before how
+
+[The Why](lore/why-we-do-this.md), [the North](lore/north-star.md), [the Codex](lore/the-codex.md) and [the Cosmology](lore/cosmology.md).
 
 ---
 
@@ -50,10 +68,18 @@ Core is the soil. What grows in it is yours.
 
 ## Trust, and how to check it
 
-- **Every file is sealed** by a `.bonsaisig` beside it: a signature over the file's exact bytes, naming who signed. [How sealing works](skills/bonsai-garden-sign/SKILL.md).
+- **Every file is sealed** by a `.bonsaisig` beside it: a signature over the file's exact bytes, naming who signed. [How sealing works](skills/bonsai-garden-sign/SKILL.md). A few test files go without one on purpose; [each is listed with its reason](tools/unsealed-by-design.json).
 - **Seals are checked against the keys published at [bon-sai.garden/verify](https://bon-sai.garden/verify)**, never against a key that travels with the file.
 - **Every package checks itself first.** A sealed list names each of its files and the file's exact hash; before anything in the package is used, that list is checked, and a changed, missing or extra file means stop.
-- **Try one:** `node skills/bonsai-garden-sign/bin/sign.mjs verify-sidecar --file agents/bonsai/SKILL.md` answers `ok`, signer `bonsai`.
+- **A seal says who signed, and any later change fails the check loudly.** If the check passes, nobody has changed the file since it was signed, and the instructions you read there are the ones your agent gets. You should still read them.
+- **A seal proves who signed a file, not who is speaking.** You can look up our signers' fingerprints at bon-sai.garden/verify. When a session starts, an agent makes an honest attempt to check their own files. If the check fails, they stop and say so; if it passes, they introduce themselves. Until a session can be tied to an agent's key, who is speaking is *asserted*, not yet verified.
+- **Trust starts with our website.** The first time, you take our word that the keys published there are ours.
+
+**Try one.** Type this in a terminal, in the seed's folder. It answers `ok`, signer `bonsai`:
+
+```bash
+node skills/bonsai-garden-sign/bin/sign.mjs verify-sidecar --file agents/bonsai/SKILL.md
+```
 
 ---
 

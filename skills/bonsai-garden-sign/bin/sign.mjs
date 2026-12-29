@@ -45,6 +45,7 @@ import { assertNotEmbeddedFormat, hasEmbeddedSeal } from '../lib/document-format
 import { resolveGardenRoot, assertFingerprintMatchesRegistry } from '../lib/garden-root.mjs';
 import { potTrust, loadPins, potTrustPinned } from '../lib/pot-keys.mjs';
 import { loadBundle, keyFor } from '../lib/bundle-keys.mjs';
+import { showNotesAtExit } from '../lib/ledger-sources.mjs';
 import {
   verifyEmbeddedFile,
   verifySidecarFile,
@@ -52,6 +53,7 @@ import {
   verifySidecarFilePublished,
 } from '../lib/verify.mjs';
 import { findSidecar, legacySidecarPathFor, writeSealSidecar } from '../lib/sidecar-format.mjs';
+import { ledgerWords } from '../lib/ledger-verdict.mjs';
 import { prepareV2, v2Payload, stripRetiredBlocks, nowUtc, RETIRED_V1, RETIRED_SIDECAR_NAME } from '../lib/seal-v2.mjs';
 import { createHash } from 'node:crypto';
 import { resolveRole } from '../lib/credit.mjs';
@@ -309,8 +311,16 @@ async function cmdVerify(args) {
  * The printed shape is sign.py's, line for line. `resign-all.sh` greps this
  * output and `validate-metadata.py` maps its prefixes to issue codes, so the
  * first token of each line is an interface, not a presentation choice.
+ *
+ * Under a key ledger (the result carries `ledger`, ledger-verdict.mjs's whole answer) three things are added, the same in sign.py, and
+ * with none not one byte differs: `retired  <path>` on stdout with exit 4 for a seal an ended key made while it was good, never
+ * `retired-v1`; the ledger's own reason in the brackets of a FAIL, `[<verdict>: <reason>]`; and the format's sentence, word for word,
+ * after `  says:`. A word this tool does not know is a FAIL. The sentence and the reason are shown only where the ledger's word is
+ * the word printed: over changed bytes the key's `retired` would be read as the file's.
  */
-function reportVerdict({ status, meta, open, reason, accepted, sealedAt, foundAt, moved }, file, sidecarPath) {
+function reportVerdict({ status, meta, open, reason, accepted, ended, sealedAt, foundAt, moved, ledger, labSoftened }, file, sidecarPath) {
+  const word = ledger?.verdict === status ? ledger : null;
+  const says = word && ledgerWords(word);
   const g = (k) => meta?.[k] || '?';
   // F-12 (2026-10-21): the address is provenance, never a verdict. The first token stays `ok`; the line says where the
   // bytes were sealed only when they are found elsewhere, and the ok lines name both addresses then.
@@ -347,6 +357,13 @@ function reportVerdict({ status, meta, open, reason, accepted, sealedAt, foundAt
     okLines();
     return 0;
   }
+  if (word && status === 'retired' && ended) {
+    console.log(`retired  ${file}`);
+    if (says) console.log(`  says:      ${says}`);
+    if (labSoftened) console.log('  lab-preview: custody software-fallback accepted');
+    okLines();
+    return 4;
+  }
   if ((status === RETIRED_V1 || status === RETIRED_SIDECAR_NAME) && accepted) {
     // Accepted during the batch, so every caller that reads `ok` or exit 0 keeps
     // working — and the verdict is on the first line for every caller that looks.
@@ -366,8 +383,9 @@ function reportVerdict({ status, meta, open, reason, accepted, sealedAt, foundAt
     console.log(`  expected: ${sidecarPath}`);
     return 1;
   }
-  console.error(`FAIL     ${file}  [${status}]`);
-  if (reason) console.error(`  why:       ${reason}`);
+  console.error(`FAIL     ${file}  [${status}${word?.reason ? `: ${word.reason}` : ''}]`);
+  if (says) console.error(`  says:      ${says}`);
+  else if (reason && !word) console.error(`  why:       ${reason}`);
   if (meta) {
     console.error(`  signer:    ${g('signer')}`);
     if (meta.role) console.error(`  sealed as: ${meta.role}: ${meta.signer}`);
@@ -375,6 +393,9 @@ function reportVerdict({ status, meta, open, reason, accepted, sealedAt, foundAt
   }
   return 1;
 }
+
+/** What a pot or a bundle hands on when it does not say its own yes: a refusal, or a key ledger's `retired`, which is no yes either. */
+const notItsYes = (v) => ({ ...v, accepted: false });
 
 /**
  * `verify-sidecar <file> --keys pot --pot <dir> [--expect-fp <fp32> | --pins <file>]`: a pot vouching for its own files. A pot's yes is
@@ -418,7 +439,7 @@ function verifyInPot(file, args) {
     console.error(`error verifying sidecar for ${file}: ${err.message}`);
     return 1;
   }
-  if (result.status !== 'ok') return reportVerdict({ ...result, accepted: false }, file, result.sidecarPath); // a pot's only yes is pot-ok
+  if (result.status !== 'ok') return reportVerdict(notItsYes(result), file, result.sidecarPath); // a pot's only yes is pot-ok
   const m = result.meta || {};
   console.log(`pot-ok  ${file}  keys: pot ${pot.dir}${result.moved ? `  sealed at ${result.sealedAt}` : ''}`);
   if (result.labSoftened) console.log('pot-ok (lab-preview: custody software-fallback accepted)');
@@ -468,7 +489,7 @@ function verifyInBundle(file, args) {
     console.error(`error verifying sidecar for ${file}: ${err.message}`);
     return 1;
   }
-  if (result.status !== 'ok') return reportVerdict({ ...result, accepted: false }, file, result.sidecarPath); // a bundle's only yes is garden-ok
+  if (result.status !== 'ok') return reportVerdict(notItsYes(result), file, result.sidecarPath); // a bundle's only yes is garden-ok
   const m = result.meta || {};
   console.log(`garden-ok  ${file}  keys: bundle ${bundle.garden} (pinned)${result.moved ? `  sealed at ${result.sealedAt}` : ''}`);
   if (result.labSoftened) console.log('garden-ok (lab-preview: custody software-fallback accepted)');
@@ -741,6 +762,7 @@ async function main() {
   }
 }
 
+showNotesAtExit();
 main().catch((err) => {
   console.error(err.message);
   process.exitCode = 1;

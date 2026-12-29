@@ -28,14 +28,14 @@ const DAY_MS = 86400000;
 const MIN_DISTINCT_RANDOM = 7;
 const MAX_RUN = 5;
 export const MD_EXT = ['.md'];
-export const SCRIPT_EXT = ['.py', '.sh', '.mjs', '.js'];
+export const SCRIPT_EXT = ['.py', '.sh', '.mjs', '.js', '.swift'];
 
 // ulid.py NO_ID_NAMES: SKILL.md's frontmatter is the platform's (name, description, version
 // only), so its id lives in its seal, as for any file that cannot carry one. A README.md is the
 // forge's front page, where a frontmatter block renders as a table, and README.<name>.md a README
 // kept under another name and published as README.md: theirs live in their seals too (ulid.py
-// NO_ID_NAME_RE).
-export const NO_ID_NAMES = ['SKILL.md', 'README.md'];
+// NO_ID_NAME_RE), as does that of a SECURITY.md, which the forge shows as the security policy.
+export const NO_ID_NAMES = ['SKILL.md', 'README.md', 'SECURITY.md'];
 export const NO_ID_NAME_RE = /^README\.[a-z0-9-]+\.md$/;
 
 export function carriesId(p) {

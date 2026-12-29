@@ -35,6 +35,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { TOO_DEEP, tooDeep } from '../../bonsai-garden-sign/lib/attestation-reader.mjs';
 import { v2SchemaProblem } from '../../bonsai-garden-sign/lib/seal-v2.mjs';
 
 export const MANIFEST = 'RT-MANIFEST.json';
@@ -116,6 +117,7 @@ export function parseManifest(buf) {
   } catch {
     throw new Error(`${MANIFEST} is not JSON`);
   }
+  if (tooDeep(m)) throw new Error(`${MANIFEST} is malformed: ${TOO_DEEP}`);
   if (!m || (m.format !== MANIFEST_FORMAT && m.format !== MANIFEST_FORMAT_V1))
     throw new Error(`${MANIFEST} is not ${MANIFEST_FORMAT} (nor ${MANIFEST_FORMAT_V1}, an older rt's)`);
   if (typeof m.name !== 'string' || !VERSION_RE.test(m.version || ''))
@@ -150,6 +152,7 @@ export function readMinimum(file) {
   } catch (e) {
     throw new Error(`${file}: ${e.code === 'ENOENT' ? 'not found' : 'not JSON'}`);
   }
+  if (tooDeep(m)) throw new Error(`${file}: ${TOO_DEEP}`);
   if (!m || m.format !== MINIMUM_FORMAT) throw new Error(`${file} is not ${MINIMUM_FORMAT}`);
   if (typeof m.name !== 'string' || !m.name || !VERSION_RE.test(m['min-version'] || ''))
     throw new Error(`${file} names no rt and minimum version`);
@@ -170,6 +173,7 @@ export function readRecord(file) {
   } catch (e) {
     throw new Error(`${file}: ${e.code === 'ENOENT' ? 'not found' : 'not JSON'}`);
   }
+  if (tooDeep(p)) throw new Error(`${file}: ${TOO_DEEP}`);
   if (!p || p.format !== RECORD_FORMAT) throw new Error(`${file} is not a pot's rt record (${RECORD_FORMAT})`);
   if (typeof p.name !== 'string' || !VERSION_RE.test(p.version || '') || !SHA_RE.test(p['manifest-sha256'] || '')) {
     throw new Error(`${file} names no rt, version and manifest sha256`);

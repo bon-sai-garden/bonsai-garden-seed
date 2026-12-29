@@ -48,6 +48,7 @@
 import { webcrypto, createHash } from 'node:crypto';
 import { V2_FORMAT, v2Payload, v2SchemaProblem } from './seal-v2.mjs';
 import { HOLDERS } from './attestation-reader.mjs';
+import { siteKeys } from './ledger-sources.mjs';
 
 export const PUBLISHED_VERIFY_URL = 'https://bon-sai.garden/verify';
 
@@ -80,7 +81,13 @@ export const WORKSHOP_VERIFY_PK = 'nC0eCKpG+TXJhDQu1eQx9YHUQ3GaCpqUAt3s7H0adj0='
  * `retry` is a parameter for the tests only (fast delays, short timeouts); like `fetchImpl` and `pinnedKey` it has no
  * environment variable, and nothing here can turn the retry into a way to believe an answer: every attempt is judged alone.
  */
-export const RETRY = Object.freeze({ attempts: 3, delaysMs: [500, 1500], jitter: 0.25, timeoutMs: 10000, capMs: 30000 });
+export const RETRY = Object.freeze({
+  attempts: 3,
+  delaysMs: [500, 1500],
+  jitter: 0.25,
+  timeoutMs: 10000,
+  capMs: 30000,
+});
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const transientStatus = (s) => s === 429 || (s >= 500 && s <= 599);
@@ -88,7 +95,9 @@ const transientStatus = (s) => s === 429 || (s >= 500 && s <= 599);
 /**
  * POST `body` to `url` and return the parsed /verify-shaped JSON, retrying the transient. `words` holds the wording of the
  * four failures (each a function), so that the two callers keep the lines they always had.
- *   { json } | { status: 'keys-unreachable' | 'answer-malformed', reason }
+ * `bytes` is the answer as it arrived: under a key ledger that is what is judged, because decoding and parsing hide what two readers
+ * would read apart (rulings R26 and R27).
+ *   { json, bytes } | { status: 'keys-unreachable' | 'answer-malformed', reason }
  */
 async function fetchAnswer({ url, body, fetchImpl, retry = RETRY, words }) {
   const cfg = { ...RETRY, ...retry };
@@ -107,10 +116,13 @@ async function fetchAnswer({ url, body, fetchImpl, retry = RETRY, words }) {
     last = await attemptOnce({ url, body, fetchImpl, timeoutMs: Math.min(cfg.timeoutMs, left), words });
     if (!last.transient) break;
   }
-  if (last.json) return { json: last.json };
+  if (last.json) return { json: last.json, bytes: last.bytes };
   const { status, reason } = last;
   return { status, reason: n > 1 ? `${reason} (after ${n} attempts)` : reason };
 }
+
+/** Bytes as `Response.text()` reads them: a byte order mark dropped, a bad byte replaced. Under a ledger the bytes themselves are judged. */
+const asText = (bytes) => new TextDecoder().decode(bytes);
 
 async function attemptOnce({ url, body, fetchImpl, timeoutMs, words }) {
   let resp;
@@ -129,15 +141,17 @@ async function attemptOnce({ url, body, fetchImpl, timeoutMs, words }) {
     return { status: 'keys-unreachable', reason: words.http(resp.status), transient: transientStatus(resp.status) };
   }
   let answer;
+  let bytes;
   try {
-    answer = await resp.json();
+    bytes = Buffer.from(await resp.arrayBuffer());
+    answer = JSON.parse(asText(bytes));
   } catch {
     return { status: 'answer-malformed', reason: words.notJson(), transient: true };
   }
   if (!answer || typeof answer !== 'object' || typeof answer.ok !== 'boolean') {
     return { status: 'answer-malformed', reason: words.notContract(), transient: true };
   }
-  return { json: answer };
+  return { json: answer, bytes };
 }
 
 /** The worker's canonical form: keys sorted, response_sig excluded. */
@@ -166,10 +180,12 @@ export async function answerSigHolds(answer, pinnedB64) {
 
 /**
  * Ask the site once and believe the answer only if it is signed by the pinned key.
+ * With a key ledger in force the caller passes `believes` (verify.mjs), which gets the answer's bytes, and the keys its certificate lists decide.
  * Returns { answer } for a vouched `ok:true`, else { status, reason } — one of
  * keys-unreachable · answer-malformed · rejected · answer-unsigned · answer-forged.
  */
-async function askSite(body, { fetchImpl, pinnedKey, url, retry }) {
+async function askSite(body, { fetchImpl, pinnedKey, url, retry, believes }) {
+  const holds = believes ? () => believes(got.bytes) : (a) => answerSigHolds(a, pinnedKey);
   const got = await fetchAnswer({
     url,
     body,
@@ -198,7 +214,7 @@ async function askSite(body, { fetchImpl, pinnedKey, url, retry }) {
       reason: `${url} answered ok without a response_sig; an unsigned answer is not believed`,
     };
   }
-  if (!(await answerSigHolds(answer, pinnedKey))) {
+  if (!(await holds(answer))) {
     return {
       status: 'answer-forged',
       reason: `the answer's response_sig does not verify under the workshop verifier key; not believed`,
@@ -265,6 +281,7 @@ export async function adjudicatePublishedV2({
   pinnedKey = WORKSHOP_VERIFY_PK,
   url = PUBLISHED_VERIFY_URL,
   retry,
+  believes,
 }) {
   const meta = { ...data };
   const say = (status, reason) => ({ status, meta, reason });
@@ -273,7 +290,7 @@ export async function adjudicatePublishedV2({
   const payload = v2Payload(data);
   const r = await askSite(
     { format: V2_FORMAT, signer: data.signer, payload: payload.toString('utf8'), signature: data.signature },
-    { fetchImpl, pinnedKey, url, retry },
+    { fetchImpl, pinnedKey, url, retry, believes },
   );
   if (!r.answer) return say(r.status, r.reason);
   const a = r.answer;
@@ -311,9 +328,12 @@ const HEX64 = /^[0-9a-f]{64}$/;
  * no envelope expected (a 64-hex `envelopeSha256` and a 32-hex `rootFingerprint`, and a `sequence` that is a count when one is
  * named), a receipt that says nothing of either would match on two blanks. The caller's omission is its own status, not the origin's.
  *   { ok: true, receipt } | { ok: false, status, reason }
+ * Under a key ledger (`trust`, as verify.mjs takes it; left out, the one this machine holds) the certificate's answer keys decide, active
+ * and retired, and never a revoked one: `pinnedKey` alone no longer does. A caller hands the receipt over as
+ * the bytes that came: its text no longer shows a bad byte, and the parsed object shows nothing.
  *   status: receipt-unchecked · receipt-malformed · receipt-refused · receipt-unsigned · receipt-forged · receipt-other-envelope
  */
-export async function adjudicateReceipt({ text, expect, format, pinnedKey = WORKSHOP_VERIFY_PK }) {
+export async function adjudicateReceipt({ text, expect, format, pinnedKey = WORKSHOP_VERIFY_PK, trust }) {
   const no = (status, reason) => ({ ok: false, status, reason });
   if (typeof format !== 'string' || !format)
     return no('receipt-unchecked', 'no receipt format was named to check against; nothing is believed');
@@ -329,16 +349,28 @@ export async function adjudicateReceipt({ text, expect, format, pinnedKey = WORK
     return no('receipt-unchecked', 'no envelope was named to check the receipt against; nothing is believed');
   let r;
   try {
-    r = typeof text === 'string' ? JSON.parse(text) : text;
+    if (text instanceof Uint8Array) r = JSON.parse(asText(text));
+    else r = typeof text === 'string' ? JSON.parse(text) : text;
   } catch {
     return no('receipt-malformed', 'the origin did not answer JSON; not believed');
   }
-  if (!r || typeof r !== 'object' || Array.isArray(r)) return no('receipt-malformed', 'the origin did not answer a receipt; not believed');
+  if (!r || typeof r !== 'object' || Array.isArray(r))
+    return no('receipt-malformed', 'the origin did not answer a receipt; not believed');
   if (r.format !== format) return no('receipt-malformed', `the answer is not a ${format} receipt; not believed`);
   if (r.ok !== true) return no('receipt-refused', 'the origin did not take it (it says no more than that)');
-  if (typeof r.response_sig !== 'string') return no('receipt-unsigned', 'the receipt carries no signature; an unsigned receipt is not believed');
-  if (!(await answerSigHolds(r, pinnedKey)))
-    return no('receipt-forged', "the receipt's signature does not verify under the workshop verifier key; not believed");
+  if (typeof r.response_sig !== 'string')
+    return no('receipt-unsigned', 'the receipt carries no signature; an unsigned receipt is not believed');
+  const forged = no(
+    'receipt-forged',
+    "the receipt's signature does not verify under the workshop verifier key; not believed",
+  );
+  const listed = await siteKeys('receipt', { trust, pinnedKey });
+  if (listed?.stop) return no('receipt-unchecked', `${listed.stop.reason}; not believed`);
+  if (listed) {
+    if (!listed.believes(text)) return forged;
+  } else {
+    if (!(await answerSigHolds(r, pinnedKey))) return forged;
+  }
   if (
     r.envelope_sha256 !== expect?.envelopeSha256 ||
     r.root_fingerprint !== expect?.rootFingerprint ||
@@ -363,11 +395,14 @@ const RELAYED_KEYS = new Set(['root', 'namespace', 'custody', 'lab-preview', 'ho
 const DAY_LIKE = /\d{4}-\d{2}-\d{2}/;
 
 /** A day, a timestamp or an epoch anywhere in a value, by shape: the property A49 holds, whatever the key is called. */
-function hasDay(v) {
-  if (typeof v === 'string') return DAY_LIKE.test(v);
-  if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v) >= 1e9;
-  if (Array.isArray(v)) return v.some(hasDay);
-  if (v && typeof v === 'object') return Object.entries(v).some(([k, x]) => !NOT_ABOUT_THE_LIST.has(k) && hasDay(x));
+function hasDay(answer) {
+  const left = [answer]; // a list and no call to itself: nobody has signed the answer yet, and one nested deeply enough would stop the program (R36)
+  while (left.length) {
+    const v = left.pop();
+    if (typeof v === 'string' ? DAY_LIKE.test(v) : typeof v === 'number' && Number.isFinite(v) && Math.abs(v) >= 1e9) return true;
+    if (Array.isArray(v)) for (const x of v) left.push(x);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!NOT_ABOUT_THE_LIST.has(k)) left.push(x);
+  }
   return false;
 }
 
@@ -384,21 +419,26 @@ function hasDay(v) {
  * holds the same rule, A49). So is one whose `relayed.holder` is absent, not a string or none of core's HOLDERS (0.9.7, A61: never
  * guessed), one with a `kind` beside `relayed` (A60: the origin's frames are for its own kin), one with a `holder` outside
  * `relayed`, and a lapsed one that carries `relayed`: a reader that dropped a stray key would keep the page clean and hide the leak.
+ * Under a key ledger (`trust`, as for a receipt) only an active answer key of the certificate is believed, and with a ledger that may not be
+ * believed nothing is sent.
  * `ok: true` beside `lapsed: true` is no answer the origin gives: malformed. A relayed or lapsed
  * answer is believed only when signed under the pinned key, it echoes the `fingerprint` asked (so that a signed answer cannot
  * be carried to another question), and a relayed one is for the root asked.
  *   { status: 'relayed', answer } · { status: 'lapsed' } · { status: 'miss' } · { status: 'bad-fingerprint', reason } ·
- *   { status: 'keys-unreachable' | 'answer-malformed' | 'answer-unsigned' | 'answer-forged', reason }
+ *   { status: 'keys-unreachable' | 'answer-malformed' | 'answer-unsigned' | 'answer-forged' | 'answer-unchecked', reason }
  */
 export async function lookupFingerprint({
   fingerprint,
   fetchImpl = fetch,
   pinnedKey = WORKSHOP_VERIFY_PK,
+  trust,
   url = PUBLISHED_VERIFY_URL,
   retry,
 }) {
   if (typeof fingerprint !== 'string' || !HEX32.test(fingerprint))
     return { status: 'bad-fingerprint', reason: 'the fingerprint asked is not 32 lowercase hex; nothing was sent' };
+  const listed = await siteKeys('answer', { trust, pinnedKey });
+  if (listed?.stop) return { status: 'answer-unchecked', reason: `${listed.stop.reason}; nothing was sent` };
   const got = await fetchAnswer({
     url,
     body: { fingerprint },
@@ -429,13 +469,25 @@ export async function lookupFingerprint({
     return { status: 'answer-malformed', reason: `${url} answered ok and lapsed at once; no such answer is given` };
   if (a.ok !== true && a.lapsed !== true) return { status: 'miss' };
   if (typeof a.response_sig !== 'string')
-    return { status: 'answer-unsigned', reason: `${url} answered without a response_sig; an unsigned answer is not believed` };
-  if (!(await answerSigHolds(a, pinnedKey)))
-    return { status: 'answer-forged', reason: "the answer's response_sig does not verify under the workshop verifier key; not believed" };
+    return {
+      status: 'answer-unsigned',
+      reason: `${url} answered without a response_sig; an unsigned answer is not believed`,
+    };
+  if (!(listed ? listed.believes(got.bytes) : await answerSigHolds(a, pinnedKey)))
+    return {
+      status: 'answer-forged',
+      reason: "the answer's response_sig does not verify under the workshop verifier key; not believed",
+    };
   if (a.fingerprint !== fingerprint)
-    return { status: 'answer-malformed', reason: `${url} answered for another fingerprint than the one asked (a signed answer carried to another question?)` };
+    return {
+      status: 'answer-malformed',
+      reason: `${url} answered for another fingerprint than the one asked (a signed answer carried to another question?)`,
+    };
   if (a.lapsed === true) return { status: 'lapsed' };
   if (!a.relayed || typeof a.relayed !== 'object' || a.relayed.root !== fingerprint)
-    return { status: 'answer-malformed', reason: `${url} answered something that is not a relayed key list for this root` };
+    return {
+      status: 'answer-malformed',
+      reason: `${url} answered something that is not a relayed key list for this root`,
+    };
   return { status: 'relayed', answer: a };
 }

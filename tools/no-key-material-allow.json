@@ -1,0 +1,70 @@
+{
+  "_what": "The files of core where a 64-hex string may stand, each with its reason (tools/check-no-key-material.py, rule K3; spec-key-architecture-v2 §5.2). An entry that matches no file refuses. A sealing seat reads every change to this list: adding a file here is saying what its 64-hex strings are.",
+  "format": "bonsai-garden-no-key-material-allow/1",
+  "allow": [
+    {
+      "path": "agents/bonsai/assets/portrait-thumb.b64.meta",
+      "why": "the thumbnail's sha256, a hash"
+    },
+    {
+      "path": "agents/bonsai/references/presence.md",
+      "why": "a portrait's sha256, a hash"
+    },
+    {
+      "path": "agents/bonsai/references/witness/eisai.md",
+      "why": "an image's sha256, a hash"
+    },
+    {
+      "path": "agents/bonsai/references/witness/mori-shin.md",
+      "why": "a mark lock's SHA-256, a hash"
+    },
+    {
+      "path": "build/*.sha256",
+      "why": "each built archive's sha256, a hash"
+    },
+    {
+      "path": "requirements-lock.txt",
+      "why": "pip --hash=sha256 pins, hashes"
+    },
+    {
+      "path": "skills/bonsai-garden-mark/requirements-curation.txt",
+      "why": "pip --hash=sha256 pins, hashes"
+    },
+    {
+      "path": "skills/bonsai-garden-core-plugin/scripts/fixtures/wycheproof/ed25519_test.json",
+      "why": "Wycheproof's public Ed25519 test vectors, published test keys"
+    },
+    {
+      "path": "skills/bonsai-garden-core-plugin/scripts/package.py",
+      "why": "the licence texts' sha256, hashes"
+    },
+    {
+      "path": "skills/bonsai-garden-core-plugin/scripts/test_text_only.py",
+      "why": "RFC 8032's published test vector keys"
+    },
+    {
+      "path": "skills/bonsai-garden-lens-gate/lenses/*.lens.json",
+      "why": "each lens's sha256, a hash"
+    },
+    {
+      "path": "skills/bonsai-garden-mark/engine-smoke.mjs",
+      "why": "an expected SHA-256 of a mark, a hash"
+    },
+    {
+      "path": "skills/bonsai-garden-mark/verify.mjs",
+      "why": "an expected SHA-256 of a mark, a hash"
+    },
+    {
+      "path": "skills/bonsai-garden-sign/test-salt-secret.mjs",
+      "why": "salt-secret test vectors from throwaway test masters"
+    },
+    {
+      "path": "skills/bonsai-garden-keys/fixtures/key-v2-vectors.json",
+      "why": "key v2's shared test vectors: fixture public keys, hashes and signatures, all from the public test seed (lib/fixture-keys.mjs); no private key"
+    },
+    {
+      "path": "skills/bonsai-garden-keys/references/key-ledger-format.md",
+      "why": "three published constants: the y of two Ed25519 points of small order, which no key may have, and the first bytes of every OpenTimestamps file"
+    }
+  ]
+}

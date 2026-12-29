@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MAW2V1EPN3T0RG227W411MBA",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-28T16:30:07Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/test-key-ledger-py-mutants.py",
+  "file-hash": "3f0e5a6aa37ceeeb6bdd6b4d279d663d243db03cc5ae62dda3d1c07ac58d111894969f63db82a9f2330c41769e9683c08d5921d360ef1f28a11a176c493cbcad",
+  "signature": "9kYHq/kazqo61I93JmBqxc8GsNBHdpaMC59PBgoB92zD2ha++UvBEjJgGVJIH8sjLEO25eimvZ32BNze+MsyAA=="
+}

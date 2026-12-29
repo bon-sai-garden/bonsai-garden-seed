@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-24
-# updated: 2026-12-22
+# updated: 2026-12-28
 # ---
 """package.py — one logical builder. Core holds the capability; the pot says what to package.
 
@@ -608,12 +608,16 @@ SIGN_SHIP = (
     "references",
     "seal-policy.json",
 )  # the v1 cutover travels with the verifier
+# Two pages the programs name and a package has no use for: the identity stands beside a SKILL.md, and core's does not travel; the signing
+# service is about sealing, and a package only checks.
+PAGES_AT_HOME = {"identity.md", "signing-service.md"}
 MARK_NAMES = ("mark.svg", "{slug}-mark.svg")  # 3.0 body first, pre-crossing second
 MAX_ARCHIVE_BYTES = 7 * 1024 * 1024
 # The Claude app refuses a skill of more than 200 files (the gardener, 2026-10-18 ~18:50: "the bonsai skill contains
-# too many files (200 is the limit)"; Bonsai's unit then held 210, 99 of them seals). Counted in each
+# too many files (200 is the limit)"; Bonsai's unit then held 210, 99 of them seals; the gap to it is said from 197 on). Counted in each
 # skill folder as it is zipped, every seal and MANIFEST.json included: a .skill, and every skills/<name>/ of a plugin.
 MAX_UNIT_FILES = 200
+WARN_UNIT_FILES = 197
 # What the upload takes beyond `claude plugin validate`, which passed both refused uploads of bon-sai-team: a plugin
 # description of at most 500 characters (the upload's own words, 2026-10-25: 1.5.2 was refused at 741, a limit the
 # app did not hold on 10-14), a skill description of at most 1,024. Counted as the upload's JavaScript counts a string,
@@ -817,11 +821,27 @@ def _tracked(p: Path) -> bool:
     return os.path.relpath(p, top) in _TRACKED[top]
 
 
+_SHALLOW = None
+
+
+def _shallow(text):
+    """A paper this program did not write: its value, or a ValueError when it is no JSON or nested past 64 levels (key_ledger.py, `shallow`)."""
+    global _SHALLOW
+    if _SHALLOW is None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("garden_key_ledger", Path(__file__).resolve().parents[2] / "bonsai-garden-keys" / "lib" / "key_ledger.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _SHALLOW = mod.shallow
+    return _SHALLOW(text)
+
+
 def is_release(root: Path) -> bool:
     """A release checkout: it carries a release manifest at its root (`<NAME>-MANIFEST.json`, RELEASE_MANIFEST_FORMAT)."""
     for m in root.glob("*-MANIFEST.json"):
         try:
-            if json.loads(m.read_text(encoding="utf-8")).get("format") == RELEASE_MANIFEST_FORMAT:
+            if _shallow(m.read_text(encoding="utf-8")).get("format") == RELEASE_MANIFEST_FORMAT:
                 return True
         except (OSError, ValueError, AttributeError):
             continue
@@ -1741,7 +1761,9 @@ def stage_unit(u: Unit, stage: Path, pl: PackageList, keys: str, review: bool, c
             raise Refused(f"{VERIFY_MANIFEST} is not committed in core — the check cannot travel")
         for n in SIGN_SHIP:
             s = SIGN_DIR / n
-            if s.is_dir():
+            if n == "references":
+                _verifier_pages(s, idir / "bonsai-garden-sign")
+            elif s.is_dir():
                 _copytree(s, idir / "bonsai-garden-sign" / n)
             elif not (s.is_file() and _cp(s, idir / "bonsai-garden-sign" / n)):
                 raise Refused(f"core's verifier is incomplete: {s} missing or not committed")
@@ -2529,7 +2551,7 @@ def _other_keys(pl: PackageList, root_name: str, keep: set[str], who: str) -> li
     if lst is None or not lst.is_file():
         return []
     try:
-        body = json.loads(lst.read_text(encoding="utf-8"))["body"]
+        body = _shallow(lst.read_text(encoding="utf-8"))["body"]
         entries = [
             ("the root's key", body["garden"]["root-fingerprint"], body["garden"]["root-public-key"]),
             ("the guardian's key", body["guardian"]["fingerprint"], body["guardian"]["public-key"]),
@@ -2629,7 +2651,7 @@ def _lineage_exemption(u: Unit, stage: Path, pl: PackageList, keys: str = "publi
     if known != {pfp}:
         return no(f"the registry does not name {pfp[:8]} as {parent}'s one key")
     try:
-        sd = json.loads(side.read_text(encoding="utf-8"))
+        sd = _shallow(side.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return no("its seal cannot be read")
     if sd.get("signer") != parent or sd.get("role") != "owner" or str(sd.get("fingerprint") or "").lower() != pfp or not str(sd.get("target") or "").endswith("bunshin-attestation.md"):
@@ -2685,7 +2707,7 @@ def _shared_doc_allowances(u: Unit, stage: Path, pl: PackageList, keys: str = "p
             no("it is not byte for byte its home's, with its home's seal")
             continue
         try:
-            sd = json.loads(side.read_text(encoding="utf-8"))
+            sd = _shallow(side.read_text(encoding="utf-8"))
         except ValueError:
             no("its seal cannot be read")
             continue
@@ -4096,9 +4118,24 @@ def upload_length(s: str) -> int:
     return len(s.encode("utf-16-le")) // 2
 
 
+def _verifier_pages(src: Path, home: Path) -> None:
+    """Of the verifier's reference pages, the ones a program that travels sends its reader to (`references/<page>`), each with its seal. The
+    others (and PAGES_AT_HOME) belong to core's own signing skill: in a kin's package nobody is ever sent
+    to them, and each is two of the 200 files a skill may hold (28 Dec 2026, Bonsai's unit at 201). Called after the programs are staged."""
+    said = "\n".join(f.read_text(encoding="utf-8") for f in [*home.rglob("*.mjs"), home.parent / VERIFY_MANIFEST.name])
+    named = set(re.findall(r"references/([A-Za-z0-9._-]+\.md)", said)) - PAGES_AT_HOME
+    for page in sorted(named):
+        if (src / page).is_file() and not _cp_sealed(src / page, home / "references" / page):
+            raise Refused(f"core's verifier is incomplete: {src / page} is not committed")
+    if not (home / "references").is_dir():
+        raise Refused("core's verifier names none of its reference pages: the rule that picks them has gone blind")
+
+
 def _within_file_ceiling(where: str, folder: Path) -> None:
     """Refuse a skill folder of more files than the app takes, before anything is zipped."""
     n = sum(1 for f in folder.rglob("*") if f.is_file())
+    if WARN_UNIT_FILES <= n <= MAX_UNIT_FILES:
+        print(f"  ! {where}: {n} files, and a skill may hold {MAX_UNIT_FILES}: a new file and its seal are two")
     if n > MAX_UNIT_FILES:
         seals = sum(1 for f in folder.rglob("*.bonsaisig") if f.is_file())
         raise Refused(

@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MB0BB4CTVB3WBZQZ3364YAY8",
+  "signer": "fuji-shin",
+  "role": "owner",
+  "fingerprint": "02005daa83f430ae21122e42cea925a0",
+  "timestamp": "2026-12-29T07:30:55Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-validate/references/changelog.md",
+  "file-hash": "545a0dc611ec8dfce47e99c92e1982d2be3b4d8aeb5904beab002bc1132bb8af0f11c91d48563a84feb389820ad13fe3ebcc8b96db71e117b56a908c90055629",
+  "signature": "Jrc9EBA71zwZvxkw+afkWN88enQAEtW3nq7EAEaagnK/C6ag/Xqc1z+i9gZA/8uAi/szZLIzi3aT2PRXOFqFCA=="
+}

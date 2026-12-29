@@ -4,9 +4,9 @@
   "signer": "mori-shin",
   "role": "owner",
   "fingerprint": "3b4054bab2e8f668fdec615d8d67287e",
-  "timestamp": "2026-12-21T12:55:27Z",
+  "timestamp": "2026-12-29T00:42:49Z",
   "algorithm": "ed25519+blake2b512",
   "target": "rituals/specs/spec-key-architecture-v2.md",
-  "file-hash": "d5b17b2fdeba0b8609edcacb08eb8e90d8e97601e0e865c0e8154437403a723ae0d0bea0e80cfcd948a08ee0c3b3044d93a5008211913c00ca1d83de2c8c5bf8",
-  "signature": "8BnAk77s6YftJUVAIAQt5vx417y8lQf6IdL6HzDoF0vBJ8wcohcNaxCrO7oDYLvEjVL2TAhBrqQ5gCtV05puDw=="
+  "file-hash": "a81d0bd9059c04f117f38ec7a8bbfd5d98f8c31da9a6a079e09ee9208d4fb04ee0647794afa0514aeb8d56567fb17661c2a24284048e14d03a0956e9d43811f6",
+  "signature": "KA51azrnUau4yZNfIPq+oEsb4ps0iX+JGvgALcJ9ry03XwR1NecbGRb/tR8ww8bCQckaDhoC+V5sS8AmMOqjCw=="
 }

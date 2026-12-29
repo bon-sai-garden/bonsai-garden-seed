@@ -454,6 +454,19 @@ check(
     manifest.stderr.strip() or top(manifest),
 )
 
+# A manifest so deeply nested that reading or printing it stops Python: the card is drawn all the same, with the loud line. Some Pythons
+# stop at the read, 3.14 only where the value is printed, so the depth is counted and one more than 64 is refused everywhere.
+for how, before, after in (("lists", "[", "]"), ("objects", '{"a":', "}")):
+    for levels in (64, 65, 20_000, 200_000):
+        for where in ("beside the slug", "as the slug") if levels > 64 else ("beside the slug",):
+            body = answer("orma", name="MANIFEST.json", tag=f"{how}-{levels}-{where}")
+            deep = before * (levels - 1) + "0" + after * (levels - 1)  # the manifest itself is the first level
+            body.write_text(f'{{"slug":"orma","x":{deep}}}' if where == "beside the slug" else f'{{"slug":{deep}}}')
+            r = card("orma", "--sealed-file", str(body), plain=True)
+            ok = "▲" not in r.stdout if levels == 64 else "full fingerprint failed" in top(r) and "more than 64" in top(r)
+            check(f"a MANIFEST.json with {levels} {how} inside one another, {where}: {'quiet' if levels == 64 else 'drawn, with the loud line'}",
+                  r.returncode == 0 and ok, (r.stderr.strip().splitlines() or [top(r)])[-1][:200])
+
 # The held state (the gardener, 2026-10-25, through Tasai: one plain line until the owner re-seal; Mori-shin's read of
 # 2026-10-26, B, and her row 13): a newborn's body is sealed by the garden's guardian as custodian until the kin re-seals
 # it as owner. Where the roster is at hand and says the kin is forming and the signer is the roster's one guardian, the full

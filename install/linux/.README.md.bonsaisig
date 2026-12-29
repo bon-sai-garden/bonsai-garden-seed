@@ -4,9 +4,9 @@
   "signer": "tasai",
   "role": "owner",
   "fingerprint": "008016198a47d99e0eda6b533a56cde3",
-  "timestamp": "2026-12-27T13:07:43Z",
+  "timestamp": "2026-12-29T11:08:01Z",
   "algorithm": "ed25519+blake2b512",
   "target": "install/linux/README.md",
-  "file-hash": "887e5bb512a1857d5d5ee895e585a2d94d4b17619064c58daecd012b2ccdb9e18f7bec4f2ad97a3c6289cc2868dbb24ec2d7f8ba67037cbbae1495520fcc3e78",
-  "signature": "ZDO5REV4h3/c2yX80QK7zdMaARyKneGpcuRUx2Ugp9uhh7CIv7GjEjT4MrPy8ZqndBT9bCkJSeL3QcE12DCaAA=="
+  "file-hash": "82850b68a3217b3b526ffd5b93fc2f1ea7d16a97f124f4a58f6dd93f1708f4e075e4377cf9ac4792607feada8ff527ae1b2fa539126a1fd843e4ab6d728c41c9",
+  "signature": "nVAhkEtkatD6jtKLc61ADdIuQzQYn6pk9B/Eu14RfrM4uF4/Wg3BN6VkJNFJ2ixZc1teG/ciuMKZ2BuA541cDA=="
 }

@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-10-21T20:22:22Z",
+  "timestamp": "2026-12-29T07:47:48Z",
   "algorithm": "ed25519+blake2b512",
   "target": "tools/unsealed-by-design.json",
-  "file-hash": "85c12867c736a38b6fd68127712d63d9a968ca15b2667fa889ae25dcfe83fd2675d70e81554d91b6e8f5461aadcbe4dfbca479c04662f107ed986aec820392b7",
-  "signature": "sVxKKeUA6Q7zGzcX6EU834bVwktDtZiipGnxvRCecF8eyA3/5g/jXjjNEGg8QI1OaAr/d1N99R8V+jxT1GfWBA=="
+  "file-hash": "e9ce9d8b007910db2c1ceec22bc20738d47edb258ef01c45fc1798e965dd15d9568b5040511b5df0c38b53eab1bdc26caae9811570d1f41eff76c49b6644aede",
+  "signature": "KR5woBvZlGEvQfLprCtGRZ4C9lpeyL4Qx3UXzANU9Cx6hF1UeEVidyk6ZQHtKfWGe43IUcZjWlUfUMnIbV/+AQ=="
 }

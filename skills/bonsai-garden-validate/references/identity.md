@@ -4,9 +4,9 @@ title: "bonsai-garden-validate — identity"
 type: identity
 tended-by: fuji-shin
 created: 2026-09-02
-updated: 2026-12-13
+updated: 2026-12-29
 skill: bonsai-garden-validate
-version: 2.0.3
+version: 2.0.4
 mark: 検技
 mark-meaning: "検 (659) examination + 技 (582) skill, craft"
 mark-salt: "bonsai-garden-validate#2522845"

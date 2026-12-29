@@ -320,6 +320,18 @@ def fullfp_verdict(rc: int, out: str, slug: str, fingerprint: str, guardian=None
     return "fail", said
 
 
+def deeper_than(value, levels: int) -> bool:
+    """Whether more than `levels` lists and objects stand inside one another, counted without a call to itself."""
+    left = [(value, 1)]
+    while left:
+        v, level = left.pop()
+        if isinstance(v, (list, dict)):
+            if level > levels:
+                return True
+            left.extend((x, level + 1) for x in (v.values() if isinstance(v, dict) else v))
+    return False
+
+
 def body_problem(f: Path, slug: str) -> str:
     """'' when f is the body file of `slug`, else why not. A body file is one of three: the vessel's SKILL.md, a
     bunshin's agent.md inside the parent's vessel (both with frontmatter `name: <slug>`), or an installed package's
@@ -331,8 +343,14 @@ def body_problem(f: Path, slug: str) -> str:
     except (OSError, UnicodeDecodeError) as e:
         return f"the sealed file cannot be read ({e})"
     if f.name == "MANIFEST.json":
+        too_deep = "the sealed file is a MANIFEST.json with more than 64 lists and objects inside one another, so it is not read"
         try:
-            got = json.loads(text).get("slug")
+            manifest = json.loads(text)
+            if deeper_than(manifest, 64):  # some Pythons stop at the read, others only where the value is printed
+                return too_deep
+            got = manifest.get("slug")
+        except RecursionError:
+            return too_deep
         except (ValueError, AttributeError):
             got = None
         return "" if got == slug else f"the sealed file is a MANIFEST.json for {got or 'no slug'}, not {slug}"

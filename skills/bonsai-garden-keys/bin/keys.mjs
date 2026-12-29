@@ -2014,7 +2014,8 @@ function gitIn(pot, args) {
   return r;
 }
 const zsplit = (out) => out.split('\0').filter(Boolean);
-const stagedIn = (pot, filter = 'ACMR') =>
+// T too: a link that becomes a regular file is a change of kind, neither added nor modified
+const stagedIn = (pot, filter = 'ACMRT') =>
   zsplit(gitIn(pot, ['diff', '--cached', '--name-only', `--diff-filter=${filter}`, '-z']).stdout);
 const fullyStaged = (pot, rel) => gitIn(pot, ['diff', '--quiet', '--', rel]).status === 0;
 // in the index at all: `git diff --quiet` reads 0 for an UNTRACKED file, so an unstaged seal passed as staged (F-17, the kobun

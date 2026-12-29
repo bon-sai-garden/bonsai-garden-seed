@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "custodian",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-10-24T12:42:11Z",
+  "timestamp": "2026-12-29T09:40:31Z",
   "algorithm": "ed25519+blake2b512",
   "target": "architecture-walkthrough.html",
-  "file-hash": "2ad662ad57ac4d66380271ed9e4213e5a193214d6c7735ca3cd44fc38dc1abc277b6cfadf057d75479198a21e5f00b72448ec1975aa081f80406091f9d49120a",
-  "signature": "MdkfCQ3n/RCcDC+KHe0uLqOKEOTPXFdmuMISdWU603SCmtUuqiOoy80nCuswqeqZ7/cQQOVI5hPQY4laaypdBA=="
+  "file-hash": "21d5692aa6624dbcbe34056b2c6d189aaeaa24072d67ecb4773e4e7d4ddc5bf5057f3396cbefeaed1b7a608f32298cd69ca79697533342a862570af40fcf1fa9",
+  "signature": "KDGrdL7GalKhz+ptAwB/DK+z3DQsMZ/xSdDB6iiCRszDVMf98TMD05obz78QyMYjner7+loqA9BPoFvstefCDg=="
 }

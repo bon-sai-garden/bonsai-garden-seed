@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MAP8XV5HTR7SRE65G38XP23R",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-28T16:19:01Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/references/key-ledger-format.md",
+  "file-hash": "1ea8d8f496623abee8dc8a1cc6aef3a875f537be0687582f21c52d80d0c50f6ac6751ed7567d64492bea1000ed26c9613b0e7da384dda826fe978cf4290ef7c8",
+  "signature": "kdB6PeT85sOaMox1EceeVUfHA0dBzBXWMJaYishzw2+WIm6dQpB4XvpNi3Ij+fpCRD6OBfzSZqoLxx8bMs2PCg=="
+}

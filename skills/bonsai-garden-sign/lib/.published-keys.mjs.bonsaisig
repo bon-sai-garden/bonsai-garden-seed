@@ -1,12 +1,12 @@
 {
   "format": "bonsaisig/2",
   "id": "01M3BS43S6NN65EPDMVBN33Y17",
-  "signer": "baisai",
-  "role": "custodian",
-  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-12-19T11:38:21Z",
+  "signer": "mori-shin",
+  "role": "owner",
+  "fingerprint": "3b4054bab2e8f668fdec615d8d67287e",
+  "timestamp": "2026-12-28T16:16:34Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-sign/lib/published-keys.mjs",
-  "file-hash": "09228e3d90ec333267ba0b4ea6a72ebd46a7ebfd394bda6bbd1ef4719d934625d1a55569ba31c112ff9d04d391f6fd09431307167ab4a69e8db8264786cf1688",
-  "signature": "p8/2vOy+VVfgxGO2F4dbql+c9Rag8DcXQ8PWm0Vd+zM6j92Dq7jlbVZgUWViQCfigI4eD+j+YZJUhMNKYJX6Ag=="
+  "file-hash": "0dcaa40addeabf8838d5a20c53212b22b4973de1d51d3a9a1fad3b5964ed6c419eda4783915d7ab6a90c978bfc7fbbceec8fd93e1d32b33a4b73b4323ca0694d",
+  "signature": "kwckHrCLnewYx3h9Da92bhjKvnbLmpT9XACtyOZjODk9WvJaX84e4WDcE+Y4LK6VST2ZnkbyrSq3973Cu770Bw=="
 }

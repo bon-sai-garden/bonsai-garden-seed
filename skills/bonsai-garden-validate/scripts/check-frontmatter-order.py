@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-07-20
-# updated: 2026-09-24
+# updated: 2026-12-27
 # ---
 r"""
 check-frontmatter-order.py
@@ -44,14 +44,15 @@ REPO_ROOT = repo_root()
 
 
 def staged_md_files() -> list[str]:
+    # R and T with the others: a renamed file, and a link that became a file. -z: git quotes a name that is not ASCII without it
     out = subprocess.run(
-        ["git", "diff", "--cached", "--name-only", "--diff-filter=ACM"],
+        ["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMRT"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         check=True,
     ).stdout
-    return [line for line in out.splitlines() if line.endswith(".md")]
+    return [line for line in out.split("\0") if line.endswith(".md")]
 
 
 def is_inverted(text: str) -> bool:

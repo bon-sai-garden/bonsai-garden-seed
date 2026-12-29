@@ -85,7 +85,7 @@ DAY_MS = 86_400_000
 MIN_DISTINCT_RANDOM = 7
 MAX_RUN = 5
 MD_EXT = (".md",)
-SCRIPT_EXT = (".py", ".sh", ".mjs", ".js")
+SCRIPT_EXT = (".py", ".sh", ".mjs", ".js", ".swift")
 
 _last_ms = -1
 _last_rand = 0
@@ -283,9 +283,10 @@ def id_exempt(text: str, path: str) -> str | None:
 # A README.md is the forge's: GitHub renders a frontmatter block at its top as a table, on the
 # page a stranger reads first, so a README carries none (the gardener, 2026-10-21). A
 # README.<name>.md is a README kept under another name and published as README.md. Their ids
-# live in their seals, as SKILL.md's does. The validator keeps a copy of both; test-ulid.py
+# live in their seals, as SKILL.md's does. A SECURITY.md is the forge's too: GitHub shows it as the
+# repository's security policy. The validator keeps a copy of both; test-ulid.py
 # fails on drift.
-NO_ID_NAMES = ("SKILL.md", "README.md")
+NO_ID_NAMES = ("SKILL.md", "README.md", "SECURITY.md")
 NO_ID_NAME_RE = re.compile(r"README\.[a-z0-9-]+\.md")
 
 

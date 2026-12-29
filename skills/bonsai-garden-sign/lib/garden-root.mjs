@@ -236,6 +236,14 @@ function registryPath(root, slug) {
     return null;
   }
   const entry = (data.agents || []).find((a) => a.slug === slug);
+  return followedPath(entry);
+}
+
+/**
+ * The folder a registry entry names, or null where it names none that is followed: no text, an absolute path, or one with `..` in it
+ * (Mori-shin's ruling, 28 Dec 2026). One rule for our own garden and for a named pot (pot-keys.mjs); sign.py's _followed_path answers the same.
+ */
+export function followedPath(entry) {
   const rel = entry && typeof entry.path === 'string' ? entry.path : null;
   if (!rel || path.isAbsolute(rel) || rel.split(/[\\/]/).includes('..')) return null;
   return rel;

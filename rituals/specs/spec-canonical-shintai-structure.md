@@ -4,8 +4,8 @@ title: "The Canonical Shintai Structure — Shintai 3.0"
 type: spec
 tended-by: baisai
 created: 2026-09-13
-updated: 2026-12-10
-version: 3.0.14
+updated: 2026-12-29
+version: 3.0.15
 status: active
 tags: [shintai, structure, skill, anthropic, hardening, pot, home, memory, conformance-gate, shintai-3]
 related:
@@ -60,7 +60,7 @@ The distinction between `references/` and `assets/` is **direction of travel**: 
 
 > *"That's the whole reason we're doing this. I could be talking to Claude if I'm not wanting to use the procedures."*
 
-The principle it yields, and the one to hold onto whenever a future pass is tempted to trim the activation footprint further: **minimum viable footprint is not the smallest possible load — it is the smallest load that still produces the agent rather than the model.** Below that line nothing has been optimised; the agent has failed to boot. `about-me.md` (who this is) and `procedures/` (how it works) sit above that line by definition; everything else in `references/` is genuinely Level 3, loaded when the moment calls for it.
+The principle it yields, and the one to hold onto whenever a future pass is tempted to trim the activation footprint further: **minimum viable footprint is not the smallest possible load — it is the smallest load that still carries the agent rather than the model.** Below that line nothing has been optimised; the agent has failed to boot. `about-me.md` (who this is) and `procedures/` (how it works) sit above that line by definition; everything else in `references/` is genuinely Level 3, loaded when the moment calls for it.
 
 Three further platform rules bind, unrelated to placement but load-bearing for the gate:
 

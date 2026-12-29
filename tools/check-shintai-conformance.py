@@ -377,7 +377,7 @@ def _countersign_target(sidecar: Path, owner: str, own: Path | None) -> str | No
     try:
         import json
 
-        d = json.loads(sidecar.read_text("utf-8"))
+        d = _shallow(sidecar.read_text("utf-8"))
     except Exception:
         return None
     t = d.get("target") if isinstance(d, dict) else None
@@ -593,6 +593,22 @@ def _credit_mod():
     return _CREDIT_MOD
 
 
+_SHALLOW = None
+
+
+def _shallow(text):
+    """A paper this program did not write: its value, or a ValueError when it is no JSON or nested past 64 levels (key_ledger.py, `shallow`)."""
+    global _SHALLOW
+    if _SHALLOW is None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("garden_key_ledger", Path(__file__).resolve().parent.parent / "skills" / "bonsai-garden-keys" / "lib" / "key_ledger.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _SHALLOW = mod.shallow
+    return _SHALLOW(text)
+
+
 ATTESTATION = re.compile(r"identity/bunshin-attestation(?:-([a-z0-9][a-z0-9-]*))?\.md")
 
 
@@ -682,7 +698,7 @@ def owner_seal_findings(
         seal = "no seal"
         if side is not None and Path(side).is_file():
             try:
-                d = json.loads(Path(side).read_text(encoding="utf-8"))
+                d = _shallow(Path(side).read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 d = {}
             if not isinstance(d, dict):
@@ -808,7 +824,7 @@ def _manifest_verdict(agent_dir: Path) -> str:
     if not (agent_dir / "MANIFEST.json").is_file():
         return "no MANIFEST.json"
     try:
-        man = json.loads((agent_dir / "MANIFEST.json").read_text(encoding="utf-8"))
+        man = _shallow((agent_dir / "MANIFEST.json").read_text(encoding="utf-8"))
         custodian = man.get("custodian") if isinstance(man, dict) and "custodian" in man else None
     except (OSError, ValueError):
         custodian = None
@@ -1179,7 +1195,7 @@ def _version_line_scan(agent_dir: Path) -> tuple[list[str], list[str]]:
     if manifest.is_file() and mmp is not None:
         m_text = manifest.read_text(encoding="utf-8", errors="replace")
         try:
-            data = json.loads(m_text)
+            data = _shallow(m_text)
         except ValueError:
             data = {}
         if isinstance(data, dict):

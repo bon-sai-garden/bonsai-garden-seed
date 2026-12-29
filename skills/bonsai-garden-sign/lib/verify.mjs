@@ -38,6 +38,12 @@
  *             rejected · keys-unreachable · answer-unsigned · answer-forged ·
  *             answer-malformed · open-unpublished — every one of them a FAIL
  *
+ *   key ledger (key architecture v2; only when the caller hands over `trust`):
+ *             retired           an ended key's seal, in the set kept at the change: `ended`, never `accepted`; it says "then", not "now"
+ *             retired-unproven · proof-unavailable · revoked · ledger-refused · lapsed · fixture-refused · rejected ·
+ *             ledger-missing · bond-not-built — every one of them refused; `ledger` on the verdict is the whole answer
+ *             (ledger-verdict.mjs), `reason` the trust-keeper's sentence
+ *
  * THE ADDRESS IS PROVENANCE, NEVER A VERDICT (F-12, from 2026-10-21; Mori-shin's ruling on the payload, the
  * gardener's pick: "if the bytes don't change a file should pass integrity check regardless of which repo contains
  * it"). A v2 seal still names the address it was made at (`target`, inside the signed payload, so it cannot be
@@ -59,6 +65,8 @@ import { loadPotKey } from './pot-keys.mjs';
 import { canonicalMdBody, blake2b512Hex, extractSignMd, parseMd } from './embedded-format.mjs';
 import { findSidecar, readSidecar } from './sidecar-format.mjs';
 import { adjudicatePublished, adjudicatePublishedV2 } from './published-keys.mjs';
+import { ledgerVerdict, ledgerWords, speaksFor } from './ledger-verdict.mjs';
+import { isFile, isId, openTrust, papersFor, settle, settleWith, trustFor, trustPublished } from './ledger-sources.mjs';
 import {
   sidecarGeneration,
   v2SchemaProblem,
@@ -92,26 +100,45 @@ function verifyQuiet(publicKeyHex, data, signatureB64) {
   }
 }
 
+/** The fingerprints the registry lists for exactly this name; none when it cannot be read. */
+function listedFor(root, name) {
+  if (typeof name !== 'string' || !name) return [];
+  let rows;
+  try {
+    rows = JSON.parse(fs.readFileSync(path.join(root, 'agents', 'registry.json'), 'utf8'))?.agents;
+  } catch {
+    return [];
+  }
+  return (Array.isArray(rows) ? rows : []).filter((r) => r?.slug === name && typeof r.fingerprint === 'string' && r.fingerprint).map((r) => r.fingerprint);
+}
+
+/**
+ * The key a v1 seal is checked with: the registry lists the signer by exactly that name, with the key on disk and no other.
+ * v2 lets an unlisted signer pass, so that a kin can seal before their key is registered; nobody makes v1 seals any more.
+ */
+function v1Key(root, meta) {
+  const listed = listedFor(root, meta.signer);
+  if (!listed.length)
+    return { verdict: { status: 'unknown-signer', meta, reason: 'the registry lists no key for this name, or cannot be read' } };
+  const { key, verdict } = localKey(root, meta);
+  if (verdict) return { verdict };
+  if (listed.some((fp) => fp !== key.fingerprint))
+    return { verdict: { status: 'bad-signature', meta, reason: 'the key on disk is not the one the registry records' } };
+  return { key };
+}
+
 /**
  * Shared tail of both verdicts: resolve the signer's key, compare the stored
  * fingerprint, compare the hash, then check the signature. `actualHash` is the
  * caller's — it is the one thing the two forms compute differently.
  */
 function adjudicate({ root, meta, actualHash }) {
-  const signer = meta.signer || '';
   const storedHash = meta['body-hash'] || '';
   const storedSig = meta.signature || '';
   const storedFp = meta.fingerprint || '';
 
-  let key;
-  try {
-    key = loadPublicKey(root, signer);
-  } catch (err) {
-    if (err.code === 'NO_PUBLIC_KEY') return { status: 'unknown-signer', meta };
-    throw err; // a corrupt key file is not "unknown signer"
-  }
-
-  meta._key_path = path.relative(root, key.keyPath);
+  const { key, verdict } = v1Key(root, meta);
+  if (verdict) return verdict;
 
   if (storedFp && storedFp !== key.fingerprint) return { status: 'bad-signature', meta };
   if (actualHash !== storedHash) return { status: 'hash-mismatch', meta };
@@ -173,10 +200,12 @@ export function retireV1(v1, policy = readSealPolicy()) {
  * block. A document carrying both is governed by the sidecar, which covers the old
  * block's bytes too.
  */
-export function verifyEmbeddedFile(filePath, { root, policy } = {}) {
-  if (findSidecar(filePath).status !== 'no-sidecar') return verifySidecarFile(filePath, { root, policy });
+export function verifyEmbeddedFile(filePath, { root, policy, trust, pinnedKey } = {}) {
+  if (findSidecar(filePath).status !== 'no-sidecar')
+    return verifySidecarFile(filePath, { root, policy, trust, pinnedKey });
   const v1 = verifyEmbeddedV1(filePath, { root });
   if (v1.status === 'no-signature') return v1;
+  if (ledgerHere({ root, trust, pinnedKey }, v1.meta?.fingerprint)) return v1UnderLedger(v1.meta);
   return retireV1(v1, policy);
 }
 
@@ -228,21 +257,12 @@ function parseUtc(s) {
 }
 
 function adjudicateOpen({ root, meta, open, actualHash, now = Date.now() }) {
-  const signer = meta.signer || '';
-  let key;
-  try {
-    key = loadPublicKey(root, signer);
-  } catch (err) {
-    if (err.code === 'NO_PUBLIC_KEY') return { status: 'unknown-signer', meta, open };
-    throw err;
-  }
-  meta._key_path = path.relative(root, key.keyPath);
+  const { key, verdict: no } = v1Key(root, meta);
+  if (no) return { ...no, open };
   if (meta.fingerprint && meta.fingerprint !== key.fingerprint) return { status: 'bad-signature', meta, open };
 
   const verdict = (status) => ({ status, meta, open });
   if ([...OPEN_FIELDS, 'signature'].some((k) => !String(open[k] ?? '').trim())) return verdict('open-malformed');
-  const canon = registryFingerprint(root, signer);
-  if (canon && canon !== key.fingerprint) return verdict('bad-signature');
   if (open['sealed-hash'] !== (meta['body-hash'] || '')) return verdict('open-malformed');
   const opened = parseUtc(open['opened-at']);
   const expires = parseUtc(open.expires);
@@ -258,7 +278,7 @@ function adjudicateOpen({ root, meta, open, actualHash, now = Date.now() }) {
   return verdict('open');
 }
 
-/** The local key for `signer`, as verify's `adjudicate` resolves it; a verdict when there is none. */
+/** The local key for the seal's signer; a verdict when there is none. */
 function localKey(root, meta) {
   try {
     const key = loadPublicKey(root, meta.signer);
@@ -302,6 +322,133 @@ function bundleKey(bundle, meta) {
   return { key: bundle.key };
 }
 
+// ── the key ledger (key architecture v2) ──────────────────────────────────────────────────────────────────────────────
+
+const LEDGER_ERRORS = { LEDGER_MISSING: 'ledger-missing', BOND_NOT_BUILT: 'bond-not-built' };
+
+/**
+ * What the ledger says of the key behind this v2 seal, asked with the seal's own file-hash (ruling R7): the bytes are v2Tail's to
+ * judge. { word } when the seal may go on to the other checks, else { refusal }.
+ */
+function askLedger(filePath, data, trust) {
+  if (trust.stop) return { refusal: stoppedBy(trust, data) };
+  const words = [];
+  for (const one of [trust, ...(trust.also ?? [])]) {
+    const got = askOne(filePath, data, one);
+    if (got.refusal) return got; // W19: of several pairs one no is enough
+    words.push(got.word);
+  }
+  return { word: words.find((w) => w.verdict === 'retired') ?? words[0] };
+}
+function askOne(filePath, data, trust) {
+  try {
+    return heard(settle(sealUnderLedger(filePath, data, trust)), data);
+  } catch (err) {
+    return unheard(err, data);
+  }
+}
+
+/** The same for the published path, which may ask the site for a set, a proof or a re-attestation too. */
+async function askLedgerPublished(filePath, data, trust, opts) {
+  if (trust.stop) return { refusal: stoppedBy(trust, data) };
+  try {
+    return heard(await settleWith(sealUnderLedger(filePath, data, trust), trust.papers?.site, opts), data);
+  } catch (err) {
+    return unheard(err, data);
+  }
+}
+
+/** The steps of asking: first what the seal still needs, if this `trust` says where to look, then the ledger's word. */
+function* sealUnderLedger(filePath, data, trust) {
+  const question = { kind: 'seal', seal: data, fileHash: data['file-hash'] };
+  const papers = trust.papers ? yield* papersFor(question, { trust, filePath }) : {};
+  return ledgerVerdict({ ...trust, ...question, ...papers });
+}
+
+const no = (data, status, reason, ledger = null) => ({
+  refusal: { status, meta: { ...data }, accepted: false, reason, ledger },
+});
+const stoppedBy = ({ stop }, meta) => ({ ...stop, meta: { ...meta }, accepted: false });
+function unheard(err, data) {
+  if (LEDGER_ERRORS[err.code]) return no(data, LEDGER_ERRORS[err.code], err.message);
+  throw err; // a torn memory or a bad call is not a verdict
+}
+function heard(word, data) {
+  if (word.verdict === 'ok' || word.verdict === 'retired') return { word };
+  return no(data, word.verdict, ledgerWords(word) ?? word.reason ?? undefined, word);
+}
+
+/**
+ * The garden's own path under a ledger (`{ root }`): the ledger alone says whose key it is and what it is worth. The garden's key
+ * file and roster are not asked: they hold one key a kin, so a seal by the key before it would read bad-signature, and one by its
+ * successor would wait for the file. No site is asked either; that is what this path is for.
+ */
+function underLedgerLocal(filePath, data, trust) {
+  const { word, refusal } = askLedger(filePath, data, trust);
+  return refusal ?? withLedger(v2Tail(filePath, { ...data }), word);
+}
+
+/**
+ * The garden this is said to be of: a pot or a root by its garden.json, a bundle by its list's id or its vouch's root. Or null, also where
+ * a garden.json holds something that is no id (W28): a fingerprint there would be taken for a vouch's root. W15: a
+ * bundle with a `roster` is a key out of a key home, which names no garden; the garden root whose roster is used does.
+ */
+function gardenNamed({ root, pot, bundle }) {
+  if (bundle && !bundle.roster) return bundle.garden ?? null;
+  try {
+    const dir = pot ? pot.dir : (bundle?.roster ?? root);
+    const { garden } = JSON.parse(fs.readFileSync(path.join(dir, 'garden.json'), 'utf8'));
+    return isId(garden) ? garden : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The ledger that answers for a seal by the key `fp` here, or null for today's check (W7, W12, W14). It speaks only for its own garden, so
+ * another garden keeps its own check, unless our ledger lists the key or that garden has a ledger of its own.
+ */
+function ledgerHere({ root, pot, bundle, trust, pinnedKey }, fp) {
+  const named = gardenNamed({ root, pot, bundle });
+  // W13 and W24: a root whose garden.json does not open as a file has no own copy; a pot that was named by hand is looked at as it is
+  const at = bundle ? bundle.roster : root;
+  const dir = pot ? pot.dir : at && isFile(path.join(at, 'garden.json')) ? at : null;
+  const held = openTrust(trust === undefined ? trustFor({ dir, named, fp }) : trust, pinnedKey);
+  if (held?.of && held.of === named) return held; // W19: found by this vouch's root, whichever of its papers lists it
+  return held && speaksFor(held, named, fp) ? held : null;
+}
+
+/** W6: the ledger knows this seal's key, and the pot or the package holds another one. Without this a good old seal reads like a forgery. */
+const otherKeyHeld = ({ pot, bundle }, meta) =>
+  `the key ledger lists the key of this seal, and the ${pot ? 'pot' : bundle.roster ? 'key home' : "package's own list"} holds another key for '${meta.signer}'`;
+
+/**
+ * The bytes' verdict and the key's, together. An ended key vouches for sealed bytes only: never for an open document (R7). `retired` is
+ * never `accepted`, because programs that know nothing of a ledger read `accepted` as a yes. `ended: true` says the rest, and whoever
+ * may go on with such a seal asks for that by name (Mori-shin, 27 Dec 2026).
+ */
+function withLedger(v, word) {
+  if (word.verdict === 'ok') return { ...v, ledger: word };
+  if (v.status === 'ok') return { ...v, status: 'retired', accepted: false, ended: true, reason: ledgerWords(word), ledger: word };
+  if (v.status === 'open')
+    return {
+      ...v,
+      status: 'rejected',
+      accepted: false,
+      reason: 'an open document under a key that has ended is refused; its owner seals it again',
+      ledger: word,
+    };
+  return { ...v, ledger: word };
+}
+
+/** A v1 seal has no leaf in any set, so with a ledger in force nothing can prove it: refused, whatever the v1 policy says. */
+const v1UnderLedger = (meta) => ({
+  status: RETIRED_V1,
+  meta,
+  accepted: false,
+  reason: `${RETIRED_V1_REASON}; and with a key ledger in force no v1 seal is accepted`,
+});
+
 /**
  * After the signature holds: what id the file carries, then what its bytes are. Shared by the local and the published
  * verdicts, which differ only in who vouches for the signature.
@@ -343,13 +490,22 @@ export function v2Tail(filePath, meta) {
  * v2, local keys. Order is the contract: schema → signer's key → fingerprint (the
  * key's, and the registry's) → the signature over the payload → id → bytes. The
  * address is carried, never checked (F-12). The fingerprint comes before the hash, as in v1 (the wrong-signer fixture
- * holds that order).
+ * holds that order). With a key ledger handed over (`trust`), the garden's path is underLedgerLocal's. A pot and a bundle keep their
+ * own check, the gardener's pin in it, and the ledger is asked before it: both must say yes, as on the published path (W6). Another
+ * garden's pot or bundle keeps its own check alone, unless our ledger lists the key or that garden has a
+ * ledger of its own (ledgerHere).
  */
-export function verifyV2Local(filePath, data, { root, pot, bundle } = {}) {
+export function verifyV2Local(filePath, data, { root, pot, bundle, trust, pinnedKey } = {}) {
   const meta = { ...data };
   const problem = v2SchemaProblem(data);
   if (problem) return { status: `bad-sidecar (${problem})`, meta, generation: 'v2' };
+  const ledger = ledgerHere({ root, pot, bundle, trust, pinnedKey }, data.fingerprint);
+  if (ledger && !pot && !bundle) return { ...underLedgerLocal(filePath, data, ledger), generation: 'v2' };
+  const { word, refusal } = ledger ? askLedger(filePath, data, ledger) : {};
+  if (refusal) return { ...refusal, generation: 'v2' };
   const { key, verdict } = bundle ? bundleKey(bundle, meta) : pot ? potKey(pot, meta) : localKey(root, meta);
+  if (word && (verdict ? verdict.status === 'bad-signature' : data.fingerprint !== key.fingerprint))
+    return { status: 'bad-signature', meta, accepted: false, generation: 'v2', reason: otherKeyHeld({ pot, bundle }, data) };
   if (verdict) return { ...verdict, generation: 'v2' };
   if (data.fingerprint !== key.fingerprint) {
     return { status: 'bad-signature', meta, generation: 'v2', reason: "the fingerprint is not the signer's key" };
@@ -371,7 +527,8 @@ export function verifyV2Local(filePath, data, { root, pot, bundle } = {}) {
       reason: 'the signature does not hold over the v2 payload',
     };
   }
-  return { ...v2Tail(filePath, meta), generation: 'v2' };
+  const v = v2Tail(filePath, meta);
+  return { ...(word ? withLedger(v, word) : v), generation: 'v2' };
 }
 
 /**
@@ -430,13 +587,20 @@ function refusedOldName(located, policy) {
  * reads refuse: for a stranger the fallback is below the floor. A worse finding stands: a drifted
  * or forged fallback seal keeps its own verdict, so this never hides one. Other tiers pass through.
  */
+/** A verdict that is turned into another refusal no longer says that only the key has ended. */
+const notEnded = ({ ended: _ended, ...v }) => v;
+
 function applyCustodyPolicy(v, policy) {
   if (v.meta?.custody !== 'software-fallback') return v;
-  if (!(v.status === 'ok' || (sealAccepted(v.status, policy) && v.accepted !== false))) return v;
+  const passes =
+    v.status === 'ok' ||
+    v.ended === true ||
+    (sealAccepted(v.status, policy) && v.accepted !== false);
+  if (!passes) return v;
   if (policy['custody-fallback'] === 'warn') return v;
   const why = 'the seal rests on the software-fallback custody tier, which the policy refuses outside the lab preview';
   return {
-    ...v,
+    ...notEnded(v),
     status: CUSTODY_REFUSED,
     accepted: false,
     reason: policy.whyCustody ? `${why} (${policy.whyCustody})` : why,
@@ -449,7 +613,7 @@ function retireSidecarName(v, located, policy) {
   if (policy['sidecar-name'] !== 'warn') {
     // refusedOldName answers first; this holds if a caller skips it
     return {
-      ...v,
+      ...notEnded(v),
       status: RETIRED_SIDECAR_NAME,
       accepted: false,
       reason: policy.whyName ? `${fix} (${policy.whyName})` : fix,
@@ -463,7 +627,7 @@ function retireSidecarName(v, located, policy) {
       reason: v.status === RETIRED_V1 && v.reason ? `${fix}; and ${v.reason}` : fix,
     };
   }
-  return { ...v, accepted: false, reason: v.reason ? `${v.reason}; also: ${fix}` : fix };
+  return { ...notEnded(v), accepted: false, reason: v.reason ? `${v.reason}; also: ${fix}` : fix };
 }
 
 /**
@@ -471,13 +635,13 @@ function retireSidecarName(v, located, policy) {
  * (retireV1); anything else is a bad sidecar. The one difference from the embedded
  * form: the hash is over the file's EXACT BYTES, frontmatter and all.
  */
-export function verifySidecarFile(filePath, { root, policy, pot, bundle } = {}) {
+export function verifySidecarFile(filePath, { root, policy, pot, bundle, trust, pinnedKey } = {}) {
   const located = locateSidecar(filePath);
   if (located.verdict) return located.verdict;
   const pol = policy || readSealPolicy();
   const refused = refusedOldName(located, pol);
   if (refused) return refused;
-  const raw = verifyLocatedLocal(filePath, located.sidecarPath, { root, policy: pol, pot, bundle });
+  const raw = verifyLocatedLocal(filePath, located.sidecarPath, { root, policy: pol, pot, bundle, trust, pinnedKey });
   let v = applyCustodyPolicy(raw, pol);
   if ((pot?.lab || bundle?.lab) && v.status === CUSTODY_REFUSED) {
     // A declared rehearsal softens custody-fallback for ITS root only (core's seal-policy.json is untouched), and says so, every time.
@@ -488,14 +652,16 @@ export function verifySidecarFile(filePath, { root, policy, pot, bundle } = {}) 
   return retireSidecarName(v, located, pol);
 }
 
-function verifyLocatedLocal(filePath, sidecarPath, { root, policy, pot, bundle }) {
+function verifyLocatedLocal(filePath, sidecarPath, { root, policy, pot, bundle, trust, pinnedKey }) {
   const { data, error, missing } = readSidecar(sidecarPath);
   if (missing) return { status: 'no-sidecar', meta: null, sidecarPath };
   if (error) return { status: `bad-sidecar (${error})`, meta: null, sidecarPath };
   const gen = sidecarGeneration(data);
-  if (gen === 'v2') return { ...verifyV2Local(filePath, data, { root, pot, bundle }), sidecarPath };
+  if (gen === 'v2')
+    return { ...verifyV2Local(filePath, data, { root, pot, bundle, trust, pinnedKey }), sidecarPath };
   if (gen === 'v1' && (pot || bundle))
     return { status: RETIRED_V1, meta: data, accepted: false, reason: RETIRED_V1_REASON, sidecarPath }; // a pot's only yes is pot-ok, for a v2 seal
+  if (gen === 'v1' && ledgerHere({ root, trust, pinnedKey }, data.fingerprint)) return { ...v1UnderLedger(data), sidecarPath };
   if (gen === 'v1') {
     const actualHash = blake2b512Hex(fs.readFileSync(filePath));
     return { ...retireV1(adjudicate({ root, meta: data, actualHash }), policy), sidecarPath };
@@ -523,6 +689,7 @@ export async function verifyEmbeddedFilePublished(filePath, opts = {}) {
   const text = fs.readFileSync(filePath, 'utf8');
   const meta = extractSignMd(text);
   if (!meta) return { status: 'no-signature', meta: null };
+  if (openTrust(opts.trust === undefined ? await trustPublished() : opts.trust)) return v1UnderLedger(meta);
   if (extractOpenMd(text) !== null) {
     return retireV1(
       {
@@ -559,11 +726,23 @@ async function verifyLocatedPublished(filePath, sidecarPath, opts) {
   if (missing) return { status: 'no-sidecar', meta: null, sidecarPath };
   if (error) return { status: `bad-sidecar (${error})`, meta: null, sidecarPath };
   const gen = sidecarGeneration(data);
+  const trust = openTrust(opts.trust === undefined ? await trustPublished() : opts.trust, opts.pinnedKey);
+  if (gen === 'v2' && trust && !v2SchemaProblem(data)) {
+    // The site vouches for the old key and the new one alike, so only the ledger tells them apart; both must say yes. The
+    // ledger is asked first: what it refuses is not sent anywhere.
+    const { word, refusal } = await askLedgerPublished(filePath, data, trust, opts);
+    if (refusal) return { ...refusal, generation: 'v2', sidecarPath };
+    const believes = (answer) => ledgerVerdict({ ...trust, kind: 'answer', use: 'answer', answer }).verdict === 'answer-believed';
+    const v = await adjudicatePublishedV2({ ...opts, data, believes });
+    if (v.status !== 'signature-vouched') return { ...v, generation: 'v2', sidecarPath };
+    return { ...withLedger(v2Tail(filePath, v.meta), word), generation: 'v2', sidecarPath };
+  }
   if (gen === 'v2') {
     const v = await adjudicatePublishedV2({ ...opts, data });
     if (v.status !== 'signature-vouched') return { ...v, generation: 'v2', sidecarPath };
     return { ...v2Tail(filePath, v.meta), generation: 'v2', sidecarPath };
   }
+  if (gen === 'v1' && trust) return { ...v1UnderLedger(data), sidecarPath };
   if (gen === 'v1') {
     const verdict = await adjudicatePublished({
       ...opts,

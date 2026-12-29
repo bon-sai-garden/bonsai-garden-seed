@@ -4,9 +4,9 @@ title: "bonsai-garden-mark — identity"
 type: identity
 tended-by: baisai
 created: 2026-09-14
-updated: 2026-12-13
+updated: 2026-12-29
 skill: bonsai-garden-mark
-version: 2.0.1
+version: 2.0.2
 mark: 印技
 mark-meaning: "印 (405) stamp, seal + 技 (582) skill, craft"
 mark-salt: "bonsai-garden-mark#368906"

@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MAWNY0XS81VD0QJHWHECA72V",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-27T21:26:34Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-validate/scripts/test-check-frontmatter-order.py",
+  "file-hash": "eb6e5161d13f21f1eea788ee5512a414c8456b2eb44ae55d1331d9fd3c1176e7fefb923d3783b704eaef1ded4db917d765498d79e85d7da3889595e52da5d7a2",
+  "signature": "Jjxpf62qsyu3dT/LIOzfMlE0oEXiUEKnNy6tql9juVdTVi1XlVMHtGN6aSo+qZbci90UGSiFWN4OH7K0/azhCA=="
+}

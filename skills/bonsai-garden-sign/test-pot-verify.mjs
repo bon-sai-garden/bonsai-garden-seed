@@ -4,7 +4,7 @@
 // type: script
 // tended-by: mori-shin
 // created: 2026-10-11
-// updated: 2026-10-11
+// updated: 2026-12-28
 // ---
 /**
  * test-pot-verify.mjs — `verify-sidecar <file> --keys pot --pot <dir> [--expect-fp <fp32>]`, Mori-shin's ruling of 2026-10-11.
@@ -198,6 +198,28 @@ both(
   'unknown-signer',
   1,
 );
+// a path in the pot's registry is followed, or the folder agents/<name>/ (Mori-shin's ruling, 28 Dec 2026): sign.py's rows, one for one
+for (const [what, rel, elsewhere, atHome, without] of [
+  ['a folder whose name begins with two dots is followed', '..elsewhere/g', '..elsewhere/g', 'pot-ok', 'pot-ok'],
+  ['the same, and it is not there', '..elsewhere/g', null, 'unknown-signer', 'unknown-signer'],
+  ['a list with one path in it is no path', ['elsewhere/g'], 'elsewhere/g', 'pot-ok', 'unknown-signer'],
+  ['a number is none', 7, '7', 'pot-ok', 'unknown-signer'],
+  ['a NUL character', 'elsewhere/g\0h', 'elsewhere/gh', 'unknown-signer', 'unknown-signer'],
+  ['`..` that stays inside the pot is not followed', 'agents/../elsewhere/g', 'elsewhere/g', 'pot-ok', 'unknown-signer'],
+  ['`..` that leaves it is not followed', '../pot/elsewhere/g', 'elsewhere/g', 'pot-ok', 'unknown-signer'],
+  ['a leading slash is not followed', '/elsewhere/g', 'elsewhere/g', 'pot-ok', 'unknown-signer'],
+])
+  for (const [kept, want] of [[true, atHome], [false, without]]) {
+    ({ pot, f } = makePot({ lab: true }));
+    const home = path.join(pot, 'agents', 'testgardener');
+    if (elsewhere) fs.cpSync(home, path.join(pot, elsewhere), { recursive: true });
+    if (!kept) fs.rmSync(home, { recursive: true });
+    const reg = path.join(pot, 'agents', 'registry.json');
+    const rows = JSON.parse(fs.readFileSync(reg, 'utf8'));
+    rows.agents[0].path = rel;
+    fs.writeFileSync(reg, JSON.stringify(rows));
+    both(`${what}; the key ${kept ? 'in' : 'not in'} agents/<name>/`, [f, '--keys', 'pot', '--pot', pot], want, want === 'pot-ok' ? 0 : 1);
+  }
 ({ pot, f } = makePot({ lab: true, symlinkKey: true }));
 both(
   'a key file that is a link to somewhere outside the pot finds no key',
@@ -281,23 +303,34 @@ if (process.env.POT_MUTANTS) {
     [
       'a key outside the pot is accepted',
       'lib/pot-keys.mjs',
-      "if (inside.startsWith('..') || path.isAbsolute(inside) || !fs.statSync(real).isFile()) {",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the line this case breaks, as source text
+      "if (inside === '..' || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside) || !fs.statSync(real).isFile()) {",
       'if (false) {',
     ],
+    [
+      'a folder whose name begins with two dots counts as outside',
+      'lib/pot-keys.mjs',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the text this case breaks, as source text
+      "inside === '..' || inside.startsWith(`..${path.sep}`)",
+      "inside.startsWith('..')",
+    ],
+    ['a path that is no text is followed', 'lib/garden-root.mjs', "typeof entry.path === 'string' ? entry.path : null", "entry.path ? String(entry.path) : null"],
+    ['a leading slash is followed', 'lib/garden-root.mjs', 'if (!rel || path.isAbsolute(rel) ||', 'if (!rel ||'],
+    ['a path with `..` is followed', 'lib/garden-root.mjs', "|| rel.split(/[\\\\/]/).includes('..')) return null;", ') return null;'],
     ['a key of the wrong length is accepted', 'lib/pot-keys.mjs', 'if (raw.length !== 32) throw', 'if (false) throw'],
     [
       "a pot's yes prints ok",
       'bin/sign.mjs',
       // biome-ignore lint/suspicious/noTemplateCurlyInString: the line of bin/sign.mjs this case breaks, as source text
-      'console.log(`pot-ok  ${file}  keys: pot ${pot.dir}`);',
+      'console.log(`pot-ok  ${file}  keys: pot ${pot.dir}',
       // biome-ignore lint/suspicious/noTemplateCurlyInString: the line it is replaced with, as source text
-      'console.log(`ok  ${file}  keys: pot ${pot.dir}`);',
+      'console.log(`ok  ${file}  keys: pot ${pot.dir}',
     ],
     [
       'every pot softens custody-fallback, not only a declared rehearsal',
       'lib/verify.mjs',
-      'if (pot?.lab && v.status === CUSTODY_REFUSED) {',
-      'if (pot && v.status === CUSTODY_REFUSED) {',
+      'if ((pot?.lab || bundle?.lab) && v.status === CUSTODY_REFUSED) {',
+      'if ((pot || bundle?.lab) && v.status === CUSTODY_REFUSED) {',
     ],
     [
       'the softening is not announced',
@@ -322,8 +355,8 @@ if (process.env.POT_MUTANTS) {
     [
       'verify offers --keys pot',
       'bin/sign.mjs',
-      `if (mode === 'pot') {\n    console.error("error: verifying against a pot is verify-sidecar`,
-      `if (false) {\n    console.error("error: verifying against a pot is verify-sidecar`,
+      "if (mode === 'pot' || mode === 'bundle') {",
+      "if (mode === 'bundle') {",
     ],
   ];
   for (const [label, rel, a, b] of MUT) {

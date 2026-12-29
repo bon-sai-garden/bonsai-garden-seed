@@ -5,7 +5,7 @@
 // type: script
 // tended-by: mori-shin
 // created: 2026-10-07
-// updated: 2026-10-16
+// updated: 2026-12-28
 // ---
 /**
  * test-sidecar-name-flip.mjs — the proof that goes with phase 3, move 2, of the dot-prefixed sidecar change.
@@ -30,7 +30,10 @@
  *
  * Then the CLI, against the REAL policy as it stands: old-only exits 0 under warn and non-zero under refuse.
  *
- * Usage:  node test-sidecar-name-flip.mjs [--garden <path>]
+ * Usage:  node test-sidecar-name-flip.mjs [--garden <path>] [--bodies <path>]
+ *
+ * --bodies: the checkout that holds agents/ with the kin's keys, where that is not the garden's own (since 2026-12-16 the
+ * bodies are in the pot and tools/ is not). Node is then asked with a view of the two; sign.py finds the key by its own router.
  *
  * The garden is the checkout that holds tools/sign.py, the Python half of this proof: named by --garden, else by
  * $BONSAI_GARDEN, never guessed from a home path. With neither the run is a SKIP, said out loud, exit 0: nothing
@@ -68,6 +71,19 @@ process.on('exit', () => {
     fs.rmSync(TMP, { recursive: true, force: true });
   } catch {}
 });
+const bi = argv.indexOf('--bodies');
+const BODIES = bi >= 0 ? path.resolve(argv[bi + 1]) : GARDEN;
+if (!fs.existsSync(path.join(BODIES, 'agents', 'registry.json'))) {
+  console.error(`no agents/registry.json in ${BODIES}. Pass --bodies <path>.`);
+  process.exit(2);
+}
+// Node takes agents/ and tools/ from one root: where they are in two checkouts, a folder of links stands in for it.
+const VIEW = BODIES === GARDEN ? GARDEN : path.join(TMP, 'view');
+if (VIEW !== GARDEN) {
+  fs.mkdirSync(VIEW);
+  fs.symlinkSync(path.join(BODIES, 'agents'), path.join(VIEW, 'agents'));
+  fs.symlinkSync(path.join(GARDEN, 'tools'), path.join(VIEW, 'tools'));
+}
 let pass = 0,
   fail = 0;
 function check(name, got, want) {
@@ -126,7 +142,7 @@ print(json.dumps([st, bool(S.seal_accepted(st, meta)), (meta or {}).get("_reason
   return { status, accepted, reason };
 }
 const node = (policyFile, target) => {
-  const v = verifySidecarFile(target, { root: GARDEN, policy: readSealPolicy(policyFile) });
+  const v = verifySidecarFile(target, { root: VIEW, policy: readSealPolicy(policyFile) });
   return {
     status: v.status,
     accepted: v.accepted === undefined ? v.status === 'ok' : v.accepted,
@@ -135,7 +151,7 @@ const node = (policyFile, target) => {
 };
 const fixNamed = (r) => /git mv .*\.bonsaisig .*\.\S+\.bonsaisig|re-seal/.test(r);
 
-console.log(`garden: ${GARDEN}\nreal policy: ${SEAL_POLICY_PATH}\n`);
+console.log(`garden: ${GARDEN}\nbodies: ${BODIES}\nreal policy: ${SEAL_POLICY_PATH}\n`);
 for (const [mode, file] of Object.entries(P)) {
   const warn = mode === 'warn';
   console.log(`policy: ${mode}`);
@@ -170,7 +186,7 @@ console.log(`the CLI under the real policy (${mode}):`);
 const cli = (t) => {
   try {
     execFileSync('node', [CLI, 'verify-sidecar', '--file', t, '--keys', 'garden'], {
-      env: { ...process.env, BONSAI_GARDEN: GARDEN },
+      env: { ...process.env, BONSAI_GARDEN: VIEW },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     return 0;

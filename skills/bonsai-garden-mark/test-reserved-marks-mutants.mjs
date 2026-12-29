@@ -28,6 +28,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// An argument this script does not read would start the whole suite: refused, before any work (27 Dec).
+const FLAGS = { '--only': 1 }; // how many values each takes
+for (let i = 2; i < process.argv.length; i += 1 + FLAGS[process.argv[i]]) {
+  const a = process.argv[i];
+  if (!Object.hasOwn(FLAGS, a) || (FLAGS[a] && (process.argv[i + 1] ?? '--').startsWith('--'))) {
+    console.error(`unknown argument or missing value: ${a}; known: --only <value>`);
+    process.exit(2);
+  }
+}
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILLS = path.dirname(HERE);
 const TMP = fs.mkdtempSync(path.join(process.env.RESERVED_TEST_TMP || os.tmpdir(), 'reserved-mutants-'));

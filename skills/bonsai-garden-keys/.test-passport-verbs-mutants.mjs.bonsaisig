@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-12-27T15:49:53Z",
+  "timestamp": "2026-12-27T20:40:55Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-keys/test-passport-verbs-mutants.mjs",
-  "file-hash": "69b524c6c5f08a9de6455c0b6c7e0c7d6ed15b4cbd5b5aac12de3c4e26537c4673679e504b15caa4da0fecf89951b4b360d7b9952a79c58eb2ba5a34a897b43d",
-  "signature": "GES1KIEY+Mp3pxLwSVPSvY0CKl/zanyUiZMMpm+FMLKWA68TQRtGdQ5UiYUV53ZOBxCGSzhHRiykgIPY4CNBCg=="
+  "file-hash": "23111a273cbcca8541dc129972679642b3b1ffa2dfdc78b03f5894d20e8b569eb48358e21e51a7de86e9e095ff81bf70945a101af517ed0a0aebabbbccd0fe58",
+  "signature": "BaGUUtmOXb/NjCXBIkT9RDCMoSKGj04bQV1y5kc6MCr3JaOZjoBRf/U5QSFhRwJ1V3DJP6b0pdrHc8hrgbxdDg=="
 }

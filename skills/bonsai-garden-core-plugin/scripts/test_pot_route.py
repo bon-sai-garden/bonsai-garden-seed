@@ -216,7 +216,10 @@ def main() -> int:
         shutil.copytree(po / "agents" / "fixkin", outside)
         roster_edit(po, "fixkin", path="../outside")
         rc, out = vm(opkg, "--keys", "pot", "--pot", str(po), "--expect-fp", fps["fixkin"])
-        T.expect("R8 a registry path resolving outside the pot: no key (unknown-signer)", rc == 1 and ("unknown-signer" in out or "no identity key" in out) and "inside the pot" in out, first_line(out))
+        T.expect("R8 a registry path that leaves the pot is not followed: the key in the pot's own agents/<name>/ counts", rc == 0 and word(out) == "pot-ok", first_line(out))
+        shutil.rmtree(po / "agents" / "fixkin")
+        rc, out = vm(opkg, "--keys", "pot", "--pot", str(po), "--expect-fp", fps["fixkin"])
+        T.expect("R8 the same, and the key lies only out there: no key (unknown-signer)", rc == 1 and ("unknown-signer" in out or "no identity key" in out) and "inside the pot" in out, first_line(out))
 
         # R9 containment, both ways
         holds = X.fresh(go, tmp / "pot-holds")

@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-11-09T04:05:34Z",
+  "timestamp": "2026-12-27T20:40:53Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-keys/test-passport-enter-mutants.mjs",
-  "file-hash": "7c9392fecc8959166f692722960719d2b0567e941e78244dec478c18f522e836249e7c3ee478cc525d9dc3d6f56eab4ea944e1d41dbf01793faede3f05e0d036",
-  "signature": "fCMnwZ0oPi8431gVteZmy+gAVSNMcLAh1MSgy69nvq23GhnN7s7zdd0jvbK9RcSXXEBARLNaTDiA/18wzpu2Cw=="
+  "file-hash": "2319ac3c4c1729f114164896bf3959e90fc78b53ce2b86fa0c423e07e264aa4b05814589b566dc3434cc2d7864782c80c54f8ffec7b5fbc856f23637104a5a3f",
+  "signature": "VIRiJXBcjImSOIfUWmGCptkEAKkfU7D8uX7j33ck0oPBLyrIsba7q7hegDACHMn8LtrWP62cU0RHAg8QZfaRCw=="
 }

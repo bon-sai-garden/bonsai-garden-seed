@@ -5,8 +5,8 @@ type: feedstock-cv
 tended-by: bonsai
 author: hissai
 created: 2026-09-02
-updated: 2026-12-13
-version: 3.3.10-rc
+updated: 2026-12-29
+version: 3.3.11-rc
 status: final
 for: bonsai
 sparring-partner: eisai

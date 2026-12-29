@@ -4,7 +4,7 @@ title: Key architecture v2 — independent keys, succession, a frozen set, a cou
 type: spec
 tended-by: mori-shin
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-29
 status: locked
 related: [01M4968Z9A973K1GFPQGFRH62S]
 ---
@@ -46,8 +46,8 @@ Replace the single master with **one secret per principal**, each in custody (th
 
 | Principal | Holds | Custody |
 |---|---|---|
-| **Garden** | a **root key**, random, used rarely: certifies the gardener key, signs the key ledger and each frozen set | offline (paper or a hardware key in the gardener's safe), its **own** recovery seed |
-| **Gardener** | a **person key**, random Ed25519, created in one announced sitting | the gate, Enclave-wrapped, presence on every use; its **own** offline recovery seed |
+| **Garden** | a **root key**, random, used rarely: signs the root certificate that names the gardener key; signs each frozen set, and a ledger only where §4.2 asks for it | offline (paper or a hardware key in the gardener's safe), its **own** recovery seed |
+| **Gardener** | a **person key**, random Ed25519, created in one announced sitting | the gate, Enclave-wrapped, presence on every use; **its own seed on paper**, which brings the same key back (§4.5) |
 | **Each kin** | a **kin secret**, random 32 bytes; the kin's key is `deriveKey(kinSecret, signingSalt)` exactly as today | the gate, wrapped, released only to the session bound to that kin, **on the host where the kin runs** |
 
 This keeps the L2 salts, the vanity tooling and the signing path; what changes is what the secret is and how far it reaches. The garden and the gardener have **two seeds**, never one secret above both (which would break G1).
@@ -55,9 +55,21 @@ This keeps the L2 salts, the vanity tooling and the signing path; what changes i
 - **A lost kin secret is a succession certified by the gardener:** the fingerprint changes, the L1 mark stays, L2 is redone in seconds. **No per-kin backup is built.**
 - **A gate on every host that holds a kin.** The kin secret is generated on the host where the kin runs and never leaves that host; the home only certifies the public key. **The cutover is blocked until every host that holds a kin has the gate and the bound release rule.** A host that is not the gate's platform needs a different custody for the release rule (open, §7).
 
-### 4.2 The key ledger and the chain
+### 4.2 The key ledger and who signs it
 
-The published key list becomes a **signed ledger**, in **canonical JSON** (RFC 8785 style, specified, with test vectors): each entry is a key (fingerprint, public key), its holder, its **status** (`active`, `retired`, `revoked`), `from`, `until`, and its **successor's** fingerprint. Entries chain: the garden root certifies the gardener key; the gardener key certifies each kin key and each companion bond. The ledger carries an **epoch**: the derived-key era is epoch 1, the new keys epoch 2.
+The published key list becomes a **signed ledger**, in **canonical JSON** (RFC 8785 style, specified, with test vectors): each entry is a key (fingerprint, public key), its holder, its **status** (`active`, `retired`, `revoked`), `from`, `until`, and its **successor's** fingerprint. The ledger carries an **epoch**: the derived-key era is epoch 1, the new keys epoch 2.
+
+- **The chain has two documents** (form amended 27 Dec 2026, on the trust machinist's ruling of that day). The **root certificate**, signed by the garden root alone and good for about five years, names the gardener's person key and the site's answer keys. The **ledger**, good for about 180 days, names every other key, and the person key signs it. So the root certifies the gardener's key and the gardener certifies every kin key and every principal's key, without the offline root coming out for each new kin.
+- **The root signs with the person key** where the past is at stake: a ledger that opens an epoch, a ledger that first names a frozen set for a key, and each frozen set. A stolen person key alone cannot rewrite what came before.
+- **An ended key does not come back,** and a frozen set once named for a key is not changed. A verifier that has accepted a ledger refuses a later one that does either.
+- **After a stolen person key, the root names a new one, and a ledger signed by both starts the list again.**
+- **The root is pinned from outside the certificate:** by the verifier's own release, or, for a release that has no pin, by the site, and then the verdict says so. If the two disagree, everything is refused.
+- **Both documents expire,** and a verifier never takes an older one than it has accepted.
+- **A companion's bond (§4.7) is a separate statement,** signed by the principal's key, not an entry's signature.
+
+> **Agreed by the gardener, 27 Dec 2026.** Until that day §4.1 had the garden root sign the key ledger. It now signs the certificate, and only the ledgers named above. The consent covers this form. It creates no key and starts no build or cutover.
+
+The bytes, the order of checks and the verdicts are in `skills/bonsai-garden-keys/references/key-ledger-format.md`.
 
 ### 4.3 Verdicts, and what each says
 
@@ -86,7 +98,7 @@ Everything that **leaves the garden** (package manifests, releases, the ledger, 
 
 - **The counter-sign belongs in the meaning of a release, not of a name.** A stranger reads two statements: *"this kin said this"* and *"the gardener let this out"*. The counter-sign is **never what makes a kin's word true.**
 - Presence on every use fits the rule that unattended work can build but cannot release.
-- **Recovery:** the person key is bound to one machine and not backed up; its offline seed can create a successor person key, linked by a succession statement.
+- **Recovery** (amended 27 Dec 2026): the person key is used on one machine. **On the gardener's word of that day,** its seed on paper, kept offline, brings the **same** key back on a new machine. So a machine that **broke** needs no succession. A machine that was **stolen** is another case and still open (§7). He was told with the question that whoever finds the paper can sign as him, and that the envelopes are looked at every three months. The rest of this paragraph is the design's and not part of his word. How many sheets there are, and where, each garden decides. **Every sheet is as strong as the key:** whoever holds one can seal and approve releases as the gardener, with no presence prompt. So each is kept sealed, apart from the garden root's paper, and all are looked at every three months. A sheet that was certainly destroyed, burned with its remains there, is written again from another sheet, and the key stays. If a sheet is missing or may have been read, the key counts as stolen: it is revoked, and the garden root certifies a new one (§4.6).
 
 ### 4.6 Succession
 
@@ -94,7 +106,7 @@ A ledger statement says the name continues; it does not show that the same one i
 
 ### 4.7 Companion kin: bound by certificate, not by derivation
 
-A companion (a roster entry naming a `principal`) keeps a **separate key** and a **certificate signed by the companion's principal** (a bond, with `from`, an expiry and revocation). Verifiers require the chain companion → principal → garden root.
+A companion (a roster entry naming a `principal`) keeps a **separate key** and a **certificate signed by the companion's principal** (a bond, with `from`, an expiry and revocation). Verifiers require the chain companion → principal → gardener → garden root: the bond signed by the principal's key, that key in the ledger, and the ledger's person key in the root certificate (§4.2). A principal is **a person**: a companion whose roster entry names a kin needs no bond.
 
 - Why not derive from the human's key: a hardware-wrapped person key cannot be a derivation root without exposing the seed; companions sign unattended on their own hosts; a compromise of the human would forge every companion.
 - **A bond ends authority, not the companion:** past seals stand under the §4.3 rule. The verifier tells **"bond lapsed" (needs re-issue)** from **"companion revoked".**
@@ -124,7 +136,7 @@ On a scratch garden, with a negative test for every new refusal (a forged old-ke
 
 ### 5.3 The cutover (a sitting)
 
-Each prompt announced beforehand. Create the person key and the two recovery seeds; the garden root; the kin secrets (each on the host where that kin runs); re-search L2; the exposure sweep; sign the ledger and the successions; build, sign and anchor the frozen set; the atomic flip with signing held; update the pin files on every host.
+Each prompt announced beforehand. Create the person key and its paper; the garden root and its paper; restore each key from every sheet once, as a test; the kin secrets (each on the host where that kin runs); re-search L2; the exposure sweep; sign the ledger and the successions; build, sign and anchor the frozen set; the atomic flip with signing held; update the pin files on every host.
 
 ### 5.4 What a legacy client says to a successor key (run on scratch, in process: the real worker source and core's real published-path client, fake keys)
 
@@ -157,10 +169,11 @@ The relayed door as the successor's home gives the client `answer-malformed` (si
 - **G1 is no stronger than the binding.** A secret released "only to the bound kin" is as strong as the session-to-kin binding, which is the harness hook's word plus kernel facts; **an unsandboxed same-user process under a seat is that seat** until the binding reaches a better grade. Say so wherever G1 is quoted.
 - The exposure of what was **already** signed: the frozen set vouches for what existed, it cannot un-leak a secret.
 - Old clients (§5.5).
-- A person key lost with its machine **and** both recovery seeds lost: the garden root alone can still certify a successor; if the root's seed is also lost the garden is a new garden. **The verifier says plainly that the names persist through the L1 marks and the trust does not carry over.**
+- A person key lost with its machine **and** all its paper: the garden root can still certify a successor; if all the root's paper is also lost, the garden is a new garden. **The verifier says plainly that the names persist through the L1 marks and the trust does not carry over.**
 
 ## 7. Open questions
 
+- **A stolen machine that holds the person key** (open since 27 Dec 2026, the gardener has not been asked): whoever has the machine and its password has the key. Is the key then always replaced, as after a missing sheet, or only when the password may be known too?
 - The optional key-attested 〇〇: for whom, when, on which machines.
 - The companion certificate's expiry length.
 - Custody on a host that is not the gate's platform (the release rule needs another mechanism).

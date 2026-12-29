@@ -4,7 +4,7 @@
 // type: script
 // tended-by: mori-shin
 // created: 2026-10-11
-// updated: 2026-10-27
+// updated: 2026-12-28
 // ---
 /**
  * pot-keys.mjs — `verify-sidecar <file> --keys pot --pot <dir> [--expect-fp <fp32>]`, the Node half (Mori-shin's ruling of 2026-10-11;
@@ -16,7 +16,8 @@
  *   * the registry's fingerprint must be the key file's SHA-256[:32] (else `key-mismatch`);
  *   * the pot is trusted only if its garden.json says `"lab-preview": true` (a declared rehearsal) or the caller pins the signer
  *     (`--expect-fp`; a wrong pin is `pin-mismatch`); a pot that is neither is `pot-untrusted`;
- *   * the registry's `path` is not believed past the pot: a key file that resolves outside it is no key.
+ *   * the registry's `path` is followed as in our own garden (followedPath), else the folder is agents/<slug>/; and it is not believed past
+ *     the pot: a key file that resolves outside it is no key.
  *
  * The verdict word for a good seal is `pot-ok`, never `ok` (the CLI prints it): our scripts match ^ok.
  *
@@ -28,6 +29,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { followedPath } from './garden-root.mjs';
 
 /** The pot's trust: { dir, lab, pin } or a thrown { code: 'NOT_A_POT' | 'POT_UNTRUSTED' }. */
 export function potTrust(potDir, pin = null) {
@@ -82,9 +84,7 @@ export function loadPotKey(pot, slug) {
     (a) => a && typeof a === 'object' && a.slug === slug,
   );
   if (!entry) throw noKey(`${JSON.stringify(slug)} is not in the pot's registry`);
-  const rel = String(entry.path || `agents/${slug}`)
-    .trim()
-    .replace(/^\/+|\/+$/g, '');
+  const rel = followedPath(entry) ?? `agents/${slug}`;
   const keyFile = path.resolve(pot.dir, rel, 'identity', `${slug}-public-key.bin`);
   let real;
   try {
@@ -93,7 +93,7 @@ export function loadPotKey(pot, slug) {
     throw noKey(`no identity key for ${JSON.stringify(slug)} inside the pot at ${keyFile}`);
   }
   const inside = path.relative(pot.dir, real);
-  if (inside.startsWith('..') || path.isAbsolute(inside) || !fs.statSync(real).isFile()) {
+  if (inside === '..' || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside) || !fs.statSync(real).isFile()) {
     throw noKey(`no identity key for ${JSON.stringify(slug)} inside the pot at ${keyFile}`);
   }
   const raw = fs.readFileSync(real);

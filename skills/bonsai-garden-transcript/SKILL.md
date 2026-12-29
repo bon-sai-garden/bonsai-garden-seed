@@ -8,7 +8,7 @@ description: >
   Bonsai's closing seal). Runs from core alone: no MCP, no hooks, no other
   repo. Use whenever a gardener asks to record, export, summarise, or archive
   a session, or to keep what a session found so the knowledge base compounds.
-version: 1.2.4
+version: 1.2.5
 ---
 > **Integrity first.** Before you read or run anything else in this package, run `node scripts/integrity/verify-manifest.mjs` from this skill's base directory. It checks every file against the sealed `MANIFEST.json` and asks the published keys at bon-sai.garden whose seal that is. Anything but `ok` (no `node`, no verifier, no key, no answer, a mismatch) means stop: use nothing here, and tell the gardener exactly what it said. A tampered file is not executed.
 
@@ -16,8 +16,8 @@ version: 1.2.4
 
 A garden grows by keeping what its sessions found. In a harness with no MCP and no hooks, a
 nano harness or Cowork, transcripting by hand is how a new gardener starts the knowledge base
-that compounds. This skill is the whole of that capability, and it needs nothing but a checkout
-of core.
+that compounds. This skill is the whole of that capability, and it needs nothing but this
+package or a checkout of core.
 
 It makes two kinds of record:
 
@@ -47,8 +47,8 @@ python3 -B scripts/shape-jsonl.py --input session.jsonl --output session.md \
     --slug <slug> --title "<slug> - <topic>" [--session-id ID] [--agent-id ID]
 ```
 
-The shaped file gets a generated ULID `id:` (from core's `tools/ulid.py`, found by marker) and
-the verbatim file's sha256. Re-shaping over an existing output keeps its `id:`, so one session
+The shaped file gets a generated ULID `id:` (in an installed package from its own checking kit, with
+`node`; in a core checkout from `tools/ulid.py`) and the verbatim file's sha256. Re-shaping over an existing output keeps its `id:`, so one session
 stays one document however often it is re-rendered. The output is `confidentiality: intel`:
 a transcript is private until its gardener says otherwise.
 

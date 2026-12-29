@@ -4,7 +4,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-06
-// updated: 2026-12-25
+// updated: 2026-12-28
 // ---
 //
 // test-keys-mutants.mjs — a guard is not trusted until it has been watched to fail.
@@ -40,6 +40,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// An argument this script does not read would start the whole suite: refused, before any work (27 Dec).
+const FLAGS = { '--only': 1, '--dry': 0, '--shard': 1, '--list': 0, '--control': 0 }; // how many values each takes
+for (let i = 2; i < process.argv.length; i += 1 + FLAGS[process.argv[i]]) {
+  const a = process.argv[i];
+  if (!Object.hasOwn(FLAGS, a) || (FLAGS[a] && (process.argv[i + 1] ?? '--').startsWith('--'))) {
+    console.error(`unknown argument or missing value: ${a}; known: --only <value> --dry --shard <value> --list --control`);
+    process.exit(2);
+  }
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILLS = path.dirname(HERE);
@@ -1708,30 +1718,33 @@ const CALL_HOME_MUTANTS = [
   ],
 ];
 
+// One mutant runs a few cases, the control every case of a suite in one process: 77 of them took 811 s alone (Fuji-shin, 27 Dec 2026), and a
+// control cut off at 900 s refused a good release. Whoever runs the suite whole allows four hours for one run.
+const LIMIT = control ? 7_200_000 : 900_000;
 function runSuite(suite, dir, cases) {
   return (
     suite === 'keys'
       ? spawnSync(process.execPath, [path.join(HERE, 'test-keys.mjs'), '--only', cases.join(',')], {
           env: { ...process.env, KEYS_SKILL_DIR: path.join(dir, 'bonsai-garden-keys'), KEYS_TEST_TMP: TMP },
           encoding: 'utf8',
-          timeout: 900000,
+          timeout: LIMIT,
         })
       : suite === 'release-record'
         ? spawnSync(process.execPath, [path.join(HERE, 'test-release-record.mjs')], {
             env: { ...process.env, RELEASE_TEST_SRC_CORE: dir, KEYS_TEST_TMP: TMP },
             encoding: 'utf8',
-            timeout: 900000,
+            timeout: LIMIT,
           })
         : suite === 'send'
           ? spawnSync(process.execPath, [path.join(HERE, 'test-send.mjs'), '--only', cases.join(',')], {
               env: { ...process.env, SEND_TEST_SRC_CORE: dir, KEYS_TEST_TMP: TMP },
               encoding: 'utf8',
-              timeout: 900000,
+              timeout: LIMIT,
             })
           : spawnSync(process.execPath, [path.join(HERE, 'test-attestation.mjs'), '--only', cases.join(',')], {
               env: { ...process.env, ATTEST_TEST_SRC_CORE: dir, KEYS_TEST_TMP: TMP },
               encoding: 'utf8',
-              timeout: 900000,
+              timeout: LIMIT,
             })
   );
 }
