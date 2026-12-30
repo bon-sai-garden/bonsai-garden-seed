@@ -47,10 +47,10 @@ the other copy: two copies that are wrong the same way would agree.
      cannot fail is not a gate.
 
 The garden's sign.py is found where $BONSAI_GARDEN points (`$BONSAI_GARDEN/tools/sign.py`), or named by
---signpy; never by a checkout's name beside core. A checkout of core alone has no second copy to compare: the test says so and exits 0 (SKIPPED), never PASS.
+--signpy; never by a checkout's name beside core. A checkout of core alone has no second copy to compare: the test says so and exits 77 (SKIPPED), never PASS.
 
   python3 test_finder_parity.py [--package PATH] [--signpy PATH]
-                                       exit 0 when every expectation holds (or SKIPPED); 1 otherwise
+                                       exit 0 when every expectation holds; 77 when SKIPPED; 1 otherwise
 """
 
 from __future__ import annotations
@@ -70,6 +70,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
+
+
+NOT_RUN = 77  # nothing was checked: neither a pass nor a failure (test_not_run.py)
 
 
 def _arg(flag: str, default: Path) -> Path:
@@ -351,7 +354,7 @@ def main() -> int:
             f"SKIPPED  no garden sign.py ({GARDEN_SIGN} absent; set $BONSAI_GARDEN or --signpy): there is no second "
             f"Python copy of the sidecar rule to compare. Not a pass; run with the garden named."
         )
-        return 0
+        return NOT_RUN
 
     def fresh():
         return SignCopy(load(GARDEN_SIGN, "parity_sign")), PackageCopy(load(PKG, "parity_package"))

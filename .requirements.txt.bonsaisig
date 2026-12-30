@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "custodian",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-10-21T20:09:59Z",
+  "timestamp": "2026-12-30T09:18:40Z",
   "algorithm": "ed25519+blake2b512",
   "target": "requirements.txt",
-  "file-hash": "0de03c116b903fe4bb22ed3d8eebfd032b243e4af0bfce97fca3862c911934a07c6a000982ff984f784460c07132286ca9362af0335b74eecb33ce52da717d35",
-  "signature": "+JhAKyJ6cS9KEF9urzOdjWNnutTY6Pp6mMPXu9g1G2x2vosjQbJCba+FXE+zY+7W4/FNZIA6Knv6dvsPa8muDg=="
+  "file-hash": "1d2e5591daef41d46c57c51e496883a1fee1e29a9f600254da27b35de6fb80c1ff39872fac1193d2d1c1c45f8a0bab216b77404a5e272a7d33b8df919079d1f8",
+  "signature": "XbwPcj+2LkDnCj4gO7o02oyubyjRJUG+pDfo+uQZNWo8Yk3p25NssnMWHruu4j6c2mNyhxzwTnyOmNmu1/hQCw=="
 }

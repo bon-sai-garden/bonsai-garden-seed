@@ -11,7 +11,7 @@ related: [01MAP8XV5HTR7SRE65G38XP23R]
 
 # Where a verifier finds the ledger, the frozen set and a proof
 
-**Status: draft 0.9.0, 28 Dec 2026.** The rules follow the trust machinist's rulings W1 to W35 of 27 and 28 December, who has also accepted the file names and the
+**Status: draft 0.11.0, 28 Dec 2026.** The rules follow the trust machinist's rulings W1 to W37 of 27 and 28 December, who has also accepted the file names and the
 layout. The site's addresses stay proposed until the site's keeper confirms them. Nothing here is served or built yet. The format is
 `key-ledger-format.md`, and this page changes no verdict in it.
 
@@ -258,7 +258,11 @@ keys it lists. Every other stop of ours says nothing, and stops:**
 - **What the folder asked about says of itself takes nothing away from ours** (ruling W33). For a pot whose `garden.json` has no id, or an odd one, the running
   garden's documents are asked as for a pot that names another garden, with our release pin and without. Whoever makes the pot writes its `garden.json`.
 - **Which keys are ours, the newest good pair says** (ruling W34). A key that only an older ledger or certificate of ours lists is not ours by that: in another
-  garden's folder it gets today's check. Where no good pair is held and the stop is one that has run out, a key that any readable pair of ours lists is ours.
+  garden's folder it gets today's check, also where that older one is kept and the newest is this program's own. Where no good pair is held and the stop is one that has run out, a key that any readable pair of ours lists is ours.
+- **A pair that cannot be read at all, in a pot that names no garden,** does not outweigh a good pair of ours: the good one is used, and the damaged one gets
+  its note (ruling W36). With no good pair of ours it refuses.
+- **A kept pair that no pin stands behind lifts no stop** of the running garden's folder: half a pair there, a damaged one, or a whole one that lists the key
+  (ruling W37). A whole pair there that lists other keys and a kept one, neither with a pin, stop nothing for another garden's key.
 
 ### A copy of the garden that runs here
 
@@ -492,7 +496,7 @@ The vectors hand over one pair at a time and cannot catch a wrong order. So each
 - **W33,** for a pot without an id and one with an odd one, the running folder naming ours, none and a third garden: number 2 there revokes the key: `revoked`;
   our newer certificate alone: `certificate-mismatch`; a contradiction: the contradiction; a damaged pair: number 1 counts. Without our release pin: number 2
   counts where the folder names ours or none, also over a damaged bundled pair, and in a third garden's folder it has no say;
-- **W34,** both ledgers good, and only number 1 lists the key: today's check. Number 1 alone: ours. Number 2 lists it as revoked: `revoked`. Both run out: `lapsed`;
+- **W34,** both ledgers good, and only number 1 lists the key: today's check, on the first run too, with number 1 kept and number 2 bundled. Number 1 alone: ours. Number 2 lists it as revoked: `revoked`. Both run out: `lapsed`;
 - **W35,** our root pinned by the gardener, nothing bundled, our certificate alone in a running folder that names ours, none and a third garden: a pot of
   another garden with a good pair, one without, and one that names a garden nobody knows: `ledger-missing`. The same with a newer certificate;
 - **W26,** for a pot and a root, her root pinned and not, with a release pin of ours and without: a copy without a pair, with an older one, with another of the same
@@ -503,6 +507,7 @@ The vectors hand over one pair at a time and cannot catch a wrong order. So each
   kept: `revoked`, from the running garden's pair;
 - **W29,** no release pin, her root and a third garden's pinned: a copy that names her and holds the third pair, the running garden's own revokes the key:
   `revoked`; a running folder that names her and holds the third pair, the copy without one: refused; the third garden named: its own pair answers;
+  a folder that names the third garden and holds her pair, a pot that names none and holds none: today's check, and with a bad pair of ours bundled, its word;
 - a proof's **file** with `2.0` in it: it is read strictly (ruling R32), and no vector can show that.
 
 **For Node alone, on a vouch or a package's own list:**
@@ -534,6 +539,10 @@ root's):
 
 ## Version
 
+- **0.11.0** (2026-12-28) — a kept older pair says nothing beside a whole newer one (W34); a stray pair and a pot that names no garden (W29). Baisai, key
+  rotation repairs.
+- **0.10.0** (2026-12-28) — a pair that cannot be read, in a pot that names no garden (W36); a kept pair with no pin beside the running folder's (W37). Baisai, key
+  rotation repairs.
 - **0.9.0** (2026-12-28) — rulings W32 to W35: every other stop of ours to the letter, a pot that names no garden, a key that only an older ledger lists, and a
   certificate alone in the running folder, with their rows. Baisai, key rotation seat rot-repairs-11.
 - **0.8.0** (2026-12-28) — ruling W31: what our own ledger can say about another garden's key when it is not in order, with its rows; W25 added to: an older

@@ -144,6 +144,9 @@ def main():
     ap.add_argument("--verify", action="store_true")
     a = ap.parse_args()
     if a.verify:
+        if not lib.check_c2pa():
+            print("SETUP  c2pa-python reads the signed manifests, and it is not installed here: nothing was checked")
+            return 2
         import c2pa
 
         bad = 0
@@ -159,8 +162,9 @@ def main():
         return bad
     if not all(getattr(a, k) for k in TITLES):
         ap.error("give --bon, --soil and --sai")
-    if not lib.check_exiftool() or not lib.check_c2pa():
-        print("SETUP  exiftool and c2pa-python are both needed: no unwoven image is written")
+    gap = lib.c2pa_gap()
+    if not lib.check_exiftool() or gap:
+        print(f"SETUP  exiftool and a signed C2PA manifest are both needed: no unwoven image is written ({gap or 'no exiftool'})")
         return 2
     a.out.mkdir(parents=True, exist_ok=True)
     if a.palette:

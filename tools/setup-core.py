@@ -95,7 +95,7 @@ PY_FLOOR = (3, 11)
 
 # What a Python says about itself: its version, and the version of each named distribution it has (None if not).
 PROBE = """
-import json, sys
+import json, platform, sys
 from importlib import metadata
 have = {}
 for name in sys.argv[1:]:
@@ -107,7 +107,8 @@ for name in sys.argv[1:]:
         except metadata.PackageNotFoundError:
             pass
     have[name] = v
-print(json.dumps({"python": list(sys.version_info[:2]), "dists": have}))
+intel = sys.platform == "darwin" and platform.machine() == "x86_64"
+print(json.dumps({"python": list(sys.version_info[:2]), "dists": have, "intel_mac": intel}))
 """
 
 
@@ -119,12 +120,26 @@ def probe(py: str | Path, names: list[str] | None = None) -> dict | None:
         return None
 
 
-def pins() -> dict[str, str]:
-    """requirements.txt's exact pins, {name: version}, in the file's own spelling."""
+# The one marker requirements.txt may carry: a pin left out on an Intel Mac, where the package has no build past its
+# advisories. Any other marker stops the run: a pin nobody reads would be a pin nobody holds.
+NOT_INTEL_MAC = "sys_platform != 'darwin' or platform_machine != 'x86_64'"
+INTEL_TEXT = (
+    "On an Intel Mac, portraits are made with their author details and without the signed certificate (C2PA): "
+    "a package it needs has no safe build for Intel Macs"
+)
+
+
+def pins(intel_mac: bool = False) -> dict[str, str]:
+    """requirements.txt's exact pins, {name: version}, in the file's own spelling; on an Intel Mac, those meant for it."""
     out = {}
     for line in (ROOT / "requirements.txt").read_text().splitlines():
-        m = re.match(r"^([A-Za-z0-9][A-Za-z0-9_.\-]*)==([^\s;#]+)", line.strip())
-        if m:
+        m = re.match(r"^([A-Za-z0-9][A-Za-z0-9_.\-]*)==([^\s;#]+)(?:\s*;\s*([^#]+))?", line.strip())
+        if not m:
+            continue
+        marker = (m.group(3) or "").strip()
+        if marker and marker != NOT_INTEL_MAC:
+            sys.exit(f"requirements.txt: {m.group(1)} carries a marker setup-core does not read ({marker}). Stopping.")
+        if not (marker and intel_mac):
             out[m.group(1)] = m.group(2)
     return out
 
@@ -154,11 +169,13 @@ def portrait_state() -> dict:
     if not st:
         return {"needs": "blocked", "why": f"{py.relative_to(ROOT)} does not run"}
     pyv = tuple(st["python"])
+    intel = st.get("intel_mac") is True  # what .venv's own Python runs as, not what this machine is
+    want = pins(intel)
     off = {n: (st["dists"].get(n), v) for n, v in want.items() if st["dists"].get(n) != v}
     pil = next((st["dists"].get(n) for n in want if n.lower() == "pillow"), None)
     if pyv < PY_FLOOR:
         return {"needs": "blocked", "python": pyv, "pillow": pil}
-    return {"needs": "sync" if off else None, "python": pyv, "off": off, "pillow": pil}
+    return {"needs": "sync" if off else None, "python": pyv, "off": off, "pillow": pil, "intel_mac": intel}
 
 
 def off_text(off: dict) -> str:
@@ -208,6 +225,8 @@ def main() -> int:
     ps = portrait_state()
     if ps["needs"] is None:
         say(OK, f"The portrait tools are ready (Pillow {ps['pillow']}, on Python {ver(ps['python'])})")
+        if ps["intel_mac"]:
+            say(NOTE, INTEL_TEXT)
     elif ps["needs"] == "sync":
         say(
             NO,
@@ -307,6 +326,9 @@ def main() -> int:
                 return 1
             go = True
     if go:
+        if (probe(venv_python()) or {}).get("intel_mac") is True:
+            print(f"\n  {INTEL_TEXT}.")
+            pip.insert(4, "--only-binary=:all:")  # a package with no build for this Mac is refused, never compiled
         if not run(pip):
             print("\n  pip couldn't install requirements-lock.txt. Only .venv/ was touched.\n")
             return 1

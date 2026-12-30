@@ -205,7 +205,7 @@ const MUTANTS = [
   M('the-file-is-not-looked-at-again-after-the-gate', KEYS, '    hold();\n    return writeSealSidecar(file, { ...obj, signature });', '    return writeSealSidecar(file, { ...obj, signature });', ['PV47']),
   // before the gate is asked the staged bytes are held three times over; only all three gone lets the changed file reach the gate
   M('the-file-is-not-held-to-the-staged-bytes-before-the-gate', KEYS, [
-    '    if (sealer) stillStaged(pot, rel, bytes);\n',
+    '    if (sealer || take) stillStaged(pot, rel, bytes);\n',
     '    hold();\n    const fields = {',
     "    if (bytes && obj['file-hash'] !== crypto.createHash('blake2b512').update(bytes).digest('hex'))\n",
   ], ['', '    const fields = {', '    if (false)\n'], ['PV47']),

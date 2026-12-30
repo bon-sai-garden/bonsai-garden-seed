@@ -1078,6 +1078,10 @@ CRAFTED.push(
   ['Z2', 'one without the field for a signature', based('C1', () => ({
     countersign: bytes({ statement: statementOf({}) }),
   })), { verdict: 'countersign-missing', reason: 'no-signature' }],
+  // R42: only a field that is not there, or holds null, is no signature. The vectors show an empty text; these are the other two
+  ...[['a', false], ['b', 0]].map(([part, signature]) => [`Z42${part}`, `one whose signature is ${signature}`, based('C1', () => ({
+    countersign: bytes({ statement: statementOf({}), signature }),
+  })), { verdict: 'countersign-missing', reason: 'malformed' }]),
   ['Z3', 'a broken statement that is signed', based('C1', () => ({ countersign: countersignOf({ issued: 'today' }) })), { verdict: 'countersign-missing', reason: 'malformed' }],
   ['Z4', 'a counter-sign that is a number', based('C1', () => ({ countersign: bytes(5) })), { verdict: 'countersign-missing', reason: 'malformed' }],
   ['Z5', 'a key that is its own successor, in a ledger that names another certificate', based('S10', () => ({
@@ -1605,6 +1609,7 @@ const MUTANTS = [
   ['R34: with no ledger held, no list of keys is compared', 'const earlier = was ? [...was.keys, ...(opened.comparable ? seen.certificate.keys : [])] : [];', 'const earlier = [...(was?.keys ?? []), ...(opened.comparable ? seen.certificate.keys : [])];', ['Y34a']],
   ['R34: with one held, the certificate’s keys are', '...(opened.comparable ? seen.certificate.keys : [])', '', ['Y34c']],
   ['a counter-sign’s signature is asked for before its form', "if (isRecord(raw) && (raw.signature ?? null) === null) return missing('no-signature');", '', ['C4', 'Z1', 'Z2']],
+  ['R42: false and 0 are no missing signature', '(raw.signature ?? null) === null', '!raw.signature', ['Z42a', 'Z42b']],
   ['only of a record', 'if (isRecord(raw) && (raw', 'if (given(raw) && (raw', ['Z4']],
   ['its own successor is a ledger’s form, before its certificate', "doc.ledger.keys.some((e) => e.successor === e.fp) ? 'entry-successor' : null", 'null', ['Z5']],
   ['R31: the last day there is stops nothing', 'if (F.notYetValid(certificate.issued, at))', "if (new Date(Date.parse(at) + 864e5).toISOString().startsWith('+')) throw new RangeError(at);\n  if (F.notYetValid(certificate.issued, at))", ['Y31a', 'Y31b']],

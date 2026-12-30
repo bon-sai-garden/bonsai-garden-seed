@@ -706,6 +706,30 @@ check(
     fg_pot.stderr.strip() or fg_pot.stdout,
     show=True,
 )
+# A name is printed only where it has the form of a slug (Fuji-shin, 2026-12-28): half a surrogate pair stops the print, two underscores
+# on each side read as a slot nobody filled, and the card is not drawn.
+for how, odd in (("half a surrogate pair", "\ud800"), ("a slot's name", "__ABC__"), ("a page's tag", "<b>pino</b>"), ("a list", ["pino"]), ("two lines", "pino\nok"), ("capitals", "Pino")):
+    for file in ("MANIFEST.json", "SKILL.md"):
+        if file == "SKILL.md" and how in ("half a surrogate pair", "a list", "two lines"):
+            continue                      # a page of text cannot hold these in its name
+        body = answer("orma", name=file, tag=f"odd {how}")
+        body.write_text(json.dumps({"slug": odd}) if file == "MANIFEST.json" else f"---\nname: {odd}\n---\n")
+        for form in ("text", "picture"):
+            page = tmp / "odd-name.html"
+            page.unlink(missing_ok=True)
+            if form == "text":
+                r = card("orma", "--sealed-file", str(body), plain=True)
+                drawn = r.stdout
+            else:
+                r = run(
+                    STAGE / "bonsai-garden-portrait" / "scripts" / "fill-greeting.py",
+                    *[x for k in ("slug", "subtitle", "version", "location", "host", "harness", "model", "mcp", "skill", "permission") for x in (f"--{k}", "orma" if k == "slug" else "x")],
+                    *[x for k, v in PASSING.items() for x in (f"--{k}", v)], "--out", str(page), "--garden", str(garden), "--sealed-file", str(body),
+                )
+                drawn = page.read_text(encoding="utf-8") if page.exists() else ""
+            check(f"a {file} whose name is {how}: the {form} card is drawn and does not print it",
+                  r.returncode == 0 and "a name that is no slug, not orma" in " ".join(drawn.split()) and "__ABC__" not in drawn and "pino" not in drawn.lower(), (r.stderr.strip().splitlines() or [top(r)])[-1][:200])
+
 # the check in process: the word by name, and what it is asked
 pot_text = (pot_answer("orma").parent / "SKILL.md.pot-answer").read_text()
 ok_text = (pot_answer("orma", first="ok").parent / "SKILL.md.pot-answer").read_text()

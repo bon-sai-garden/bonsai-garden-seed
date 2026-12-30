@@ -4,7 +4,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-10
-// updated: 2026-10-21
+// updated: 2026-12-30
 // ---
 //
 // install-runtime.mjs — rt's spec, §5 and §6, the verb behind
@@ -23,6 +23,12 @@
 // place, record it in the pot (runtime.json) and set the pot's local git config (core.hooksPath, bonsai.core,
 // bonsai.rt). It writes no .mcp.json (2026-10-19): the garden MCP is a host service, rt's host-service.mjs. Nothing fetched is imported, required or run before it verifies; a refusal removes the staging
 // directory it made and writes nothing else. The published keys not answering halts (3): nothing is installed.
+//
+// --upgrade has two forms. With no new folder named, the newer rt takes the old one's place and the old one is kept
+// beside it. With --into <a new folder> (2026-12-30), the newer rt goes into that folder, the pot is pointed at it, and
+// the old one stays where it is, untouched: another pot that uses the old one notices nothing, and going back is
+// pointing at it again. The second form is taken only when the pot's commit gate is the one of the rt this pot
+// recorded, and that rt is still intact; never to an older rt; and it replaces nothing that is in the new folder.
 //
 // Sources: a git repository (a local path or a URL: cloned, at its HEAD), a directory holding an unpacked rt, or a
 // .tar.gz (a local file, or an https URL: downloaded). There is no default source: the published address of rt is
@@ -117,6 +123,33 @@ function recordProblems(root, recorded) {
   return out;
 }
 
+/**
+ * The rt this pot leaves when --upgrade names a new folder: { recorded } when `hooks` is the commit gate of the rt the pot's
+ * own config names (bonsai.rt), and that rt is, byte for byte, the one runtime.json records; else { why }.
+ */
+function leftBehind(pot, hooks) {
+  const real = (p) => {
+    try {
+      return fs.realpathSync(p);
+    } catch {
+      return null;
+    }
+  };
+  const rt = git(['-C', pot, 'config', '--local', '--get', 'bonsai.rt']).stdout;
+  if (!rt) return { why: 'this pot names no rt (bonsai.rt is unset)' };
+  const root = path.resolve(pot, rt);
+  const want = real(path.join(root, ...M.HOOKS_DIR.split('/')));
+  if (!want || want !== real(hooks)) return { why: `the commit gate is not the one of ${root}` };
+  let recorded;
+  try {
+    recorded = M.readRecord(path.join(pot, 'runtime.json'));
+  } catch (e) {
+    return { why: e.message };
+  }
+  const bad = recordProblems(root, recorded);
+  return bad.length ? { why: `${root}: ${bad[0]}` } : { recorded };
+}
+
 /** The pot's first .gitignore (Bonsai's rehearsal, gap 54): host litter must never reach a commit, where the gate would seal it.
  *  Written only after the install verified and wired (a refused install leaves nothing behind); an existing file is kept and
  *  only gains the missing lines; running again changes nothing. */
@@ -161,11 +194,23 @@ export async function installRuntime(ctx, { refuse, halt, usage, deps = {} }) {
   const dest = path.resolve(f.into || path.join(path.dirname(pot), minimum.name));
   const hooks = path.join(dest, ...M.HOOKS_DIR.split('/'));
   const hp = git(['-C', pot, 'config', '--get', 'core.hooksPath']);
+  let leaving = null; // the pot's own record of the rt it leaves, when --upgrade names a new folder
   if (hp.code === 0 && hp.stdout && path.resolve(pot, hp.stdout) !== hooks) {
-    throw refuse(
-      `this pot's core.hooksPath already points at ${hp.stdout}; install-runtime does not take over another commit gate; nothing fetched`,
-    );
+    const old = f.upgrade && f.into ? leftBehind(pot, path.resolve(pot, hp.stdout)) : { why: null };
+    if (!old.recorded)
+      throw refuse(
+        `this pot's core.hooksPath already points at ${hp.stdout}; install-runtime does not take over another commit gate` +
+          `${old.why ? ` (--upgrade into a new folder leaves only an intact rt this pot installed: ${old.why})` : ''}; nothing fetched`,
+      );
+    leaving = old.recorded;
   }
+  /** Into a new folder a pot moves to a newer rt, or stays on the very same one; never to an older one or to other bytes. */
+  const notBack = (m, sha, where) => {
+    if (!leaving || sha === leaving['manifest-sha256'] || M.versionCmp(m.version, leaving.version) > 0) return;
+    throw refuse(
+      `--upgrade moves only to a newer rt: ${where} holds ${m.version}, this pot is on ${leaving.version}; nothing moved`,
+    );
+  };
 
   // the destination already there: an rt this core takes is used as it is (or, on --upgrade, moved on from); an intact rt this
   // pot installed that this core no longer takes is replaced on --upgrade only; anything else is never touched
@@ -192,11 +237,11 @@ export async function installRuntime(ctx, { refuse, halt, usage, deps = {} }) {
         /* none recorded */
       }
       const oldBad = recorded ? recordProblems(dest, recorded) : ['this pot recorded no install (no runtime.json)'];
-      if (f.upgrade && !oldBad.length) {
+      if (f.upgrade && !leaving && !oldBad.length) {
         replacing = true;
       } else if (f.upgrade) {
         throw refuse(
-          `--upgrade replaces only an intact rt this pot installed; ${dest} is not one (${oldBad[0]}); nothing fetched, nothing moved`,
+          `--upgrade replaces only an intact rt this pot installed; ${dest} is not one (${oldBad[0] || here.problems[0]}); nothing fetched, nothing moved`,
         );
       } else {
         throw refuse(
@@ -311,10 +356,15 @@ export async function installRuntime(ctx, { refuse, halt, usage, deps = {} }) {
         `what ${src} holds is not an rt this core takes (${got.problems[0]}); nothing installed, nothing of it was run`,
       );
     }
+    notBack(got.manifest, got.manifestSha, src);
     if (existing && got.manifestSha === existing.manifestSha) {
       console.log(`rt: ${dest} already holds this rt (${got.manifest.name} ${got.manifest.version}); nothing moved`);
       return wire(pot, dest, recordOf(existing, dest, existing.verifiedAt), 'existing', null);
     }
+    if (existing && leaving)
+      throw refuse(
+        `${dest} already holds another rt (${existing.manifest.version}), which may be another pot's; name a new folder with --into; nothing moved`,
+      );
     if (existing && M.versionCmp(got.manifest.version, existing.manifest.version) <= 0)
       throw refuse(
         `--upgrade moves only to a newer rt: ${src} holds ${got.manifest.version}, ${dest} holds ${existing.manifest.version}; nothing moved`,

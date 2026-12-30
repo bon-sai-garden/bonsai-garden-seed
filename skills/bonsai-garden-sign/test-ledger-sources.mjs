@@ -5,7 +5,7 @@
 // type: test
 // tended-by: baisai
 // created: 2026-12-27
-// updated: 2026-12-28
+// updated: 2026-12-29
 // ---
 //
 // test-ledger-sources.mjs — lib/ledger-sources.mjs against key-ledger-sources.md and Mori-shin's rulings W1 to W5, W7, W16 and R25. The shared
@@ -909,12 +909,141 @@ for (const [m, says] of [['1', null], ['2', 'x']])
     onCopy(`X28${m}${k}`, `W33: no release pin, our number 2 in the running folder, which says ${runs}, and the pot says ${says}`, () => ({ bundled: N1(), copy: gardenAt(says, FIRST()), running: gardenAt(runs, N2('revoked')), home: keepsNothing(OUR_ROOT_PINNED) }), two, UNPINNED);
     if (runs !== THIRD) onCopy(`X29${m}${k}`, `W33: no release pin, our bundled pair damaged and a good one in the running folder, which says ${runs}, and the pot says ${says}`, () => ({ bundled: [N1()[0], Buffer.from('{')], copy: gardenAt(says, FIRST()), running: gardenAt(runs, N1('revoked')), home: keepsNothing(OUR_ROOT_PINNED) }), 'revoked: no-set-named', UNPINNED);
   }
-onCopy('X31', 'W29: a third garden’s folder with our certificate and our ledger damaged, our good pair kept, and a pot of a garden nobody knows that holds that pair', () => ({ copy: gardenAt(FOURTH, N1()), running: gardenAt(THIRD, [N1()[0], Buffer.from('{')]), home: homeOf({ kept: { [RELEASED]: N1() }, pins: OUR_ROOT_PINNED }) }), 'ledger-refused: no-root-pin', UNPINNED);
 // W35: a certificate of ours alone in the running folder stops the check wherever a ledger alone there does
 for (const [k, runs] of [['a', RELEASED], ['b', null], ['c', THIRD]])
   for (const [n, what, there] of [['1', 'our certificate alone', () => [N1()[0], null]], ['2', 'our newer certificate alone', () => [newerCert(N1()), null]], ['3', 'our ledger alone', () => [null, N1()[1]]]])
     for (const [m, whose, copy] of [['x', 'her pot with a good pair', () => gardenAt(MINE, FIRST())], ['y', 'her pot without one', () => gardenAt(MINE, null)], ['z', 'a pot of a garden nobody knows', () => gardenAt(FOURTH, null)]])
       onCopy(`X30${k}${n}${m}`, `W35: ${what} in the running folder, which says ${runs}, ${whose}`, () => ({ copy: copy(), running: gardenAt(runs, there()), home: BY_GARDENER() }), n === '3' ? 'ledger-refused: no-certificate' : 'ledger-missing', UNPINNED);
+// W37: a kept pair that no pin stands behind does not lift the stop of the running folder; beside a whole pair there that lists other keys it stops nothing
+const HER_POTS = [['x', 'her pot with a good pair', () => gardenAt(MINE, FIRST())], ['y', 'her pot without one', () => gardenAt(MINE, null)], ['z', 'a pot of a garden nobody knows', () => gardenAt(FOURTH, null)]];
+const keeps = (pair, pins = {}) => () => homeOf({ kept: { [RELEASED]: pair }, pins });
+for (const [k, runs] of [['a', RELEASED], ['b', null]])
+  for (const [m, whose, copy] of HER_POTS) {
+    for (const [n, what, there, bare] of [
+      ['1', 'our certificate alone', () => [N1(null)[0], null], 'ledger-refused: no-root-pin'],
+      ['2', 'our ledger alone', () => [null, N1(null)[1]], 'ledger-refused: no-certificate'],
+      ['3', 'our pair with a damaged ledger', () => [N1(null)[0], Buffer.from('{')], 'ledger-refused: no-root-pin'],
+      ['4', 'our whole pair, which lists the key', () => N1(), 'ledger-refused: no-root-pin'],
+    ])
+      for (const [held, home, want] of [['k', keeps(N1(null)), 'ledger-refused: no-root-pin'], ['n', homeOf, bare]])
+        onCopy(`X32${k}${n}${m}${held}`, `W37: ${what} in the running folder, which says ${runs}, no pin of ours, ${held === 'k' ? 'number 1 kept' : 'nothing kept'}, ${whose}`, () => ({ copy: copy(), running: gardenAt(runs, there()), home: home() }), want, UNPINNED);
+    onCopy(`X33${k}${m}`, `W37: our whole pair there and a kept one, neither pinned and neither lists the key, the folder says ${runs}, ${whose}`, () => ({ copy: copy(), running: gardenAt(runs, N1(null)), home: keeps(N1(null))() }), 'ok', UNPINNED);
+    onCopy(`X34${k}${m}`, `W37: the same, and the kept one lists the key, the folder says ${runs}, ${whose}`, () => ({ copy: copy(), running: gardenAt(runs, N1(null)), home: keeps(N1())() }), 'ledger-refused: no-root-pin', UNPINNED);
+  }
+// W38: a pair of ours in a folder that names another garden: whole, it has no say and stops only the keys it lists; anything less is a fault and stops
+const HALF = () => Buffer.from('{');
+for (const [n, what, there, stop] of [
+  ['1', 'our ledger alone', () => [null, N1()[1]], 'ledger-refused: no-certificate'],
+  ['2', 'our certificate and a damaged ledger', () => [N1()[0], HALF()], 'ledger-refused: not-canonical'],
+  ['3', 'a damaged certificate and our ledger', () => [HALF(), N1()[1]], 'ledger-refused: not-canonical'],
+]) {
+  for (const [m, says] of [['x', null], ['y', 'x']]) {
+    onCopy(`X38${n}${m}`, `W38: ${what} in a third garden’s running folder, nothing kept, a pot that says ${says}`, () => ({ copy: gardenAt(says, null), running: gardenAt(THIRD, there()), home: BY_GARDENER() }), stop, UNPINNED);
+    onCopy(`X39${n}${m}`, `W38: the same, our good pair kept, a pot that says ${says}`, () => ({ copy: gardenAt(says, null), running: gardenAt(THIRD, there()), home: keeps(N1(), OUR_ROOT_PINNED)() }), 'ok', UNPINNED);
+    onCopy(`X40${n}${m}`, `W38: the same, and a damaged pair in that pot, which says ${says}`, () => ({ copy: gardenAt(says, [HALF(), HALF()]), running: gardenAt(THIRD, there()), home: keeps(N1(), OUR_ROOT_PINNED)() }), 'ok', UNPINNED);
+  }
+  for (const [m, holds, inPot] of [['x', 'nothing', () => null], ['y', 'our pair', () => N1()]])
+    onCopy(`X41${n}${m}`, `W38: the same, a pot of a garden nobody knows, which holds ${holds}, ${what}`, () => ({ copy: gardenAt(FOURTH, inPot()), running: gardenAt(THIRD, there()), home: keeps(N1(), OUR_ROOT_PINNED)() }), 'ok', UNPINNED);
+}
+for (const [m, of, inPot, want] of [['x', 'her good pair', FIRST, 'ok'], ['y', 'a damaged one', () => [HALF(), HALF()], 'ledger-refused: not-canonical'], ['z', 'none', () => null, 'ledger-refused: no-root-pin']])
+  onCopy(`X42${m}`, `W38: our certificate alone in her running folder, our pair kept, her pot with ${of}: hers is asked`, () => ({ copy: gardenAt(MINE, inPot()), running: gardenAt(MINE, [N1()[0], null]), home: homeOf({ kept: { [RELEASED]: N1() }, pins: OUR_ROOT_PINNED, their: true }) }), want, UNPINNED);
+for (const [m, whose, copy] of HER_POTS.slice(0, 2))
+  onCopy(`X43${m}`, `W38: our certificate and a damaged ledger there, our root not pinned, our pair kept, ${whose}`, () => ({ copy: copy(), running: gardenAt(THIRD, [N1(null)[0], HALF()]), home: keeps(N1(null))() }), 'ledger-refused: no-root-pin', UNPINNED);
+for (const [m, whose, copy] of [...HER_POTS, ['n', 'a pot that names none', () => gardenAt(null, null)]]) {
+  for (const [held, home] of [['k', keeps(N1(null))], ['n', homeOf]])
+    onCopy(`X44${m}${held}`, `W38: our whole pair there, our root not pinned, it lists the key, ${held === 'k' ? 'an older one kept' : 'nothing kept'}, ${whose}`, () => ({ copy: copy(), running: gardenAt(THIRD, N2('revoked')), home: home() }), 'ledger-refused: no-root-pin', UNPINNED);
+  onCopy(`X45${m}`, `W38: the same, it does not list the key, an older one kept, ${whose}`, () => ({ copy: copy(), running: gardenAt(THIRD, N2(null)), home: keeps(N1(null))() }), 'ok', UNPINNED);
+}
+onCopy('X42n', 'W38: our certificate alone in her running folder, nothing kept, her pot with her good pair: hers is asked', () => ({ copy: gardenAt(MINE, FIRST()), running: gardenAt(MINE, [N1(null)[0], null]), home: homeOf({ pins: OUR_ROOT_PINNED, their: true }) }), 'ok', UNPINNED);
+for (const [m, status] of [['x', 'active'], ['y', null]])
+  onCopy(`X47${m}`, `W38: one that contradicts ours in a third garden’s folder, a pot that names none, a key that ${status ? 'both list' : 'neither lists'}`, () => ({ bundled: N1(status), copy: gardenAt(null, null), running: gardenAt(THIRD, oursNow(status, { over: { issued: '2030-06-11T00:00:00Z' } })), home: BY_GARDENER() }), status ? 'ledger-refused: seq-fork' : 'unknown-signer', UNPINNED);
+onCopy('X46', 'W38: a bundled pair that is damaged keeps its own word beside our ledger alone there', () => ({ bundled: [HALF(), HALF()], copy: gardenAt(null, null), running: gardenAt(THIRD, [null, N1()[1]]), home: BY_GARDENER() }), 'ledger-refused: not-canonical', UNPINNED);
+// W39: two ledgers of ours that contradict each other, one bundled and one in the running folder, without our release pin
+const OTHER2 = (status) => oursNow(status, { after: N1(), over: { issued: '2030-06-12T00:00:00Z' } });
+const FORKED = 'ledger-refused: seq-fork';
+const apart = (id, what, runs, [bundled, there], copy, want) =>
+  onCopy(id, `W39: two of ours contradict each other, the running folder says ${runs}, ${what}`, () => ({ bundled: N2(bundled), copy: copy(), running: gardenAt(runs, OTHER2(there)), home: BY_GARDENER() }), want, UNPINNED);
+for (const [k, runs] of [['a', RELEASED], ['b', null]]) {
+  for (const [m, whose, copy] of [...HER_POTS, ['o', 'a pot with an odd id that holds her pair', () => gardenAt('x', FIRST())], ['n', 'a pot that names none', () => gardenAt(null, null)], ['u', 'our own pot', () => gardenAt(RELEASED, null)]])
+    for (const [n, whom, lists] of [['1', 'only the bundled one lists', ['active', null]], ['2', 'only the folder’s lists', [null, 'active']]])
+      apart(`X48${k}${m}${n}`, `a key that ${whom}, ${whose}`, runs, lists, copy, FORKED);
+  apart(`X49${k}x`, 'a key that neither lists, her pot: her pair answers', runs, [null, null], () => gardenAt(MINE, SECOND()), 'revoked: no-set-named');
+  apart(`X49${k}y`, 'a key that neither lists, her pot without a pair: today’s check', runs, [null, null], () => gardenAt(MINE, null), 'ok');
+  apart(`X49${k}o`, 'a key that neither lists, a pot with an odd id that holds her pair', runs, [null, null], () => gardenAt('x', SECOND()), FORKED);
+  apart(`X49${k}n`, 'a key that neither lists, a pot that names none', runs, [null, null], () => gardenAt(null, null), FORKED);
+  apart(`X49${k}u`, 'a key that neither lists, our own pot', runs, [null, null], () => gardenAt(RELEASED, null), FORKED);
+}
+for (const [m, whose, says] of [['u', 'our own pot', RELEASED], ['n', 'a pot that names none', null]]) {
+  apart(`X50${m}r`, `the folder’s revokes the key, ${whose} without a pair`, THIRD, ['active', 'revoked'], () => gardenAt(says, null), FORKED);
+  apart(`X50${m}p`, `a key that neither lists, ${whose} with a pair of ours`, THIRD, [null, null], () => gardenAt(says, N2(null)), FORKED);
+}
+// the same where the pot names no garden, or an odd id, and holds a pair that is not one of ours: every key stops there too (the ruling's fourth row)
+for (const [m, whose, says] of [['n', 'a pot that names none', null], ['o', 'a pot with an odd id', 'x']]) {
+  for (const [k, holds, pair] of [['d', 'a damaged pair', () => [HALF(), HALF()]], ['h', 'half a pair', () => [FIRST()[0], null]], ['a', 'another garden’s pair', () => FIRST()]])
+    for (const [n, whom, lists] of [['1', 'only the bundled one lists', ['active', null]], ['2', 'only the folder’s lists', [null, 'active']], ['3', 'neither lists', [null, null]]])
+      apart(`X53${m}${k}${n}`, `a key that ${whom}, ${whose} with ${holds}`, THIRD, lists, () => gardenAt(says, pair()), FORKED);
+  apart(`X54${m}`, `a key that neither lists, ${whose} without a pair: the bundled one’s word`, THIRD, [null, null], () => gardenAt(says, null), 'unknown-signer');
+  apart(`X54${m}1`, `a key that only the bundled one lists, ${whose} without a pair: active, as it was (W38)`, THIRD, ['active', null], () => gardenAt(says, null), 'ok');
+}
+apart('X54y', 'a key that neither lists, her pot with her pair: her pair answers', THIRD, [null, null], () => gardenAt(MINE, SECOND()), 'revoked: no-set-named');
+// what contradicts is bundled and kept, and the pair in the folder that the pot is a copy of cannot be read: that is a refusal in words, never an exception
+for (const [m, what, runs, there] of [
+  ['x', 'her folder, whose pair is damaged', MINE, () => [HALF(), HALF()]],
+  ['y', 'her folder, whose ledger is damaged', MINE, () => [FIRST()[0], HALF()]],
+  ['z', 'a third garden’s folder with her certificate and her ledger damaged', THIRD, () => [FIRST()[0], HALF()]],
+])
+  for (const [n, whom, status] of [['1', 'the bundled one lists', 'active'], ['2', 'neither lists', null]])
+    onCopy(`X52${m}${n}`, `W39: a bundled pair of ours contradicts the kept one, ${what}, her pot, a key that ${whom}`, () => ({ bundled: N2(status), copy: gardenAt(MINE, FIRST()), running: gardenAt(runs, there()), home: homeOf({ kept: { [RELEASED]: OTHER2(null) }, pins: OUR_ROOT_PINNED }) }), FORKED, UNPINNED);
+// the programs hand over a garden's id or none; a direct caller may hand over what garden.json holds, and a fingerprint is no garden's id (W28)
+CASES.set('X51', (S) => {
+  const [home, bundled, dir, runs] = [BY_GARDENER(), pairIn(...N2(null)), gardenAt(null, SECOND()), path.join(gardenAt(RELEASED, OTHER2(null)), 'key-ledger')];
+  const calls = [];
+  const gather = (o) => (calls.push(o), S.gatherTrust({ bundled, own: null, home, at: NOW.at, verifiers: VERIFIERS, selfCheck: false, releasePin: null, ...o }));
+  S.gatherFor({ dir, named: '0'.repeat(32), fp: NOT_OURS }, { ours: gather({ own: runs }), gather, releasePin: null, found: { dir: runs, garden: RELEASED }, home });
+  return calls.at(-1).beside === runs ? null : `X51 W39: the folder that contradicts ours is asked beside such a pot: ${JSON.stringify(calls)}`;
+});
+// W36: a pair that cannot be read at all, in a pot that names no garden, does not outweigh a good pair of ours
+const NOTHING_READ = [Buffer.from('{'), Buffer.from('{')];
+for (const [m, says] of [['1', null], ['2', 'x']]) {
+  onCopy(`X35${m}a`, `W36: number 2 kept, half a pair of ours in the running folder, a damaged pair in a pot that says ${says}`, () => ({ copy: gardenAt(says, NOTHING_READ), running: gardenAt(RELEASED, [N1()[0], null]), home: keeps(N2('revoked'), OUR_ROOT_PINNED)() }), 'revoked: no-set-named', UNPINNED);
+  onCopy(`X35${m}b`, `W36: nothing kept, a good pair in the running folder, that pot says ${says}`, () => ({ copy: gardenAt(says, NOTHING_READ), running: gardenAt(RELEASED, N2('revoked')), home: BY_GARDENER() }), 'revoked: no-set-named', UNPINNED);
+  // a certificate alone there still says which garden is ours (W35), a whole pair does not (W29)
+  for (const [n, half, there, want] of [['1', 'our certificate alone', () => [N1()[0], null], 'revoked: no-set-named'], ['2', 'our whole older pair', () => N1(), 'ledger-refused: not-canonical']])
+    onCopy(`X35${m}d${n}`, `W36: number 2 kept, ${half} in a third garden’s running folder, a damaged pair in a pot that says ${says}`, () => ({ copy: gardenAt(says, NOTHING_READ), running: gardenAt(THIRD, there()), home: keeps(N2('revoked'), OUR_ROOT_PINNED)() }), want, UNPINNED);
+  onCopy(`X35${m}e`, `W29: a bundled pair that cannot be read, our certificate alone in a third garden’s running folder, number 2 kept, a pot that says ${says}`, () => ({ bundled: NOTHING_READ, copy: gardenAt(says, null), running: gardenAt(THIRD, [N1()[0], null]), home: keeps(N2('revoked'), OUR_ROOT_PINNED)() }), 'ledger-refused: not-canonical', UNPINNED);
+  onCopy(`X35${m}c`, `W36: nothing good anywhere, that pot says ${says}`, () => ({ copy: gardenAt(says, NOTHING_READ), running: gardenAt(RELEASED, [N1()[0], null]), home: BY_GARDENER() }), 'ledger-refused: not-canonical', UNPINNED);
+}
+
+// W34: only the newest good pair says which keys are ours, also beside an older one that is kept
+const newestWithout = () => {
+  const [old, list] = [N1(), N1(null)[1].ledger];
+  const keys = [...old[0].certificate.keys.filter((k) => k.role !== 'person'), entry('person-after', 'gardener', 'person')].sort(byFp);
+  const certificate = { ...old[0].certificate, seq: 2, previous: F.certificateHash(old[0]), keys };
+  const c = { certificate, signatures: [{ role: 'garden-root', ...signed('third-root', F.CERTIFICATE_FORMAT, certificate) }] };
+  const ledger = { ...list, certificate: F.certificateHash(c) };
+  return [c, { ledger, signatures: [{ role: 'garden-root', ...signed('third-root', F.LEDGER_FORMAT, ledger) }, { role: 'person', ...signed('person-after', F.LEDGER_FORMAT, ledger) }] }];
+};
+for (const [m, whose, copy] of HER_POTS)
+  onCopy(`X36${m}`, `W34: number 1 kept lists the key, the newest is bundled and does not, ${whose}: not ours by that`, () => ({ bundled: newestWithout(), copy: copy(), running: nowhere(), home: keeps(N1())() }), 'ok', PINNED);
+// what is kept counts beside half a pair and beside none. This finder stops half a pair before it asks, so the question is put to `speaksFor` itself
+CASES.set('X37', async (S) => {
+  const { speaksFor } = await import(new URL('ledger-verdict.mjs', S.url).href);
+  const [certificate, ledger, other] = [...N1(), N1(null)[1]].map((d) => Buffer.from(F.canonical(d)));
+  const seen = { certificate, ledger };
+  const asked = {
+    'nothing beside it': { seen },
+    'the certificate alone': { certificate, ledger: null, seen },
+    'another ledger alone': { certificate: null, ledger: other, seen },
+  };
+  const bad = Object.keys(asked).filter((k) => !speaksFor(asked[k], MINE, key('hers-kin').fingerprint));
+  if (speaksFor({ certificate, ledger: other, seen }, MINE, key('hers-kin').fingerprint)) bad.push('a whole pair that does not list it');
+  return bad.length ? `X37 W34: a kept pair that lists the key: wrong beside ${bad.join(', ')}` : null;
+});
+// W29, made exact: a pair in a folder that names another garden has no say for a pot that names none and holds none
+for (const [m, says] of [['1', null], ['2', 'x']]) {
+  onCopy(`X38${m}a`, `W29: her pair in a third garden’s running folder, no pin of ours, a pot that says ${says} and holds no pair`, () => ({ copy: gardenAt(says, null), running: gardenAt(THIRD, SECOND()), pinned: true }), 'ok', UNPINNED);
+  onCopy(`X38${m}b`, `W29: the same with a damaged pair of ours bundled, the pot says ${says}`, () => ({ bundled: [N1()[0], Buffer.from('{')], copy: gardenAt(says, null), running: gardenAt(THIRD, SECOND()), home: BY_GARDENER() }), 'ledger-refused: not-canonical', UNPINNED);
+}
 
 CASES.set('N8', (S) => {
   // one folder under two names is asked once
@@ -1135,7 +1264,7 @@ const MUTANTS = [
   ['W27: nor is it left out as ours', 'found.garden === skip && [null, skip].includes(claimed(there)) ?', 'found.garden === skip ?', ['V51']],
   ['W22: one document alone may be passed over too', '!says && !both(own) &&', '!says && !own &&', ['V52']],
   ['W19: the named garden’s own folder is not ours, for a key list', 'running || silent()', 'silent()', ['N15']],
-  ['W19: one document alone does not say nothing', 'const silent = () => both(there) &&', 'const silent = () => !!there &&', ['V53']],
+  ['W19: one document alone does not say nothing', 'const silentPair = () => both(there) &&', 'const silentPair = () => !!there &&', ['V53']],
   ['W28: a copy says it by its pair too', 'const copyOf = clear ? named : claimed(', 'const copyOf = named; void (', ['N32']],
   ['W28: and what is no id names no garden', 'const copyOf = clear ? named : claimed(', 'const copyOf = named ?? claimed(', ['N31']],
   ['W29: a garden.json that names no garden contradicts nothing', 'isId(says) && isId(pairOf) && says !== pairOf', 'isId(pairOf) && says !== pairOf', ['N27']],
@@ -1188,16 +1317,32 @@ const MUTANTS = [
   ['W29: and it is not kept', ' && !(ownDir === undefined && !releasePin && held.where === own && isStray(foundGarden().garden, claimed(held)))', '', ['X22']],
   ['W32: ours that does not stand stops every key', 'if (fallen) return fallen;\n  if (ours', 'if (ours', ['X15b', 'X16b', 'X18b', 'X19b']],
   ['W32: for a vouch too', 'if (vouch && fallen) return fallen;', '', ['X15b', 'X16b', 'X18b', 'X19b']],
-  ['W32: only once it is known which garden is ours', 'no && (releasePin || (!pair.ledger && !itsOwn) || gather({ own: null })) ?', 'no ?', ['X21']],
+  ['W32: only once it is known which garden is ours', 'no && (releasePin || (!pair.ledger && !itsOwn) || stopsHere || gather({ own: null })) ?', 'no ?', ['X21']],
   ['W32: as a stop, not as a pair that may be passed over', '{ stop: no, notes: ours.notes } : null;', 'ours : null;', ['X15b', 'X18b', 'X19b']],
   ['W32: half a pair is not judged', "if (!pair.ledger) return stopWith('ledger-missing',", "if (false) return stopWith('ledger-missing',", ['X15a', 'X15b', 'X16a']],
   ['W32: one that has only run out is no such stop', "['ledger-accepted', 'lapsed'].includes(v.verdict) ? null", "['ledger-accepted'].includes(v.verdict) ? null", ['X27']],
-  ['W32: a contradiction in her folder is ours', 'notOurs && !(releasePin && held.contradicts)', 'notOurs', ['X17a', 'X17b']],
+  ['W32: a contradiction in her folder is ours', 'held.contradicts && (releasePin || apart())', 'held.contradicts && apart()', ['X17a', 'X17b']],
+  ['W39: without our pin too', 'held.contradicts && (releasePin || apart())', 'held.contradicts && releasePin', ['X48ax1', 'X48by1', 'X48bo1', 'X50ur']],
+  ['W39: but not for a key that neither lists', 'held.contradicts && (releasePin || apart())', 'held.contradicts', ['X49ax', 'X49by']],
+  ['W39: one that only the bundled one lists', ' || speaksFor(gather({ own: null }) ?? {}, named, fp)', '', ['X48ax1', 'X48by1']],
+  ['W39: a pair that cannot be read lists nothing', 'const listsKey = (pair, fp) => !!pair && ', 'const listsKey = (pair, fp) => ', ['X52x1', 'X52y2', 'X52z1']],
+  ['W39: a fingerprint is no garden’s id', '!clear || listsKey(there, fp)', 'listsKey(there, fp)', ['X51']],
+  ['W39: there, a pot that names none and holds any pair', '(!clear && hasOwn) || ', '', ['X53nd1', 'X53nh3', 'X53na1', 'X53oa3']],
+  ['W39: there, only a pot that holds one', '!clear && hasOwn', '!clear', ['X54n', 'X54o', 'X54n1', 'X54o1']],
+  ['W39: there, only a pot that names none', '!clear && hasOwn', 'hasOwn', ['X54y']],
+  ['W39: in a third garden’s folder, for a pot of ours', 'named === pairOf && listsKey(there, fp)', 'false', ['X50ur']],
   ['W32: our certificate alone in her folder is lifted', 'strayed || (!!releasePin && notOurs && !!held && !held.ledger)', 'strayed', ['X20']],
   ['W33: without our pin too', 'const running = !itsOwn && found.dir', 'const running = releasePin && !itsOwn && found.dir', ['X281a', 'X281b', 'X282a', 'X282b', 'X291a', 'X291b', 'X292a', 'X292b']],
-  ['W35: a certificate alone stops, whatever was shipped', '(releasePin || (!pair.ledger && !itsOwn) || gather({ own: null }))', '(releasePin || gather({ own: null }))', ['X30a1x', 'X30b2y', 'X30c1z']],
-  ['W35: in a third garden’s folder too', "strays && (running || !lone(fromDir('', found.dir)) || !!gather({ own: null }))", 'strays', ['X30c1x', 'X30c2y']],
-  ['W35: only a certificate alone, and no damaged ledger beside it', "!lone(fromDir('', found.dir))", '!!there?.ledger', ['X31']],
+  ['W34: a kept pair says whose key it is only where a pair is not whole', 'given(certificate) && given(ledger) ? null : seen', 'seen', ['X36x', 'X36y', 'X36z'], 'ledger-verdict.mjs'],
+  ['W34: and there it does', 'given(certificate) && given(ledger) ? null : seen', 'null', ['X37'], 'ledger-verdict.mjs'],
+  ['W35: a certificate alone stops, whatever was shipped', '(!pair.ledger && !itsOwn) || stopsHere || ', '', ['X30c1x', 'X30c1z']],
+  ['W37: a kept pair lifts no stop of the running folder', ' || stopsHere || ', ' || ', ['X32a1xk', 'X32a2yk', 'X32b3zk', 'X32b4xk']],
+  ['W37: a whole pair there that lists the key stops too', '!!fromDir(\'\', found.dir) && !silentPair()', '!!fromDir(\'\', found.dir) && !both(there)', ['X32a4xk', 'X32b4zk']],
+  ['W37: one that lists other keys does not', '&& !!fromDir(\'\', found.dir) && !silentPair()', '&& !!fromDir(\'\', found.dir)', ['X33ax', 'X33bz']],
+  ['W38: anything less than a whole pair there stops', "(both(there) && !(listsKey(there, fp) && held && !held.stop && handed(held) && falls(held)))", 'true', ['X30c1x', 'X30c2y', 'X401x', 'X413y', 'X43x']],
+  ['W38: a whole pair there has no say', "(both(there) && !(listsKey(there, fp) && held && !held.stop && handed(held) && falls(held)))", 'false', ['X45n', 'N16', 'X351d2']],
+  ['W38: one that does not stand stops the keys it lists', ' && !(listsKey(there, fp) && held && !held.stop && handed(held) && falls(held))', '', ['X44xk', 'X44nk']],
+  ['W38: a pot that names that garden asks hers', 'strays && (running || ', 'strays && (', ['X42n']],
   ['W33: the running folder is asked', 'beside: beside ?? running,', 'beside,', ['X231a', 'X231b', 'X231c', 'X232a', 'X241c', 'X251c']],
   ['W28: a fingerprint in a folder is no vouch', 'const vouch = !dir && F.isFp(named)', 'const vouch = F.isFp(named)', ['N30']],
   ['W19: the found folder, for a vouch', 'if (folder && !passed && (says || !both(own))) ids.add(theirs);', '', ['V20', 'V21', 'V24', 'V28']],
@@ -1207,9 +1352,9 @@ const MUTANTS = [
   ['W19: and both are said', 'const notes = passed\n', 'const notes = false\n', ['V26', 'V29']],
   ['W19: a folder that may be ours and lists the key, for a vouch', '!there || !listsKey(there, fp) || listsRoot(there, vouch)', 'true', ['V27']],
   ['W19: one that does not list it says nothing', '!there || !listsKey(there, fp) || listsRoot(there, vouch)', '!there || listsRoot(there, vouch)', ['V23']],
-  ['W19: the same for a key list', 'both(there) && !listsKey(there, fp) &&', 'both(there) &&', ['V34']],
+  ['W19: the same for a key list', 'both(there) && !listsKey(there, fp);', 'both(there);', ['V34']],
   ['W19: nothing said, for a key list', 'running || silent()', 'running', ['V33']],
-  ['W19: one that cannot be read stops a key list', 'const silent = () => both(there) &&', 'const silent = () => !there || both(there) &&', ['V35', 'V36']],
+  ['W19: one that cannot be read stops a key list', 'const silentPair = () => both(there) &&', 'const silentPair = () => !there || both(there) &&', ['V35', 'V36']],
   ['W19: a damaged kept file of that garden is not passed over', ' && !fs.existsSync(keptFile(home, there.certificate.garden))', '', ['V37']],
   ['W19: our own folder is in our pair already', 'found.garden === skip && [null, skip].includes(claimed(there)) ?', 'false ?', ['V25']],
   ['W19: a stop another garden’s folder caused is not ours', 'const ours = itsOwn ?', 'const ours = !held?.stop && itsOwn ?', ['V21', 'V22', 'V23', 'V31', 'V32', 'V33']],
@@ -1267,9 +1412,9 @@ const MUTANTS = [
   ['its own set and proof are looked for', 'own = yield* papersFor(', 'if (false) own = yield* papersFor(', ['D15']],
 ];
 if (!process.argv.includes('--no-mutants')) {
-  const source = fs.readFileSync(path.join(HERE, 'lib', 'ledger-sources.mjs'), 'utf8');
   const bad = [];
-  for (const [what, text, other, ids] of chosen(MUTANTS)) {
+  for (const [what, text, other, ids, file = 'ledger-sources.mjs'] of chosen(MUTANTS)) {
+    const source = fs.readFileSync(path.join(HERE, 'lib', file), 'utf8');
     if (source.split(text).length !== 2) {
       bad.push(`${what}: its text is there ${source.split(text).length - 1} times`);
       continue;
@@ -1277,7 +1422,7 @@ if (!process.argv.includes('--no-mutants')) {
     const dir = folder();
     fs.cpSync(path.join(HERE, 'lib'), path.join(dir, 'lib'), { recursive: true });
     fs.copyFileSync(path.join(HERE, 'seal-policy.json'), path.join(dir, 'seal-policy.json'));
-    fs.writeFileSync(path.join(dir, 'lib', 'ledger-sources.mjs'), source.replace(text, () => other));
+    fs.writeFileSync(path.join(dir, 'lib', file), source.replace(text, () => other));
     const wrong = await wrongIn(await load(dir), ids);
     const alive = ids.filter((id) => !wrong.has(id));
     if (alive.length) bad.push(`${what}: ${alive.join(', ')} stayed green`);

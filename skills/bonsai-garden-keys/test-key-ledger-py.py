@@ -820,6 +820,8 @@ for name, data in (("a byte order mark", b"\xef\xbb\xbf" + good_text), ("one bad
 # ── R36, R37 and R39 ──
 deep = lambda n: b"[" * n + b"]" * n  # noqa: E731
 check("R36: 64 lists are read", attempt(lambda: len(K.parse(deep(64)))), 1)
+check("R36: 64 lists in a paper read by a program that is no reader of the ledger", attempt(lambda: len(K.shallow(deep(64)))), 1)
+check("R36: 65 there are refused, and 65 objects too", [attempt(K.shallow, x) for x in (deep(65), b'{"a":' * 65 + b"1" + b"}" * 65)], ["NotCanonical"] * 2)
 for n in (65, 900, 20000, 2000000):
     check(f"R36: {n:,} lists inside one another are no document", attempt(K.parse, deep(n)), "NotCanonical")
     check(f"R36: {n:,} in an answer", ask(b'{"a":' + deep(n) + b"}", own_cert), REFUSED_ANSWER)

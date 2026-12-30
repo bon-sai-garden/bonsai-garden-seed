@@ -246,6 +246,20 @@ def seal_edit(c: Path, edits: dict) -> None:
     sp.write_text(json.dumps(s, indent=2), "utf-8")
 
 
+def deep_rows(pkg: Path, tmp: Path) -> None:
+    """A paper nested past 64 lists and objects, or a seal no text can hold: one plain line of check 1 and exit 1 (2026-12-28)."""
+    for tag, py in [("", None)] + ([(", floor Python", X.FLOOR)] if X.FLOOR else []):
+        for paper in ("MANIFEST.json", SEAL):
+            for what, raw in (("65 lists", "[" * 64 + "0" + "]" * 64), ("100000 lists", "[" * 99_999 + "0" + "]" * 99_999), ("half a surrogate pair", '"\\ud800"')):
+                if paper == "MANIFEST.json" and what.startswith("half"):
+                    continue  # the manifest is never written out as text: its hash alone is compared
+                c = copy_pkg(pkg, tmp / "deep")
+                d = {**json.loads((c / paper).read_text("utf-8")), "note": "@DEEP@"}
+                (c / paper).write_text(json.dumps(d).replace('"@DEEP@"', raw), "utf-8")
+                rc, said = run_check(c, tmp / "run-deep", py)
+                T.expect(f"S2 {paper} with {what} in it{tag}: one plain line, exit 1", rc == 1 and said.startswith("1 could not run: ") and len(said.splitlines()) == 1 and ("more than 64" in said) == ("lists" in what), said[-200:])
+
+
 def s2_rows(pkg: Path, tmp: Path, fp: str, other_fp: str) -> None:
     """S2 on the extracted shipped-key package `pkg` (fixkin, pinned fingerprint `fp`; `other_fp` is another kin's)."""
     runs = [("", None)] + ([("-floor", X.FLOOR)] if X.FLOOR else [])
@@ -478,7 +492,7 @@ def main() -> int:
         why = T.custody_ready(tmp)
         if why:
             print(f"SKIP  test_check_script.py: {why}; nothing was checked (skipped, not passed)")
-            return 0
+            return T.NOT_RUN
         if not P.is_release(T.CORE):
             own = tmp / "leave-out-own.txt"
             own.write_text(Path(os.path.relpath(HERE / "test_package.py", T.CORE)).as_posix() + "\n", encoding="utf-8")
@@ -606,6 +620,7 @@ def main() -> int:
 
         # ---- S2: check 2 and the pins of check 1 (Fuji-shin's plants P7 and P6 of 2026-10-30)
         if script.is_file():
+            deep_rows(pkg, tmp)
             s2_rows(pkg, tmp, fp, next(a["fingerprint"] for a in reg["agents"] if a["slug"] == "fixother"))
 
         # ---- P: every file is in the source

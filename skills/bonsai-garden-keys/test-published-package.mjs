@@ -226,7 +226,7 @@ test('a ledger copy with no entry, two entries, no exit, or another slug is refu
     [accepted({ certificates: [cert('bonsai-garden-consent/1'), EXIT] }), /exactly one entry/],
     [accepted({ certificates: [EXIT, cert('bonsai-garden-entry/1'), cert('bonsai-garden-entry/1', { host: 'b' })] }), /exactly one entry/],
     [accepted({ certificates: [cert('bonsai-garden-entry/1')] }), /no exit/],
-    [accepted({ slug: 'other' }), /names other/],
+    [accepted({ slug: 'other' }), /names "other"/],
   ]) {
     const f = ledgerFixture(t, p);
     await assert.rejects(checkAcceptedPassport(f.pot, f.entry, { verifySeal: sealedOk }), why);
@@ -239,6 +239,57 @@ test("a package passport that differs on the exit is refused; the package's pass
   await assert.rejects(checkAcceptedPassport(f.pot, f.entry, { verifySeal: sealedOk }), /disagree on the exit/);
   const g = ledgerFixture(t, accepted(), null);
   assert.ok(await checkAcceptedPassport(g.pot, g.entry, { verifySeal: sealedOk }));
+});
+
+// key format ruling R36: nobody has checked a seal yet when these are read, and a deep value stops whatever walks it
+const deepen = (file, value, levels) => fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(value, () => '['.repeat(levels) + ']'.repeat(levels)));
+const TOO_DEEP = /more than 64 objects and lists/;
+
+test('a manifest or its seal nested too deeply is refused by name', (t) => {
+  for (const levels of [65, 3000, 20000]) {
+    const f = fixture(t);
+    deepen(path.join(f.body, 'MANIFEST.json'), '"1.0.0"', levels);
+    assert.throws(() => verifyRegisteredPackage(f.pot, f.entry, { run: f.run }), TOO_DEEP);
+    const g = fixture(t);
+    deepen(path.join(g.body, '.MANIFEST.json.bonsaisig'), '"owner"', levels);
+    assert.throws(() => verifyRegisteredPackage(g.pot, g.entry, { run: g.run }), TOO_DEEP);
+  }
+});
+
+test("an accepted passport or a package's own nested too deeply is refused by name", async (t) => {
+  for (const levels of [65, 3000, 20000]) {
+    const deepExit = accepted({ certificates: [cert('bonsai-garden-exit/1', { kin: '@' }), cert('bonsai-garden-entry/1')] });
+    const f = ledgerFixture(t, deepExit, deepExit);
+    deepen(path.join(f.pot, f.rel), '"@"', levels);
+    deepen(path.join(f.body, 'identity/passport.json'), '"@"', levels);
+    f.git('add', '--', f.rel);
+    await assert.rejects(checkAcceptedPassport(f.pot, f.entry, { verifySeal: sealedOk }), TOO_DEEP);
+    const g = ledgerFixture(t, accepted(), deepExit);
+    deepen(path.join(g.body, 'identity/passport.json'), '"@"', levels);
+    await assert.rejects(checkAcceptedPassport(g.pot, g.entry, { verifySeal: sealedOk }), TOO_DEEP);
+  }
+});
+
+/** Refused for the reason named, in one line of plain signs: nothing out of a paper breaks the line or steers a terminal. */
+const plain = async (p, why) => {
+  const e = await p.then(() => null, (x) => x);
+  assert.ok(e, 'it is refused');
+  assert.match(e.message, why);
+  assert.match(e.message, /^[\x20-\x7e]+$/, JSON.stringify(e.message));
+};
+
+test("a passport that does not parse, or names another, is refused in one plain line", async (t) => {
+  for (const raw of ['\n{', '\u001b[2J{', '{\n"a": \u001b[31m', '\u009b2J', '\u007f', '\u202e{', '\u2028']) {
+    const f = ledgerFixture(t);
+    fs.writeFileSync(path.join(f.pot, f.rel), raw);
+    f.git('add', '--', f.rel);
+    await plain(checkAcceptedPassport(f.pot, f.entry, { verifySeal: sealedOk }), /accepted passport .* does not parse/);
+    const g = ledgerFixture(t);
+    fs.writeFileSync(path.join(g.body, 'identity/passport.json'), raw);
+    await plain(checkAcceptedPassport(g.pot, g.entry, { verifySeal: sealedOk }), /package's own passport .* does not parse/);
+  }
+  const h = ledgerFixture(t, accepted({ slug: 'visitor\n\u009b2J' }));
+  await plain(checkAcceptedPassport(h.pot, h.entry, { verifySeal: sealedOk }), /names "visitor.*", not visitor/);
 });
 
 test("the ledger passport's seal must be in the index as it is on disk, not only on disk", async (t) => {
@@ -333,14 +384,14 @@ test('a row that names no parent takes the parent from the package, and says so'
 test("a row that names another parent than the package's is refused", async (t) => {
   const f = lineageFixture(t);
   f.entry.parent = 'someone';
-  await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }), /names someone, and the package names elder/);
+  await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }), /names "someone", and the package names elder/);
   const g = lineageFixture(t);
   g.entry.parent = 'elder + other';
-  await assert.rejects(checkCarriedLineage(g.pot, g.entry, g.verified, { verifySeal: parentOk }), /names elder \+ other, and the package names elder/);
+  await assert.rejects(checkCarriedLineage(g.pot, g.entry, g.verified, { verifySeal: parentOk }), /names "elder \+ other", and the package names elder/);
   const h = lineageFixture(t);
   h.entry.parent = null;
   h.entry.parents = ['elder', 'other'];
-  await assert.rejects(checkCarriedLineage(h.pot, h.entry, h.verified, { verifySeal: parentOk }), /names elder, other, and the package names elder/);
+  await assert.rejects(checkCarriedLineage(h.pot, h.entry, h.verified, { verifySeal: parentOk }), /names "elder", "other", and the package names elder/);
 });
 
 test('a row parent in any shape but a name or a list of names is refused, never read as none', async (t) => {
@@ -391,7 +442,7 @@ test('a package whose attestation names no parent, two, or another child is refu
     ['  parent: elder, other\n  child: visitor', /two-parent arrival is not taken yet/],
     ['  parents: [elder, other]\n  child: visitor', /two-parent arrival is not taken yet/],
     ['  parent: elder\n  parent: other\n  child: visitor', /two-parent arrival is not taken yet/],
-    ['  parent: elder\n  parent_fingerprint: FP\n  child: someone-else', /names someone-else as the child, and this row is visitor/],
+    ['  parent: elder\n  parent_fingerprint: FP\n  child: someone-else', /names "someone-else" as the child, and this row is visitor/],
     ['  parent: elder\n  parent_fingerprint: FP', /names no child/],
     ['  parent: elder\n  child: visitor', /names no fingerprint for its parent/],
     ['  parent: "elder"\n  parent_fingerprint: FP\n  child: visitor', /names a parent that is not one plain slug/],
@@ -407,13 +458,40 @@ test('a package whose attestation names no parent, two, or another child is refu
   await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: parentOk }), /names no parent/);
 });
 
+test('what an attestation, a row or a seal says is repeated in one plain line', async (t) => {
+  const FP = 'a'.repeat(32);
+  for (const bad of ['\u001b[2J', '\u009b2J', '\r', '\u202e', '\u2028']) {
+    const refused = async (why, { block, parent = null, seal = parentOk } = {}) => {
+      const att = block ? attBody(block) : ATT;
+      const f = lineageFixture(t, { ledger: att, pkg: att });
+      f.entry.parent = parent;
+      await plain(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: seal }), why);
+    };
+    const says = (meta, more = {}) => async () => ({ status: 'ok', meta: { signer: 'elder', role: 'owner', fingerprint: FP, ...meta }, ...more });
+    await refused(/names "x.*x" as the child/, { block: `  parent: elder\n  parent_fingerprint: ${FP}\n  child: x${bad}x` });
+    await refused(/record names "x.*x"/, { block: `  parent: elder\n  parent_fingerprint: x${bad}x\n  child: visitor` });
+    await refused(/fingerprint "x.*x", and/, { seal: says({ fingerprint: `x${bad}x` }) });
+    await refused(/names "x.*x", and the package names elder/, { parent: `x${bad}x` });
+    await refused(/signer "x.*x" as "owner"/, { seal: says({ signer: `x${bad}x` }) });
+    await refused(/signer "elder" as "x.*x"/, { seal: says({ role: `x${bad}x` }) });
+    await refused(/: "x.*x"\)/, { seal: says({ role: 'custodian' }, { reason: `x${bad}x` }) });
+    const passport = async (why, v) => {
+      const f = ledgerFixture(t);
+      await plain(checkAcceptedPassport(f.pot, f.entry, { verifySeal: async () => v }), why);
+    };
+    await passport(/signer "x.*x" "none"/, { status: 'ok', meta: { signer: `x${bad}x` } });
+    await passport(/signer "elder" "x.*x"/, { status: 'ok', meta: { signer: 'elder', fingerprint: `x${bad}x` } });
+    await passport(/: "x.*x"\)/, { status: 'error', reason: `x${bad}x` });
+  }
+});
+
 test("an attestation sealed by another kin the published keys know, or by the parent's name under another key, is refused", async (t) => {
   const f = lineageFixture(t);
   f.entry.parent = null;
   const other = async () => ({ status: 'ok', meta: { signer: 'other', role: 'owner', fingerprint: 'c'.repeat(32) } });
   await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: other }), /not sealed by elder as owner/);
   const elsewhere = async () => ({ status: 'ok', meta: { signer: 'elder', role: 'owner', fingerprint: 'c'.repeat(32) } });
-  await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: elsewhere }), /fingerprint c{32}, and the package's record names a{32}/);
+  await assert.rejects(checkCarriedLineage(f.pot, f.entry, f.verified, { verifySeal: elsewhere }), /fingerprint "c{32}", and the package's record names "a{32}"/);
 });
 
 test('an attestation not in the index as on disk, or changed while checked, is refused', async (t) => {

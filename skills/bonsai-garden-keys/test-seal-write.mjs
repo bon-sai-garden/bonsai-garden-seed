@@ -152,6 +152,28 @@ t('an uncredited file that this write did not create is custodian (an edit is no
   return [r.code === 0 && seal(f)?.role === 'custodian', `exit ${r.code}; ${seal(f)?.role}`];
 });
 
+t("the first seal of a file that credits nobody: custodian in another kin's folder, owner in a folder that is no kin's", () => {
+  const p = pot();
+  const [f, g] = [doc(p, 'home/kiko/misc/hers.md', null), doc(p, 'agents/shared/ours.md', null)];
+  const a = sealWrite(p, 'bonsai-shin', 'home/kiko/misc/hers.md', ['--created']);
+  const b = sealWrite(p, 'bonsai-shin', 'agents/shared/ours.md', ['--created']);
+  return [a.code === 0 && b.code === 0 && seal(f)?.role === 'custodian' && seal(g)?.role === 'owner', `exit ${a.code} ${b.code}; ${seal(f)?.role} ${seal(g)?.role}; ${(a.stdout + a.stderr).trim().split('\n').at(-1).slice(0, 140)}`];
+});
+
+t("an owner seal the guardian put on a kin's file by an older rule: the guardian corrects it to custodian while it still holds", () => {
+  const p = pot();
+  const rel = 'home/kiko/misc/old.md';
+  const f = doc(p, rel, null);
+  const file = path.join(p, 'agents', 'registry.json');
+  const was = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(was), agents: JSON.parse(was).agents.filter((a) => a.slug !== 'kiko') })); // the older rule asked no folder
+  sealWrite(p, 'bonsai-shin', rel, ['--created']);
+  fs.writeFileSync(file, was);
+  const old = seal(f)?.role;
+  const r = sealWrite(p, 'bonsai-shin', rel, ['--role', 'custodian']);
+  return [old === 'owner' && r.code === 0 && seal(f)?.role === 'custodian' && seal(f)?.signer === 'bonsai-shin', `${old}, then exit ${r.code}; ${seal(f)?.role}`];
+});
+
 t('a seal can be asked for CUSTODIAN where the credit would give owner (the shared-shintai exception)', () => {
   const p = pot();
   const rel = 'home/kiko/memory/n.md';
@@ -431,6 +453,7 @@ t('the withdrawal itself failing (a filesystem error, planted in the world\'s co
 // otherwise hide the first (the lesson of the builder's M-TDL4 rows).
 const KEYS_COPY = path.join(W.core, 'skills', 'bonsai-garden-keys', 'bin', 'keys.mjs');
 const MUTANTS_LIST = [
+  ['M-SW17 whose folder it is is not asked at a first seal', '|| heldFor(text, rel, slug, reg, pot) ?', '?', ['the first seal of a file that credits nobody']],
   ['M-SW2 the origin refusal gone (isolated now: the row plants origin on a shin)', "if (entry.origin)\n    throw refuse(`${slug}'s key is the origin's, and no one in this garden holds it; nothing written`);", '', ['an origin-flagged kin', 'a kin whose registry row carries origin']],
   ['M-SW11 --created believed for a file already in HEAD', "if (f.created && gitIn(pot, ['cat-file', '-e', `HEAD:${rel}`]).status === 0)", 'if (false)', ['already in HEAD']],
   ['M-SW13 no rollback at all: a halt leaves the seal it wrote', "      withdraw();\n    } catch (we) {", "      // no rollback\n    } catch (we) {", ['the file changes between the role', 'the same race on a file that had a seal', 'a seal that does not verify after it is written', 'the same, on a file that had a seal that verified', 'a seal that could not even be checked']],

@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import platform
 import subprocess
 import sys
 import tempfile
@@ -298,6 +299,24 @@ def check_c2pa() -> str | None:
     if getattr(c2pa, "__file__", None) is None or not hasattr(c2pa, "Builder"):
         return None
     return getattr(c2pa, "__version__", "unknown")
+
+
+def c2pa_gap() -> str | None:
+    """Why this host cannot sign a C2PA manifest, in one plain sentence, or None when it can. Asked before anything is
+    written, so a missing package is a sentence and never a traceback half way. Signing needs two packages: c2pa-python
+    and `cryptography`; on an Intel Mac the second has no build past its advisories, so nobody is told to install it."""
+    if sys.version_info < (3, 10):
+        return f"c2pa-python needs Python 3.10 or newer (this is {sys.version_info.major}.{sys.version_info.minor})"
+    missing = [] if check_c2pa() else ["c2pa-python"]
+    try:
+        from cryptography.hazmat.primitives.asymmetric import rsa  # noqa: F401
+    except ImportError:
+        missing.append("cryptography")
+    if not missing:
+        return None
+    if sys.platform == "darwin" and platform.machine() == "x86_64":
+        return "on an Intel Mac, the package that signs it (cryptography) has no safe build"
+    return f"{' and '.join(missing)} not installed; to add: pip install c2pa-python cryptography"
 
 
 def build_manifest(

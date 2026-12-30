@@ -11,7 +11,7 @@
 """
 key_sources.py — finds the certificate and ledger, the frozen set, a proof and a re-attestation, and asks key_ledger.py.
 
-Written from `references/key-ledger-sources.md` 0.9.0 and the trust machinist's rulings W1 to W35 on it (W19, W22 and
+Written from `references/key-ledger-sources.md` 0.10.0 and the trust machinist's rulings W1 to W37 on it (W19, W22 and
 W23 are about a vouch and a package's list, which no Python tool reads). **A source gives no trust:** every document passes the format's checks, and
 the source only decides the order of asking. No verdict on a key is made here.
 
@@ -26,10 +26,12 @@ found.notes is what went wrong in a source without deciding anything. The caller
 
 from __future__ import annotations
 
+import atexit
 import importlib.util
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 from dataclasses import dataclass, field
@@ -40,6 +42,10 @@ try:
     import fcntl
 except ImportError:                      # no lock on this system: then nothing is kept
     fcntl = None
+
+# Bytecode is code: no cache beside a sealed source is read, and none is written (tools/test-no-planted-bytecode.py).
+sys.pycache_prefix = tempfile.mkdtemp(prefix="bonsai-pycache-")
+atexit.register(shutil.rmtree, sys.pycache_prefix, True)
 
 
 def _beside_me(name: str):
@@ -552,6 +558,22 @@ def _same_folder(a: Path, b: Path) -> bool:
         return False
 
 
+def _lies(place: Place) -> bool:
+    """Whether a pair or half of one lies there, readable or not."""
+    try:
+        return place.read("certificate") is not None or place.read("ledger") is not None
+    except OSError:
+        return True
+
+
+def _whole(place: Place) -> bool:
+    """Whether both papers lie there and can be read: only such a pair says clearly that it belongs elsewhere (W38)."""
+    try:
+        return _shaped(place.read("certificate"), place.read("ledger"))
+    except OSError:
+        return False
+
+
 class Garden:
     """The ledger that answers for a key in the garden at `home` (rulings W7, W12 to W14, W26 to W29, W31 and W33). The pair this program ships
     speaks for its own garden alone, or no kin of a planted garden could wake. But a garden's name is only a claim: a key that our ledger
@@ -584,12 +606,13 @@ class Garden:
             if (tried.verifier or tried.contradicts) if built_for else tried.contradicts == "fork":
                 self.here, self.places = tried, package + [there]
         self.here = self.ours = self.here or find(self.places, pins, garden=ours or its or (named if same else None), ships=ships, **rest)
-        self._here, self._aside, self.theirs = self.places, None, None
+        self._here, self._aside, self.theirs, unasked, self._stray = self.places, None, None, [], None
         for root in [running] if same else [running, Path(home)]:
             # only looked for, not read. With nothing found the answer is None, and the caller shows ours.notes all the same (ruling W13)
             lies_there = any(os.path.isfile(root / GARDEN_FOLDER / FILES[kind]) for kind in ("certificate", "ledger"))
             if not own_copy(root) and (self.here.stop or self.here.verifier or lies_there):
-                self.here.notes.append(f"{GARDEN} was not asked: {root} has no garden.json")
+                unasked.append(f"{GARDEN} was not asked: {root} has no garden.json")
+        self.here.notes += unasked
 
         # 2. Whose the folder asked about is, and what is asked with it.
         is_running = lambda garden: bool(there and garden) and garden in (says, its)  # noqa: E731
@@ -599,12 +622,13 @@ class Garden:
         as_running = [Place(RUNNING, there.read, there.where, there.file)] if there and not same else []
         beside_it = as_running if is_running(copy_of) else []
         without = lambda: find(package, pins, garden=ours, ships=ships, **rest)  # noqa: E731
+        strays = there and not built_for and says and its and _ULID.fullmatch(its) and says != its \
+            and (is_running(named) or _whole(there) or any(_lies(p) for p in package))       # anything less than a whole pair is a fault here, and stops (W38)
         if there and not built_for:      # this program does not know which garden is ours, so the running folder may not be
-            strays = says and its and _ULID.fullmatch(its) and says != its
             if is_running(named) if self.here.stop else strays:
                 self.ours, self.places = without(), package
             elif self.here.stop:
-                self._aside = self._of_no_concern(there, kept, without, package)
+                self._aside = self._of_no_concern(there, kept, without, package, self.here)
         speaks_for = ours or (its or (named if same else None) if self.ours.source else None)
         if named and named != speaks_for:
             places = ([mine] if mine else []) + beside_it
@@ -613,14 +637,26 @@ class Garden:
             if there in self.places:      # what we hold of ours is asked, whatever this folder says of itself (W33)
                 beside_it = as_running
             self.places = package + [mine] + beside_it
-            self.ours = find(self.places, pins, garden=ours or copy_of, ships=ships, **rest)
+            # where neither this folder nor its pair says a garden, the pair of ours beside it does (W36)
+            self.ours = find(self.places, pins, garden=ours or copy_of or (its if beside_it else None), ships=ships, **rest)
+        elif strays:
+            # that pair answers for its own garden, and this folder names none: only what is ours without it has a say (W29)
+            if self.here.stop and _whole(there):       # a pair that does not stand stops the keys it lists (W19 and W38)
+                self.ours, self.places = self.here, self._here
+                listed = Found()
+                _list_keys(listed, there.read("certificate"), there.read("ledger"))
+                self._stray = listed.keys, without(), package
+            else:
+                self.ours, self.places = without(), package
+                self.ours.notes += unasked
         else:
             self.ours, self.places = self.here, self._here
 
     @staticmethod
-    def _of_no_concern(there: Place, kept: Kept | None, without, package: list) -> tuple | None:
+    def _of_no_concern(there: Place, kept: Kept | None, without, package: list, here: Found) -> tuple | None:
         """(the keys the running folder's pair lists, what is ours without it, its places) where that pair stops the check and yet has
-        nothing to say about any other key: both documents are readable, and nothing is kept of its garden (rulings W19 and W23)."""
+        nothing to say about any other key: both documents are readable, and nothing is kept of its garden (rulings W19 and W23), or a
+        good pair that no pin stands behind either (W37)."""
         try:
             pair = there.read("certificate"), there.read("ledger")
         except OSError:
@@ -628,16 +664,18 @@ class Garden:
         if not _shaped(*pair):           # one alone and a later format have no shape of ours either
             return None
         path = kept.path(_claimed([there])) if kept else None
-        if path and os.path.lexists(path):
+        if path and os.path.lexists(path) and not (here.source == kept.name and here.stop["reason"] in ("no-root-pin", "root-not-pinned")):
             return None
         listed = Found()
         _list_keys(listed, *pair)
-        return listed.keys, without(), package
+        return listed.keys | here.keys, without(), package
 
     def answering(self, fp: str | None = None) -> tuple | None:
         """(found, its places) for a seal by the key `fp`, or None where no ledger answers and today's path stands. Without a key the
         question is this program's own, as for the site's answers."""
         found, places = (self.here, self._here) if fp is None else (self.ours, self.places)
+        if fp is not None and self._stray and fp not in self._stray[0]:
+            found, places = self._stray[1:]
         if self.theirs and fp is not None:
             if self._aside and fp not in self._aside[0]:
                 found, places = self._aside[1:]

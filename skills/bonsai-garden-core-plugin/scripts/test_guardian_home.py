@@ -90,13 +90,13 @@ def main() -> int:
         return 1
     if not T.TEST_MODE:
         print("SKIP  test_guardian_home.py: the gate's test mode is not set; nothing was checked")
-        return 0
+        return T.NOT_RUN
     with tempfile.TemporaryDirectory(prefix="bonsai-guardian-home-") as t:
         tmp = Path(t)
         why = T.custody_ready(tmp)
         if why:
             print(f"SKIP  test_guardian_home.py: {why}; nothing was checked (skipped, not passed)")
-            return 0
+            return T.NOT_RUN
         if not T.P.is_release(T.CORE):
             own = tmp / "leave-out-own.txt"
             own.write_text(Path(os.path.relpath(HERE / "test_package.py", T.CORE)).as_posix() + "\n", encoding="utf-8")

@@ -257,6 +257,15 @@ def finder(jobs: list[tuple[str, Path]]) -> tuple[dict[tuple[str, str], dict], s
     return out, None if out else f"cannot resolve seals: no answer from verify-many.mjs ({tail})"
 
 
+BODY_MARKS = ("references/about-me.md", "references/presence.md", "patterns.md", "identity", "memory")
+
+
+def is_body(folder: Path) -> bool:
+    """A kin's body, not a capability: it carries at least one thing only a kin has. Routine 1 is a kin's startup, and a
+    capability has none."""
+    return any((folder / m).exists() for m in BODY_MARKS)
+
+
 def routines_reach_findings(skill_text: str) -> list[str]:
     """Routine 1 is mandatory for every kin (the gardener, 2026-12-19): a body whose Activation never reaches the
     shared routines (Routine 1 in a garden, the bundled routines.md in a package) skips the startup whole, the seat
@@ -344,7 +353,8 @@ def check(skill: Path, seen_ids: dict[str, str]) -> list[str]:
             "integrity first: SKILL.md's first body line is not the integrity line "
             "(package.py --write-integrity-line, then the owner re-seals)"
         )
-    f.extend(routines_reach_findings(sk.read_text(encoding="utf-8")))
+    if is_body(skill):
+        f.extend(routines_reach_findings(sk.read_text(encoding="utf-8")))
     # 7  every file of the skill is sealed, or is named in tools/unsealed-by-design.json with its reason (2026-10-16:
     #    two crew-page fixtures were unsealed on purpose, and nothing said so; a fixture that gains a seal by accident
     #    stops being the fixture it was, so a listed file that is sealed is a finding too)

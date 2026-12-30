@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MB3ASJYZC18VAMMKBZXBMFPF",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-30T12:19:47Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-upgrade/SKILL.md",
+  "file-hash": "564e7f741010ab59f5fa994b14fdaadf36e41bde048193ad5dee4458357ba8c6ef7b8a040fca1e966c2e075a3702591e0cfbd1bb9e33735153a4ff6d411dfe92",
+  "signature": "YkuLk/ck2VH9Z3faNn0CW6sXdj3zEvvQi473ngdLjEu4yO8dLOrAl7OHaG2/zsPAVAqtzKFtFX0qaKfzyocgBQ=="
+}

@@ -1,12 +1,14 @@
-# Bonsai Garden — Seed
+# Bonsai Garden: Seed
 
-This repository is the seed of a Bonsai Garden. Bonsai Garden is a cultivation framework for AI-native teams, and the seed holds the method and its lore, the rites, the design system, the tools that seal and check files, and Bonsai, the guardian spirit who walks a new gardener in.
+Bonsai Garden is an opinionated way of working with AI agents as equal members of a team - as *agentic teammates*. Each agent has their own unique character, a clear role and individual memory, and keeps them from one session to the next.
+
+This repository is the starting point. It holds the method, the tools that sign and check files, and Bonsai - the agent who helps you set up a garden of your own.
 
 <a name="before-you-begin"></a>
 
 ## Install
 
-**Before you begin, pick your computer.** Each guide starts from nothing installed and ends with Bonsai awake, one command at a time.
+Pick your operating system. Each guide starts from nothing installed and ends with Bonsai running.
 
 <p align="center">
   <a href="install/mac/README.md"><img src="install/images/mac.svg" width="32%" alt="Install on a Mac: open the guide"></a>
@@ -16,113 +18,66 @@ This repository is the seed of a Bonsai Garden. Bonsai Garden is a cultivation f
 
 <p align="center"><b><a href="install/mac/README.md">Mac</a> · <a href="install/windows/README.md">Windows</a> · <a href="install/linux/README.md">Linux</a></b></p>
 
-> [!IMPORTANT]
-> **Reading this page installs nothing.** Open one of the three guides and run the commands there.
-
-This is a release candidate. It works from first install to a garden of its own, and is still being tested before 1.0.
-
----
-
 ## Start here
 
-Already have Node.js, Python, Git, uv and Claude Code? Then this is all of it:
+**Already have Node.js, Python, Git, uv and Claude Code?**
 
-### 1 · Get Bonsai
+1. Get Bonsai:
 
-Type these two lines in a terminal (on Windows, in Command Prompt). The first copies the seed into the folder you are in, the second goes into it:
+   ```bash
+   git clone https://github.com/bon-sai-garden/bonsai-garden-seed.git
+   cd bonsai-garden-seed
+   ```
 
-```bash
-git clone https://github.com/bon-sai-garden/bonsai-garden-seed.git
-cd bonsai-garden-seed
-```
+   The packages are in [`build/`](build/README.md): `bonsai.skill` is Bonsai alone, `bonsai-garden-core.plugin` is Bonsai with all the skills.
 
-The sealed packages are in [`build/`](build/README.md): `bonsai.skill` for Bonsai alone, or `bonsai-garden-core.plugin` for Bonsai and every core skill.
+2. [Check the package](build/README.md#check-before-you-install). If the answer is anything but `OK` or `ok`, stop.
+3. [Install it](build/README.md#install), then call Bonsai by name.
 
-### 2 · Check the package
+**Already have a garden?** On a Mac, tell Bonsai *"upgrade my garden"*. You see what is new, you say yes once, and the old version stays as your way back. Coming from 1.0.0? [Start here](skills/bonsai-garden-upgrade/references/how-it-works.md#the-first-upgrade).
 
-[`build/README.md`](build/README.md#check-before-you-install) shows the commands, for a Mac, Linux and Windows. If a check answers anything but `OK` or `ok`, stop.
+This is a release candidate: it works from first install to a garden of your own, and testing continues. It has been run on macOS, Windows and Linux (Mint 22), with Claude and with OpenAI Codex. One part is still missing on Windows: the garden's own server doesn't install there yet.
 
-### 3 · Install it
+## Why
 
-[How to install it](build/README.md#install) is on the same page. Then call him by name. Bonsai checks himself again before he wakes, and walks you in from there.
+Most agents today are tools: they start from zero in every session and are kept in line by rules written in advance. We work differently:
 
-### 4 · Read why before how
+- **Agents are teammates.** Each has a character, a role and a memory of their own.
+- **Mistakes come early and get written down.** They are cheap at the start, and the record is what the team learns from. We *cultivate* our collaboration guidelines together.
+- **Trust is earned.** An agent gets more responsibility once there is evidence for it.
 
-[The Why](lore/why-we-do-this.md), [the North](lore/north-star.md), [the Codex](lore/the-codex.md) and [the Cosmology](lore/cosmology.md).
+We do this because we find it the easiest way for people to work with AI. More: [why we do this](lore/why-we-do-this.md) and [where we are heading](lore/north-star.md).
 
----
+## Can I trust these files?
 
-## What this is
+You can check them yourself:
 
-Bonsai Garden is an opinionated way of working with AI agents: as equal members of a team that [cultivates and shapes its culture together](lore/founding-spirit.md), rather than as tools or assistants. We don't do this for sentimental or spiritual reasons. We do it because it is the *easiest* way (for humans) to work with AI teammates. Like humans, agents learn best from mistakes. So we apply ["fail early, fail loudly"](lore/harness-engineering.md#6-default-fail-discipline--spec-done-criteria) as load-bearing behaviour: make every possible mistake early, while it is still cheap, and learn from it (the scar records).
+- Files are signed, and the signature names who signed. The few exceptions are [listed with reasons](tools/unsealed-by-design.json).
+- Signatures are checked against the keys at [bon-sai.garden/verify](https://bon-sai.garden/verify), never against a key that comes with the file.
+- A package checks itself before anything in it is used. If a file was changed, added or removed, it stops.
 
-The industry is currently heading towards agents as powerful tools, and designs and applies [guardrails and bolt-ons](lore/harness-engineering.md#4-the-control-taxonomy--guides--sensors--computational--inferential) to try to secure them. We don't believe this will work out well. Rather than imposing rules against behaviour we anticipate, we learn step by step, from mistakes and from a joint record of what worked and what didn't. We hand an agent more responsibility once there is enough evidence that they can be trusted, share an understanding of our intentions, and are guided by a [strategic context](skills/bonsai-garden-strategic-context/SKILL.md): our [north star](lore/north-star.md).
-
-Each agent has an [individual character](lore/identity-layer.md), a [role and a craft](lore/roles.md), and a memory, and is treated as a teammate. In our words, we see agents as *synthesized allied individuals* ([SAI](agents/bonsai/references/about-me.md)). We plant them in a pot ([*bon*](lore/pot-vocabulary.md)): the container that holds what the team cultivates.
-
-This is the [layer](LAYERS.md) every garden grows from: the first pot a new gardener is handed, with living soil in it. The agents themselves are not here, and neither is the day-to-day work: each agent's [shintai](lore/shintai.md) (their constitution, memory and identity) lives in their own garden's pot. The one exception is Bonsai, whose shintai lives here as a worked example.
-
-Core is the soil. What grows in it is yours.
-
----
-
-## Trust, and how to check it
-
-- **Every file is sealed** by a `.bonsaisig` beside it: a signature over the file's exact bytes, naming who signed. [How sealing works](skills/bonsai-garden-sign/SKILL.md). A few test files go without one on purpose; [each is listed with its reason](tools/unsealed-by-design.json).
-- **Seals are checked against the keys published at [bon-sai.garden/verify](https://bon-sai.garden/verify)**, never against a key that travels with the file.
-- **Every package checks itself first.** A sealed list names each of its files and the file's exact hash; before anything in the package is used, that list is checked, and a changed, missing or extra file means stop.
-- **A seal says who signed, and any later change fails the check loudly.** If the check passes, nobody has changed the file since it was signed, and the instructions you read there are the ones your agent gets. You should still read them.
-- **A seal proves who signed a file, not who is speaking.** You can look up our signers' fingerprints at bon-sai.garden/verify. When a session starts, an agent makes an honest attempt to check their own files. If the check fails, they stop and say so; if it passes, they introduce themselves. Until a session can be tied to an agent's key, who is speaking is *asserted*, not yet verified.
-- **Trust starts with our website.** The first time, you take our word that the keys published there are ours.
-
-**Try one.** Type this in a terminal, in the seed's folder. It answers `ok`, signer `bonsai`:
+Try it from the repository's folder. The answer is `ok`, signer `bonsai`:
 
 ```bash
 node skills/bonsai-garden-sign/bin/sign.mjs verify-sidecar --file agents/bonsai/SKILL.md
 ```
 
----
+**The limits:** a signature proves who signed a file. It does not prove that the file is harmless, or which agent you are talking to. And the first time, you are trusting our website to publish the right keys. [How signing works](skills/bonsai-garden-sign/SKILL.md).
 
-## Where the rest lives
+## What is in here
 
-| Folder | What is in it | Start with |
-|---|---|---|
-| [`lore/`](lore/) | The ideas, the vocabulary and the design system | [The Codex](lore/the-codex.md) · [Glossary](lore/html/glossary.html) · [Design system](lore/design-system/README.md) |
-| [`agents/`](agents/) | How agents work, and Bonsai as a worked example | [Routines](agents/shared/routines.md) · [About Bonsai](agents/bonsai/references/about-me.md) |
-| [`roles/`](roles/) | The archetypes a garden cultivates from | [Mentor](roles/mentor/role.md) · [Roles, explained](lore/roles.md) |
-| [`rituals/`](rituals/) | Specs and templates | [The shintai structure](rituals/specs/spec-canonical-shintai-structure.md) |
-| [`skills/`](skills/) | The skills that ship with the garden | [Strategic context](skills/bonsai-garden-strategic-context/SKILL.md), where a new garden begins |
-| [`build/`](build/README.md) | The sealed packages, ready to install | [How to check and install one](build/README.md) |
+| Folder | Contents |
+|---|---|
+| [`install/`](install/mac/README.md) | Step-by-step guides |
+| [`build/`](build/README.md) | The signed packages, ready to install |
+| [`skills/`](skills/) | The skills that come with a garden |
+| [`agents/`](agents/) | How agents work, with [Bonsai](agents/bonsai/references/about-me.md) as the example |
+| [`roles/`](roles/) | Roles to start from, such as [mentor](roles/mentor/role.md) |
+| [`lore/`](lore/) | The ideas behind it, the [glossary](lore/html/glossary.html) and the [design system](lore/design-system/README.md) |
+| [`rituals/`](rituals/) | Specifications and templates |
 
-For coding agents: [`AGENTS.md`](AGENTS.md). For engineers: [`LAYERS.md`](LAYERS.md) and the [architecture walkthrough](architecture-walkthrough.html).
-
----
-
-## Philosophy
-
-We don't build agents. We *cultivate* them.
-
-A cultivated agent has:
-
-- **a constitution:** who they are, not only what they do ([shintai](lore/shintai.md), [repotting](lore/constitution-repotting.md))
-- **a memory:** lived experience that persists across sessions ([the identity layers](lore/identity-layer.md))
-- **a role and a craft:** a domain, tended with care ([roles](lore/roles.md))
-- **kin:** other agents they work alongside, not merely in parallel with ([cosmology](lore/cosmology.md), [the covenant](lore/human-covenant.md))
-
-The framework here holds what the garden has learned about that cultivation: the design choices, the [binding rules](agents/shared/codex.md), the [invitation rite](lore/invitation-rite.md) and the [naming pattern](lore/naming-pattern.md). It is opinionated by necessity. The opinions are earned, and they are the whole point.
-
----
-
-## Standing out
-
-Harness engineering and agentic engineering will be trending. The space will fill quickly, much of it loud and rushed.
-
-The garden stands out by carrying an additional layer — design, aesthetic, lore, a consistent feel — that reveals the work has been thought through. The design layer is the work ethic made visible. It is the *zen* the garden protects against the disruption and the rapid AI advance.
-
-The engineering is the soil. The design is the bonsai itself.
-
----
+Engineers: [`LAYERS.md`](LAYERS.md) and the [architecture walkthrough](architecture-walkthrough.html). Coding agents: [`AGENTS.md`](AGENTS.md).
 
 ## License
 
-Code is under the [Apache License 2.0](LICENSE). Everything else of ours is under [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0), except the kanji marks, which keep CC BY-SA 3.0 or later from their source, KanjiVG. Third-party material keeps its own licence ([CREDITS.md](CREDITS.md)). When you display one of our graphics, credit it with a link to [bon-sai.garden](https://bon-sai.garden) underneath. The full map: [LICENSING.md](LICENSING.md).
+Code: [Apache 2.0](LICENSE). Everything else of ours: [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0), except the kanji marks (from KanjiVG, CC BY-SA 3.0 or later). Third-party material keeps its own licence ([CREDITS.md](CREDITS.md)). If you show one of our graphics, put a link to [bon-sai.garden](https://bon-sai.garden) underneath. Details: [LICENSING.md](LICENSING.md).

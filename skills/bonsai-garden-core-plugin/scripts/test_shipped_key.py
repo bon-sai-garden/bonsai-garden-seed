@@ -138,7 +138,7 @@ def main() -> int:
         why = T.custody_ready(tmp)
         if why:
             print(f"SKIP  test_shipped_key.py: {why}; nothing was checked (skipped, not passed)")
-            return 0
+            return T.NOT_RUN
         if not P.is_release(T.CORE):
             own = tmp / "leave-out-own.txt"
             own.write_text(Path(os.path.relpath(HERE / "test_package.py", T.CORE)).as_posix() + "\n", encoding="utf-8")

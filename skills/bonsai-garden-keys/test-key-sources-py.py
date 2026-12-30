@@ -813,8 +813,61 @@ def main() -> int:
             for of_what, copy_ in (("her pot with a good pair", lambda: home(HERS, first)), ("her pot without one", lambda: home(HERS)), ("a pot of a garden nobody knows", lambda: home(FOURTH))):
                 for whose, fp_ in (("ours lists", kin.fp), ("ours does not list", planted.fp)):
                     rows(f"W35: {what} in the running folder, which says {runs_as}, {of_what}, a key that {whose}", want_, copy_, lambda: home(says_, theirs_), OURS_TOO, UNPINNED, fp=fp_)
-    rows("W29: our certificate beside our damaged ledger in a third garden's folder, our good pair kept, and that pair in a pot of a garden nobody knows", NO_PIN,
-         lambda: home(FOURTH, one), lambda: home(THIRD, (cert, b"{")), OURS_TOO, UNPINNED, fp=kin.fp, k=kept_with(one))
+    # a kept pair that no pin stands behind lifts no stop of the running folder; beside a whole pair there that lists other keys it stops nothing (W37)
+    her_pots = (("her pot with a good pair", lambda: home(HERS, first), "active"), ("her pot without one", lambda: home(HERS), "today"), ("a pot of a garden nobody knows", lambda: home(FOURTH), "today"))
+    for runs_as, says_ in (("our garden", GARDEN), ("none", None)):
+        for of_what, copy_, hers_ in her_pots:
+            for what, there_, fp_, bare in (("our certificate alone", (cert, None), planted.fp, NO_PIN), ("our ledger alone", (None, one[1]), planted.fp, "ledger-refused: no-certificate"),
+                                            ("our pair with a damaged ledger", (cert, b"{"), planted.fp, NO_PIN), ("our whole pair, which lists the key", one, kin.fp, NO_PIN)):
+                rows(f"W37: {what} in the running folder, which says {runs_as}, no pin of ours, a pair kept, {of_what}", NO_PIN, copy_, lambda: home(says_, there_), PINNED, UNPINNED, fp=fp_, k=kept_with(without_it() if fp_ == kin.fp else one))
+                rows(f"W37: {what} in the running folder, which says {runs_as}, no pin of ours, nothing kept, {of_what}", bare, copy_, lambda: home(says_, there_), PINNED, UNPINNED, fp=fp_)
+            rows(f"W37: our whole pair there and a kept one, no pin of ours, neither lists the key, the folder says {runs_as}, {of_what}", hers_, copy_, lambda: home(says_, one), PINNED, UNPINNED, fp=planted.fp, k=kept_with(one))
+            rows(f"W37: the same, and the kept one lists the key, the folder says {runs_as}, {of_what}", NO_PIN, copy_, lambda: home(says_, without_it()), PINNED, UNPINNED, fp=kin.fp, k=kept_with(one))
+    # a pair that cannot be read at all, in a pot that names no garden, does not outweigh a good pair of ours (W36)
+    for of_what, says_ in (("a pot that names none", None), ("a pot with an odd id", b'{"garden":7}')):
+        rows(f"W36: our number 2 kept, half a pair of ours in the running folder, a damaged pair in {of_what}", "revoked", lambda: home(says_, (b"{", b"{")), lambda: home(GARDEN, (cert, None)), OURS_TOO, UNPINNED, fp=kin.fp, k=kept_with(our_second))
+        rows(f"W36: nothing kept, a good pair in the running folder, {of_what}", "revoked", lambda: home(says_, (b"{", b"{")), lambda: home(GARDEN, our_second), OURS_TOO, UNPINNED, fp=kin.fp)
+        # a certificate alone there still says which garden is ours (W35), a whole pair does not (W29)
+        for half, there_, want_ in (("our certificate alone", (cert, None), "revoked"), ("our whole older pair", one, "ledger-refused: not-canonical")):
+            for how, bundled_ in (("nothing bundled", None), ("an empty folder for the bundled pair", (None, None))):
+                rows(f"W36: our number 2 kept, {half} in a third garden's running folder, a damaged pair in {of_what}, {how}", want_, lambda: home(says_, (b"{", b"{")), lambda: home(THIRD, there_), OURS_TOO, UNPINNED, fp=kin.fp, package=bundled_, k=kept_with(our_second))
+        rows(f"W29: the same with a bundled pair that cannot be read: the folder has no say, {of_what}", "ledger-refused: not-canonical", lambda: home(says_), lambda: home(THIRD, (cert, None)), OURS_TOO, UNPINNED, fp=kin.fp, package=(b"{", b"{"), k=kept_with(our_second))
+        rows(f"W36: nothing good anywhere, {of_what}", "ledger-refused: not-canonical", lambda: home(says_, (b"{", b"{")), lambda: home(GARDEN, (cert, None)), OURS_TOO, UNPINNED, fp=kin.fp)
+    # a pair of ours in a folder that names another garden: whole, it has no say and stops only the keys it lists; anything less is a fault and stops (W38)
+    broken = (("our ledger alone", (None, one[1]), "ledger-refused: no-certificate"), ("our certificate and a damaged ledger", (cert, b"{"), "ledger-refused: not-canonical"),
+              ("a damaged certificate and our ledger", (b"{", one[1]), "ledger-refused: not-canonical"))
+    for what, there_, stop_ in broken:
+        for of_what, copy_ in (("a pot that names none", lambda: home(None)), ("a pot with an odd id", lambda: home(b'{"garden":7}'))):
+            for whose, fp_ in (("ours lists", kin.fp), ("ours does not list", planted.fp)):
+                rows(f"W38: {what} in a third garden's running folder, nothing kept, {of_what}, a key that {whose}", stop_, copy_, lambda: home(THIRD, there_), OURS_TOO, UNPINNED, fp=fp_)
+            rows(f"W38: the same, our good pair kept: it answers, {what}, {of_what}", "active", copy_, lambda: home(THIRD, there_), OURS_TOO, UNPINNED, fp=kin.fp, k=kept_with(one))
+        rows(f"W38: the same, and a damaged pair in a pot that names none, {what}", "active", lambda: home(None, (b"{", b"{")), lambda: home(THIRD, there_), OURS_TOO, UNPINNED, fp=kin.fp, k=kept_with(one))
+        for of_what, in_pot in (("which holds nothing", None), ("which holds our pair", one)):
+            rows(f"W38: the same, and a pot of a garden nobody knows, {of_what}, {what}", "active", lambda: home(FOURTH, in_pot), lambda: home(THIRD, there_), OURS_TOO, UNPINNED, fp=kin.fp, k=kept_with(one))
+    for of_what, in_pot, want_, ours_ in (("her good pair", first, "active", "not listed"), ("a damaged one", (b"{", b"{"), "ledger-refused: not-canonical", None), ("none", None, NO_PIN, None)):
+        for whose, fp_, said_ in (("hers lists", planted.fp, want_), ("ours lists", kin.fp, ours_ or want_)):
+            rows(f"W38: our certificate alone in her running folder, our pair kept, her pot with {of_what}: hers is asked, a key that {whose}", said_, lambda: home(HERS, in_pot), lambda: home(HERS, (cert, None)), OURS_TOO, UNPINNED, fp=fp_, k=kept_with(one))
+    for of_what, copy_, hers_ in her_pots[:2]:
+        rows(f"W38: our certificate and a damaged ledger there, our root not pinned, our pair kept, {of_what}", NO_PIN, copy_, lambda: home(THIRD, (cert, b"{")), PINNED, UNPINNED, k=kept_with(one))
+    for of_what, copy_, hers_ in (("a pot that names none", lambda: home(None), "today"), *her_pots):
+        for how, kept_ in (("an older one kept", lambda: kept_with(one)), ("nothing kept", kept_with)):
+            rows(f"W38: our whole pair there, our root not pinned, {how}, {of_what}, a key it lists", NO_PIN, copy_, lambda: home(THIRD, our_second), PINNED, UNPINNED, fp=kin.fp, k=kept_())
+        rows(f"W38: the same, a key it does not list, an older one kept, {of_what}", hers_, copy_, lambda: home(THIRD, our_second), PINNED, UNPINNED, k=kept_with(one))
+    for whose, fp_, want_ in (("both list", kin.fp, FORK), ("neither lists", stranger.fp, "not listed")):
+        rows(f"W38: one that contradicts ours in a third garden's folder, a pot that names none, a key that {whose}", want_, lambda: home(None), lambda: home(THIRD, our_fork), OURS_TOO, UNPINNED, fp=fp_, package=our_second)
+    rows("W38: a bundled pair that is damaged keeps its own word beside our ledger alone there", "ledger-refused: not-canonical", lambda: home(None), lambda: home(THIRD, (None, one[1])), OURS_TOO, UNPINNED, fp=kin.fp, package=(b"{", b"{"))
+    # a pair in a folder that names another garden has no say for a pot that names none and holds none (W29, made exact)
+    for of_what, says_ in (("a pot that names none", None), ("a pot with an odd id", b'{"garden":7}')):
+        rows(f"W29: her pair in a third garden's running folder, {of_what} and holds no pair", "today", lambda: home(says_), lambda: home(THIRD, second), PINNED, UNPINNED)
+        for whose, fp_, want_ in (("it lists", planted.fp, NO_PIN), ("it does not list", stranger.fp, "today")):
+            rows(f"W38: the same, her root not pinned, a key that {whose}, {of_what}", want_, lambda: home(says_), lambda: home(THIRD, second), NOT_PINNED, UNPINNED, fp=fp_)
+        rows(f"W29: the same with a damaged pair of ours bundled, {of_what}", "ledger-refused: not-canonical", lambda: home(says_), lambda: home(THIRD, second), OURS_TOO, UNPINNED, package=(cert, b"{"))
+        rows(f"W29: the same with an unreadable pair bundled, {of_what}", "ledger-refused: not-canonical", lambda: home(says_), lambda: home(THIRD, second), OURS_TOO, UNPINNED, package=(b"{", b"{"))
+        rows(f"W31: a pair of ours in a third garden's folder that contradicts ours still stops, {of_what}", FORK, lambda: home(says_), lambda: home(THIRD, our_fork), OURS_TOO, UNPINNED, fp=kin.fp, package=our_second)
+        rows(f"W29: where the folder names her or none, her pair does answer, {of_what}", "revoked", lambda: home(says_), lambda: home(HERS, second), PINNED, UNPINNED)
+    bare_pot = home(None, one, marker=False)
+    g = S.Garden(bare_pot, None, none, kept_with(), PINNED, at=NOW, running=home(THIRD, second))
+    check("W29: there too a pot without garden.json that holds a pair is named", (g.answering(planted.fp), g.ours.notes), (None, [f"{GARDENS} was not asked: {bare_pot} has no garden.json"]))
     third_cert = certificate(p=person2, seq=3, previous=named(newer_cert, "certificate"), issued="2030-01-25T00:00:00Z")
     third_pair = (third_cert, ledger(third_cert, entries, 2, named(repaired[1], "ledger"), (root, person2), "2030-01-25T00:00:00Z"))
     for of_what, copy_, fp_ in (("our own pot", lambda: home(GARDEN), kin.fp), ("her pot, a key of hers", lambda: home(HERS, first), planted.fp)):

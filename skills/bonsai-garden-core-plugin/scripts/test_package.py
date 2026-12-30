@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-09-24
-# updated: 2026-12-08
+# updated: 2026-12-29
 # ---
 """Negative tests for package.py and verify-manifest.mjs, on planted fixtures only.
 
@@ -24,9 +24,9 @@ fixture salts, so the fixture garden's keys exist nowhere else — which is why 
       under garden keys and under the published keys
   T5  a SKILL.md without the integrity line → the builder refuses; the skill gate FAILs
   T6  the stamp contract equals skill_install.py's (when $BONSAI_GARDEN names a garden checkout that holds it)
-  T7  an untracked key beside a source is left out; a committed one is refused
-  T8  Tasai's case, on a scratch clone of core: ignored *.key / private.* / *.pem planted in a real
-      skill folder are left out; a tracked *.key, private*, *.p12 or PEM private-key block is refused
+  T7  a kin's body: an untracked key beside a source is left out; a committed one is refused, and so is each file that only one rule
+      of the key check catches: *.key, private*, *.p12, *.pfx and *.pem by the name, three kinds of private-key block by the content
+  T8  Tasai's case, the same for a skill, made up and sealed by a made-up kin: ignored *.key / private.* / *.pem are left out, the same files refused
   T10 (the dot-prefixed sidecar change phase 1a) a sidecar under the hidden name `.X.bonsaisig` is read; both names → refused
   T11 (W, 2026-10-16, finding 1) `memory` linked to a live store wakes ok, named; a BROKEN link, a symlink
       anywhere else, and a tampered body behind a live link → FAIL
@@ -66,7 +66,7 @@ fixture salts, so the fixture garden's keys exist nowhere else — which is why 
   python3 test_package.py        exit 0 only when every expectation holds
 
 On a host with no master salt in custody, or no installed signing gate (every seal here goes through it), the run
-is a SKIP, said out loud, exit 0: nothing was checked, and the line says so (2026-10-16). It is not a pass.
+is a SKIP, said out loud, exit 77: nothing was checked, and the line says so (2026-10-16). It is not a pass.
 
 Its premises come first (2026-10-18): every file it reads from the checkout it sits in, and that checkout a git one.
 A premise that is not there is a FAIL, exit 1, before any SKIP: in a bare home the SKIP hid T16's traceback in the
@@ -116,7 +116,7 @@ PREMISES = {
     "verify-manifest.mjs, the wake check it packages": HERE / "verify-manifest.mjs",
     "sign.mjs, through which every seal here goes": SIGN,
     "check-skill-conformance.py, the skill gate": SKILL_GATE,
-    "a git checkout of core, which T8 and T16 clone": CORE / ".git",
+    "a git checkout of core, which T16 clones": CORE / ".git",
 }
 
 # The leave-out list every build from the builder's own checkout names when that checkout carries no release manifest
@@ -125,6 +125,7 @@ PREMISES = {
 LEAVE: tuple[str, ...] = ()
 
 # The signing gate's test mode: a throwaway master salt the gate is handed on stdin, and the gate named beside it.
+NOT_RUN = 77  # the exit code of a test that checked nothing: neither a pass nor a failure (2026-12-28; test_not_run.py)
 TEST_SALT = os.environ.get("BONSAI_GATE_TEST_MASTER_SALT", "").strip()
 TEST_GATE = os.environ.get("BONSAI_GATE_BIN", "").strip()
 TEST_MODE = bool(TEST_SALT and TEST_GATE)
@@ -133,6 +134,17 @@ TEST_MODE = bool(TEST_SALT and TEST_GATE)
 def premises() -> list[str]:
     """Each premise that does not hold, said with what reads it."""
     return [f"{what}: {p} is not there" for what, p in PREMISES.items() if not p.exists()]
+
+
+def ended(test: str, failed: bool, unchecked: list[str]) -> int:
+    """The exit code of a test that ran: 1 when an expectation failed, 77 when a named part was not checked, else 0. The SKIP line
+    belongs to the 77: the readiness round believes that code only beside the word."""
+    if failed:
+        return 1
+    if unchecked:
+        print(f"SKIP  {test}: not checked: {', '.join(unchecked)}; every other expectation holds")
+        return NOT_RUN
+    return 0
 
 
 def expect(name: str, cond: bool, evidence: str) -> None:
@@ -429,6 +441,76 @@ def mutant(src: Path, dst: Path, old: str, new: str) -> Path:
     return dst
 
 
+# One committed file for each shape that the builder's key check knows: some by the file's name alone, some by what the file holds alone
+# (Tasai and Fuji-shin, 2026-12-29: T7b's private.key is caught by both rules, so that file stays refused when one of them breaks).
+PEM_HEAD = "-----BEGIN " + "PRIVATE KEY-----"  # assembled, so this file holds no key header
+KEY_FILES = (
+    ("a *.key by the name", "tracked.key", "x\n", "name"),
+    ("a private* file by the name", "private-notes.txt", "x\n", "name"),
+    ("a *.p12 by the name", "bundle.p12", "x\n", "name"),
+    ("a *.pfx by the name", "bundle.pfx", "x\n", "name"),
+    ("a *.pem by the name", "cert.pem", "x\n", "name"),
+    ("a private-key block in a file with a harmless name", "notes.txt", PEM_HEAD + "\nx\n", "content"),
+    ("an ENCRYPTED private-key block in such a file", "more.txt", PEM_HEAD.replace("PRIVATE", "ENCRYPTED PRIVATE") + "\nx\n", "content"),
+    ("an OPENSSH private-key block in such a file", "login.txt", PEM_HEAD.replace("PRIVATE", "OPENSSH PRIVATE") + "\nx\n", "content"),
+)
+KEY_RULES = (  # each rule of the check broken alone: (rule, the line's part, what stands there instead)
+    ("name", "(KEY_NAME.search(p.name) or KEY_BLOCK", "(KEY_BLOCK"),
+    ("content", " or KEY_BLOCK.search(p.read_bytes()))", ")"),
+)
+
+
+def key_rows(tag: str, g: Path, lst: str, folder: Path, arch: Path) -> None:
+    """The files planted in `folder` one at a time, sealed by fixkin and committed: each is refused, by its name. Then each rule of the
+    key check broken alone: exactly the files that only that rule catches get into the package."""
+
+    def planted(name: str, body: str, pkg: Path = PKG) -> tuple[int, str, bool]:
+        f = folder / name
+        f.write_text(body)
+        rc, o = run(["node", str(SIGN), "sign-sidecar", "--agent-salt", KIN["fixkin"], "--file", str(f), "--as", "fixkin", "--role", "owner"], g)
+        assert rc == 0, o
+        commit(g)
+        try:
+            rc, out = build(g, lst, pkg=pkg)
+            inside = rc == 0 and any(n.endswith("/references/" + name) for n in zipfile.ZipFile(arch).namelist())
+            return rc, out, inside
+        finally:
+            f.unlink()
+            (folder / f".{name}.bonsaisig").unlink()
+            commit(g)
+
+    for label, name, body, _rule in KEY_FILES:
+        rc, out, _in = planted(name, body)
+        expect(
+            f"{tag} {label} is refused outright",
+            rc == 1 and "key material reached the stage" in out and f"references/{name}" in out and not arch.exists(),
+            out,
+        )
+    for rule, old, new in KEY_RULES:
+        m = mutant(PKG, HERE / f".mutant-package-key-{rule}.py", old, new)
+        try:
+            got = {name for _l, name, body, _r in KEY_FILES if planted(name, body, m)[2]}
+        finally:
+            m.unlink()
+        want = {name for _l, name, _b, r in KEY_FILES if r == rule}
+        expect(f"M {tag} without the rule on the {rule}, exactly its own files are packaged: {', '.join(sorted(want))}", got == want, str(sorted(got)))
+
+
+def walked(tag: str, g: Path, lst: str) -> None:
+    """A builder that walks the folder in place of asking git: the ignored key files reach the stage, where only the key check stops them."""
+    m5 = HERE / ".mutant-package-walk.py"
+    t5 = PKG.read_text(encoding="utf-8")
+    a1 = 'files = [top / x for x in out.split("\\0") if x]'
+    a2 = "return os.path.relpath(p, top) in _TRACKED[top]"
+    assert a1 in t5 and a2 in t5, "M5 anchors not found"
+    m5.write_text(t5.replace(a1, "files = list(src.rglob('*'))", 1).replace(a2, "return True", 1), encoding="utf-8")
+    try:
+        rc, out = build(g, lst, pkg=m5)
+    finally:
+        m5.unlink()
+    expect(f"M5 {tag} a folder walk in place of git ls-files lets the ignored keys reach the stage", rc == 1 and "key material reached the stage" in out, out)
+
+
 def yaml_read(fm: str) -> dict:
     """The frontmatter as a YAML reader takes it: PyYAML where the host has it, else the one form T19 needs (a
     top-level `key: value`, a single-quoted value read by YAML's own rule, '' for a quote)."""
@@ -499,7 +581,7 @@ def main() -> int:
         why = custody_ready(tmp)
         if why:
             print(f"SKIP  test_package.py: {why}; nothing was checked (0 of 0 expectations hold: skipped, not passed)")
-            return 0
+            return NOT_RUN
         global LEAVE
         if not P.is_release(CORE):
             own = tmp / "leave-out-own.txt"
@@ -854,7 +936,7 @@ def main() -> int:
             ),
             out,
         )
-        # T4b and T8a ask the PUBLISHED keys about v2 seals: they pass only once the v2 /verify
+        # T4b asks the PUBLISHED keys about v2 seals: it passes only once the v2 /verify
         # is deployed at bon-sai.garden (before it, the live site answers a v2 request 400, which
         # reads keys-unreachable — refused, but not for the reason T4b names)
         rc, out = run([sys.executable, str(PKG), "--list", str(g / "list-bonsai.json"), "--keys", "published", *LEAVE])
@@ -889,8 +971,7 @@ def main() -> int:
 
         # T7 what is not committed does not ship; key material is refused even when committed
         secret = g / "agents" / "fixkin" / "references" / "private.key"
-        pem_head = "-----BEGIN " + "PRIVATE KEY-----"  # assembled, so this file holds no key header
-        secret.write_text(pem_head + "\nplanted\n")
+        secret.write_text(PEM_HEAD + "\nplanted\n")
         (g / ".gitignore").write_text("agents/fixkin/references/private.key\n")
         commit(g)
         rc, out = build(g, "list.json")
@@ -900,89 +981,52 @@ def main() -> int:
             rc == 0 and "fixkin/references/private.key" not in names and "untracked file(s) left out" in out,
             out,
         )
+        walked("T7a", g, "list.json")
         (g / ".gitignore").unlink()
         commit(g)
         rc, out = build(g, "list.json")
         expect("T7b a committed key file is refused", rc == 1 and "key material reached the stage" in out, out)
         secret.unlink()
         commit(g)
+        key_rows("T7c a kin's body:", g, "list.json", g / "agents" / "fixkin" / "references", g / "out" / "fixkin.zip")
 
-        # T8 Tasai's case: a scratch clone of core, key-shaped files planted in a real skill folder
-        # the garden whose salts seal a real skill: the one $BONSAI_GARDEN names, never a checkout found by its name
+        # T8 Tasai's case: key-shaped files planted in a skill's folder. The skill is made up and sealed by the made-up kin of a garden
+        # of T8's own (until 2026-12-29 T8 took core's portrait skill, sealed with a real salt, which no test uses any more)
+        (tmp / "t8").mkdir()
+        g8 = plant(tmp / "t8")
+        sk8 = g8 / "skills" / "fix-skill"
+        (sk8 / "references").mkdir(parents=True)
+        (sk8 / "SKILL.md").write_text(skill_md("fix-skill"))
+        (sk8 / "references" / "about.txt").write_text("A planted skill's notes.\n")
+        (sk8 / "references" / "identity.md").write_text(f"---\nid: {ULID.new_ulid()}\ntitle: fix-skill\ntended-by: fixkin\n---\n# fix-skill\n")
+        for f in (sk8 / "SKILL.md", sk8 / "references" / "about.txt", sk8 / "references" / "identity.md"):
+            rc, o = run(["node", str(SIGN), "sign-sidecar", "--agent-salt", KIN["fixkin"], "--file", str(f), "--as", "fixkin", "--role", "owner"], g8)
+            assert rc == 0, o
+        list_(g8, "list-skill.json", "roll.md", [{"kind": "skill", "skill": "f:skills/fix-skill", "name": "fix-skill"}])
+        commit(g8)
+        arch8 = g8 / "out" / "fix-skill.zip"
+        rc, out = build(g8, "list-skill.json")
+        names = zipfile.ZipFile(arch8).namelist() if rc == 0 and arch8.exists() else []
+        expect("T8 control: the skill with nothing planted packages", rc == 0 and "fix-skill/references/about.txt" in names, out)
+        ident = sk8 / "identity" / "planted"
+        ident.mkdir(parents=True)
+        for n, body in (("planted.key", "x\n"), ("private.pem", PEM_HEAD + "\nplanted\n"), ("private.txt", "x\n")):
+            (ident / n).write_text(body)
+        (g8 / ".git" / "info" / "exclude").write_text("skills/fix-skill/identity/planted/\n")
+        rc, out = build(g8, "list-skill.json")
+        names = zipfile.ZipFile(arch8).namelist() if rc == 0 and arch8.exists() else []
+        expect(
+            "T8a ignored key-shaped files planted in a skill's folder are left out",
+            rc == 0 and bool(names) and not any("planted" in n for n in names) and "untracked file(s) left out" in out,
+            out + f"\narchive entries naming 'planted': {[n for n in names if 'planted' in n]}",
+        )
+
+        walked("T8a", g8, "list-skill.json")
+        key_rows("T8b a skill:", g8, "list-skill.json", sk8 / "references", arch8)
+
+        # T6 stamp contract parity with skill_install.py, of the garden $BONSAI_GARDEN names, never a checkout found by its name
         garden = Path(os.environ["BONSAI_GARDEN"]) if os.environ.get("BONSAI_GARDEN") else None
-        if TEST_MODE:
-            # T8 packages a real skill, sealed again as its real owner and read back from the published keys: a
-            # throwaway salt is no owner's key, so in the gate's test mode it is not checked, and says so
-            print("NOT CHECKED  T8 in the gate's test mode: it seals a real skill as its owner, which only custody can")
-        elif garden is not None and (garden / "tools" / "keyring" / "locked-salts.json").is_file():
-            clone = tmp / "core-clone"
-            run(["git", "clone", "-q", "--local", str(CORE), str(clone)])
-            ident = clone / "skills" / "bonsai-garden-portrait" / "identity" / "planted"
-            ident.mkdir(parents=True)
-            pem_head = "-----BEGIN " + "PRIVATE KEY-----"
-            for n, body in (("planted.key", "x\n"), ("private.pem", pem_head + "\nplanted\n"), ("private.txt", "x\n")):
-                (ident / n).write_text(body)
-            (clone / ".git" / "info" / "exclude").write_text("skills/bonsai-garden-portrait/identity/planted/\n")
-            lst = tmp / "clone-list.json"
-            lst.write_text(
-                json.dumps(
-                    {
-                        "roots": {"core": str(clone), "garden": str(garden)},
-                        "registries": ["garden", "core"],
-                        "signing-salts": "garden:tools/keyring/locked-salts.json",
-                        "out": "core:../clone-out",
-                        "packages": [
-                            {
-                                "kind": "skill",
-                                "skill": "core:skills/bonsai-garden-portrait",
-                                "name": "bonsai-garden-portrait",
-                            }
-                        ],
-                    }
-                )
-            )
-            rc, out = run([sys.executable, str(PKG), "--list", str(lst), *LEAVE])
-            arch = tmp / "clone-out" / "bonsai-garden-portrait.zip"
-            names = zipfile.ZipFile(arch).namelist() if rc == 0 and arch.exists() else []
-            expect(
-                "T8a ignored key-shaped files planted in a skill folder of a scratch clone are left out",
-                rc == 0 and not any("planted" in n for n in names) and "untracked file(s) left out" in out,
-                out + f"\narchive entries naming 'planted': {[n for n in names if 'planted' in n]}",
-            )
-            for label, name, body in (
-                ("a tracked *.key", "tracked.key", "x\n"),
-                ("a tracked file holding a PEM private-key block", "notes.txt", pem_head + "\nx\n"),
-                ("a tracked private* file", "private-notes.md", "x\n"),
-                ("a tracked *.p12", "bundle.p12", "x\n"),
-            ):
-                f = clone / "skills" / "bonsai-garden-portrait" / "references" / name
-                f.write_text(body)
-                run(["git", "-C", str(clone), "add", "-f", str(f)])
-                run(
-                    [
-                        "git",
-                        "-C",
-                        str(clone),
-                        "-c",
-                        "user.name=fixture",
-                        "-c",
-                        "user.email=f@x",
-                        "commit",
-                        "-qm",
-                        "plant",
-                    ]
-                )
-                rc, out = run([sys.executable, str(PKG), "--list", str(lst), *LEAVE])
-                expect(
-                    f"T8 {label} is refused outright",
-                    rc == 1 and "key material reached the stage" in out and f"references/{name}" in out,
-                    out,
-                )
-                run(["git", "-C", str(clone), "reset", "-q", "--hard", "HEAD~1"])
-        else:
-            print("NOT CHECKED  T8 needs the salts of the garden $BONSAI_GARDEN names (the portrait skill is sealed by baisai)")
-
-        # T6 stamp contract parity with skill_install.py
+        unchecked: list[str] = []
         si = garden / "tools" / "bonsai-mcp" / "skill_install.py" if garden is not None else None
         if si is not None and si.is_file():
             s2 = importlib.util.spec_from_file_location("skill_install_probe", si)
@@ -1003,6 +1047,7 @@ def main() -> int:
                 "T6 the stamp contract equals skill_install.py's", same, f"{len(samples)} samples compared against {si}"
             )
         else:
+            unchecked.append("T6")
             print("NOT CHECKED  T6 no garden named by $BONSAI_GARDEN holds skill_install.py; the parity was not compared")
 
         # T9 bundle: the shared documents every body carries for a session with no garden MCP
@@ -2408,27 +2453,6 @@ def main() -> int:
         reseal(g, "fixkin")
         commit(g)
 
-        # M5 a builder that walks the folder instead of asking git: the planted, ignored keys now
-        # reach the stage (only the key-shape backstop still stops the package)
-        if (tmp / "clone-list.json").is_file():
-            m5 = HERE / ".mutant-package-walk.py"
-            t5 = PKG.read_text(encoding="utf-8")
-            a1 = 'files = [top / x for x in out.split("\\0") if x]'
-            a2 = "return os.path.relpath(p, top) in _TRACKED[top]"
-            assert a1 in t5 and a2 in t5, "M5 anchors not found"
-            m5.write_text(
-                t5.replace(a1, "files = list(src.rglob('*'))", 1).replace(a2, "return True", 1), encoding="utf-8"
-            )
-            try:
-                rc, out = run([sys.executable, str(m5), "--list", str(tmp / "clone-list.json"), *LEAVE])
-            finally:
-                m5.unlink()
-            expect(
-                "M5 a folder walk in place of git ls-files lets the ignored keys reach the stage (so T8a is what catches it)",
-                rc == 1 and "key material reached the stage" in out and "planted" in out,
-                out,
-            )
-
         # T9 a plugin whose `files` names a directory: the tracked tree ships, an untracked file in it
         # does not, and key material anywhere under it refuses the plugin (2026-10-05, the runtime plugin
         # carrying the MCP server in whole)
@@ -2729,7 +2753,7 @@ def main() -> int:
 
     bad = [n for n, ok, _ in RESULTS if not ok]
     print(f"\n{len(RESULTS) - len(bad)}/{len(RESULTS)} expectations hold")
-    return 1 if bad else 0
+    return ended("test_package.py", bool(bad), unchecked)
 
 
 if __name__ == "__main__":

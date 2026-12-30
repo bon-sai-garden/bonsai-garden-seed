@@ -625,8 +625,10 @@ const ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
  * asked, and so refused.
  */
 export function speaksFor({ certificate, ledger, seen }, named, fp) {
-  const certificates = [certificate, seen?.certificate].filter(given).map((b) => read(b, 'certificate', certificateProblem).doc);
-  const ledgers = [ledger, seen?.ledger].filter(given).map((b) => read(b, 'ledger', ledgerProblem).doc);
+  // the newest whole pair alone says it; what is kept counts only beside half a pair, or none (ruling W34)
+  const beside = given(certificate) && given(ledger) ? null : seen;
+  const certificates = [certificate, beside?.certificate].filter(given).map((b) => read(b, 'certificate', certificateProblem).doc);
+  const ledgers = [ledger, beside?.ledger].filter(given).map((b) => read(b, 'ledger', ledgerProblem).doc);
   if (![...certificates, ...ledgers].every(Boolean)) return true;
   const bodies = [...certificates.map((d) => d.certificate), ...ledgers.map((d) => d.ledger)];
   const lists = (k) => bodies.some((b) => b.keys.some((e) => e.fp === k));

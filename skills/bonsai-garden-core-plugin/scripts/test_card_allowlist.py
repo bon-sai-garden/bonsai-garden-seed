@@ -50,7 +50,7 @@ names those twelve rows NOT CHECKED, with the reason, and the builder's verdict 
 that run read 693 of 695, the C1 row and the M unclosed-tag row: the reader's blindness, which is the safe direction, and a dangling
 tag that 3.9's parser hands to the stray-`<` guard, which that row now removes as well.)
 
-  python3 test_card_allowlist.py     exit 0 only when every expectation holds
+  python3 test_card_allowlist.py     exit 0 only when every expectation holds; 77 where the builds could not run
   python3 test_card_allowlist.py --package <a copy of package.py beside it>     the same, against that builder
 """
 
@@ -851,7 +851,7 @@ def main() -> int:
 
     fails = [r for r in T.RESULTS if not r[1]]
     print(f"\n{len(T.RESULTS) - len(fails)} of {len(T.RESULTS)} expectations hold")
-    return 1 if fails else 0
+    return 1 if fails else T.NOT_RUN if why else 0  # the builds were not checked: not a pass
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-12-16
-# updated: 2026-12-27
+# updated: 2026-12-30
 # copyright: © 2026 Bonsai Garden · bon-sai.garden
 # ---
 """
@@ -578,6 +578,17 @@ def t_speed():
     assert dt < 60, "redaction is the new bottleneck"
 
 
+def t_led_placeholder_linear():
+    for p in ("your-password", "my_api_key", "your_db_admin-password-here", "my-x_y-token", "example", "placeholder_value", "example-pw_db_key"):
+        assert R._LED_PW_PLACEHOLDER.fullmatch(p), f"a placeholder is no longer read as one: {p}"
+    for p in ("your-password99", "your--password", "my-_key", "example_abc", "example__secret"):
+        assert not R._LED_PW_PLACEHOLDER.fullmatch(p), f"read as a placeholder: {p}"
+    for head in ("your_", "my-", "example_"):
+        for unit in ("a__", "a_-", "_"):
+            _, dt = bounded(5, R._LED_PW_PLACEHOLDER.fullmatch, head + unit * 5000 + "!")
+            assert dt < 1, f"took {dt:.1f}s"
+
+
 # ── bounded time: a planted input that hung the sweep must finish (2026-12-19) ──
 
 
@@ -988,7 +999,7 @@ def main() -> int:
              t_F_entropy_in_command_only, t_walk_decodes_strings, t_tripwire_independent, t_idempotent_and_valid, t_tags, t_corpus_survives, t_fail_closed,
              t_errors_carry_no_value, t_host_key_modes, t_speed, t_gate_staged_and_range, t_archives_scanned_by_member, t_fuji_evasions_masked, t_layer_d_inside_shell_wrappers, t_fuji_false_positives_stay, t_gate_fuji_evasions, t_gate_broad_vs_narrow, t_tampered_rules_refuse_in_cli, t_gate_link_to_file,
              t_bounded_pem_tail_split_blocks, t_bounded_pem_tail_with_end_marker, t_bounded_record_budget_fails_closed, t_bounded_oversize_string_masked_whole,
-             t_bounded_scan_lines_budget, t_pem_tail_separators_and_linear, t_bounded_first_pass_and_xml, t_sweep_is_incremental_and_bounded, t_led_values, t_assign_password_letters, t_led_password_markdown, t_led_matrix, t_led_normaliser_mutant, t_tripwire_reports_coverage, t_led_plain_word_explicit, t_known_misses, t_led_fuzz]
+             t_bounded_scan_lines_budget, t_pem_tail_separators_and_linear, t_bounded_first_pass_and_xml, t_sweep_is_incremental_and_bounded, t_led_values, t_assign_password_letters, t_led_password_markdown, t_led_matrix, t_led_normaliser_mutant, t_tripwire_reports_coverage, t_led_plain_word_explicit, t_led_placeholder_linear, t_known_misses, t_led_fuzz]
     failed = 0
     for t in plain:
         try:

@@ -555,6 +555,7 @@ PUBLIC_ROW = (
 )  # fmt: skip
 FACES_PIN = "agents/faces.json"  # a root's face pin, beside the root's registry
 FACES_ROW = "identity/faces.json"  # where fill-greeting.py looks in a package (FACES there), the pin byte for byte
+BONSAI_ROW = "identity/bonsai-faces.json"  # core's pin, in Bonsai-shin's package (BONSAI_PINS in fill-greeting.py)
 EVERY_KIN_TRAILER = """
 ## In this package
 
@@ -653,7 +654,8 @@ PLUGIN_JSON_KEYS = {
 ASSET_SKIP_SUFFIX = (".wav", ".mp3", ".mp4", ".mov", ".m4a", ".aiff")
 SLIM_ASSETS = ("portrait-thumb.b64", "portrait-thumb.b64.meta", "intro.md", "portrait-card.txt")
 # each ships with its own seal beside it (_cp_sealed); marks.json since 2.13.2, a kin's mark record (zensai-san's, 2026-10-26)
-IDENTITY_KEEP = ("{slug}-public-key.bin", "{slug}-fingerprint.txt", "tier.txt", "marks.json")
+IDENTITY_KEEP = ("{slug}-public-key.bin", "{slug}-fingerprint.txt", "tier.txt", "marks.json", "face-choice.json")
+# face-choice.json (2026-12-30) is Bonsai-shin's opt-in to a garden's face pin, read in the package by fill-greeting.py.
 IDENTITY_KEEP_GLOB = "bunshin-attestation*.md"
 SKIP_NAMES = {".DS_Store", "__pycache__", "node_modules", ".git"}
 SKIP_SUFFIX = (".pyc", ".bak")
@@ -2934,7 +2936,17 @@ def _stage_face_pin(u: Unit, stage: Path) -> None:
     the script would refuse or skip refuses the package here. A root with no pin builds without one, and says so."""
     pin = u.root / FACES_PIN
     if (stage / FACES_ROW).exists():
-        raise Refused(f"{u.name}: the source already has {FACES_ROW}; the builder will not overwrite it")
+        raise Refused(f"{u.name}: the source already has {FACES_ROW}; the builder will not overwrite that file")
+    fill = stage / GREETING_DIR / "bonsai-garden-greeting" / "scripts" / "fill-greeting.py"
+    if u.name == "bonsai-shin":  # Bonsai-shin inherits Bonsai's face (the gardener, 2026-12-30): core's pin travels for them
+        heir = CORE / FACES_PIN
+        if not _cp(heir, stage / BONSAI_ROW):
+            raise Refused(f"{u.name}: {heir} is not committed; a face pin ships only as committed")
+        side = _sidecar_of(heir)
+        if side is not None:
+            _cp(side, stage / Path(BONSAI_ROW).parent / f".{Path(BONSAI_ROW).name}.bonsaisig")
+    if not pin.is_file() and u.name == "bonsai-shin":
+        return
     if not pin.is_file():
         print(f"  ! {u.name}: no {FACES_PIN} in root {u.root_name!r}: the greeting shows the seal, not the face")
         return
@@ -2943,10 +2955,10 @@ def _stage_face_pin(u: Unit, stage: Path) -> None:
     side = _sidecar_of(pin)
     if side is not None:
         _cp(side, (stage / FACES_ROW).parent / side.name)  # both are named faces.json, so the sidecar's name holds
-    fill = stage / GREETING_DIR / "bonsai-garden-greeting" / "scripts" / "fill-greeting.py"
     mod = _load(f"_fill_greeting_{u.name}", fill)
     try:
-        url, found = mod.find_face([stage], u.name)
+        # Bonsai-shin's own lookup passes a garden's pin over without their opt-in, so their pin is read as any kin's
+        url, found = mod.find_face([stage], "any-kin" if u.name == "bonsai-shin" else u.name)
     except mod.Refused as e:
         raise Refused(f"{u.name}: the face pin {pin} would not be read in the package: {e}") from e
     if not url or Path(found).resolve() != (stage / FACES_ROW).resolve():

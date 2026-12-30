@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MB36TW6ER6R0XHZ23069DJY5",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-30T12:32:37Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-upgrade/scripts/upgrade.mjs",
+  "file-hash": "3bf868432f087dacc0d4ceea07720d647ca5153ed614dba7affac3e3d618e998b14ce4758d7668e2166981c8aecc5a78f9ac942dc20ba041e9cc3528e601023f",
+  "signature": "q+tZ4O/7ULvzDh13ekhgi/hMmy8mpdvaioZ5EydE9SPNPdzJzk9BIkyADd9JCVDB2MMa2hpLvH6yQmX/tjCBAA=="
+}

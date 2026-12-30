@@ -62,13 +62,15 @@ export function keyOf(masterHex, agentSalt) {
   };
 }
 
-/** Seal `file` (inside the pot) as `signer`, with the key `agentSalt` derives from `masterHex`. */
-export function sealWith(masterHex, agentSalt, signer, file, { custody = null, role = 'owner' } = {}) {
+/** Seal `file` (inside the pot) as `signer`, with the key `agentSalt` derives from `masterHex`. With `bytes`, only over exactly those: nothing is written otherwise. */
+export function sealWith(masterHex, agentSalt, signer, file, { custody = null, role = 'owner', bytes = null } = {}) {
   const { fingerprint } = keyOf(masterHex, agentSalt);
   const fields = { signer, role, fingerprint, timestamp: seal.nowUtc() };
   // the optional signed tier, where this core's envelope knows it (spec §10; Mori-shin's half)
   if (custody && seal.V2_OPTIONAL?.includes('custody')) fields.custody = custody;
   const obj = seal.prepareV2(file, fields);
+  if (bytes && obj['file-hash'] !== crypto.createHash('blake2b512').update(bytes).digest('hex'))
+    throw new Error(`${path.basename(file)}: the file is not the bytes that were read before; this file is not sealed`);
   const signature = signData(masterHex, agentSalt, seal.v2Payload(obj)).toString('base64');
   return writeSealSidecar(file, { ...obj, signature });
 }

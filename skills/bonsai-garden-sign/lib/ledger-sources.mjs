@@ -4,7 +4,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-12-27
-// updated: 2026-12-28
+// updated: 2026-12-29
 // ---
 /**
  * ledger-sources.mjs — loads what ledger-verdict.mjs judges. Written from skills/bonsai-garden-keys/references/key-ledger-sources.md
@@ -548,7 +548,7 @@ function listing(source) {
   return Object.fromEntries(PAIR.map((n, i) => [n, docs[i]?.[n] ?? null]));
 }
 const both = (pair) => !!pair && PAIR.every((n) => pair[n]);
-const listsKey = (pair, fp) => PAIR.some((n) => pair[n]?.keys.some((e) => e.fp === fp));
+const listsKey = (pair, fp) => !!pair && PAIR.some((n) => pair[n]?.keys.some((e) => e.fp === fp));
 /** W19: is this pair of the garden whose root this is? A vouch signed before the root was replaced names the old one, which is listed as ended. */
 const listsRoot = (pair, root) => !!pair && PAIR.some((n) => pair[n]?.keys.some((e) => e.role === 'garden-root' && e.fp === root));
 
@@ -643,7 +643,8 @@ export function gatherFor({ dir, named, fp }, { ours: held, gather, releasePin =
   // pair that does not list the seal's key would not be asked if it were ours (W7). For a vouch a folder that cannot be read is left to
   // vouchedBy; for the rest it stops the check
   const there = listing(fromDir('', found.dir));
-  const silent = () => both(there) && !listsKey(there, fp) && !fs.existsSync(keptFile(home, there.certificate.garden));
+  const silentPair = () => both(there) && !listsKey(there, fp);
+  const silent = () => silentPair() && !fs.existsSync(keptFile(home, there.certificate.garden));
   // W22: a garden.json that names no garden, and beside it a document of another garden than ours that lists the vouch's root
   const saysHers = !!vouch && !isId(found.garden) && listsRoot(there, vouch) && (there.certificate ?? there.ledger).garden !== releasePin?.garden;
   const notOurs = releasePin
@@ -653,8 +654,13 @@ export function gatherFor({ dir, named, fp }, { ours: held, gather, releasePin =
       : running || silent();
   // W32: with our pin only we can sign what contradicts ours, so that stop is ours wherever the document lies. A certificate of ours alone there,
   // and nothing else of ours, is that folder's own stop. W35: without our pin, and with nothing shipped, it is ours like a ledger alone there
-  const strayed = strays && (running || !lone(fromDir('', found.dir)) || !!gather({ own: null }));
-  const itsOwn = held?.stop ? notOurs && !(releasePin && held.contradicts) : strayed || (!!releasePin && notOurs && !!held && !held.ledger);
+  // W38: so is anything less than a whole pair there. A whole one has no say, but if it does not stand it stops the keys it lists
+  const strayed = strays && (running || (both(there) && !(listsKey(there, fp) && held && !held.stop && handed(held) && falls(held))) || !!gather({ own: null }));
+  // W39: without our pin, two of ours that contradict each other stop every key that either lists, and every key where the pot names no other garden.
+  // In a third garden's folder that holds for a pot of ours too, but only for the keys listed there (W38); a pot that names no garden and holds
+  // anything, whole or damaged, ours or not, stops every key there too
+  const apart = () => !vouch && (strays ? (!clear && hasOwn) || (named === pairOf && listsKey(there, fp)) : !clear || listsKey(there, fp) || speaksFor(gather({ own: null }) ?? {}, named, fp));
+  const itsOwn = held?.stop ? notOurs && !(held.contradicts && (releasePin || apart())) : strayed || (!!releasePin && notOurs && !!held && !held.ledger);
   const ours = itsOwn ? gather({ own: null }) : held;
   // W31: one of ours that has run out still says which garden and whose keys it lists, as a valid one does. Every other stop says nothing
   const ran = ours?.stop ? ours.ran : null;
@@ -663,7 +669,9 @@ export function gatherFor({ dir, named, fp }, { ours: held, gather, releasePin =
   // W32: a pair of ours that is held and does not stand (half of it, a newer certificate, no pin behind it) stops every key, once this program
   // knows which garden is ours: by its pin, or by what it was shipped with; W35: a certificate alone stops in any case. As a stop: a pair that does not list the key would be passed over
   const no = pair && !ran ? falls(pair) : null;
-  const fallen = no && (releasePin || (!pair.ledger && !itsOwn) || gather({ own: null })) ? { stop: no, notes: ours.notes } : null;
+  // W37: a kept pair with no pin behind it does not lift the stop of the found garden's own folder: half a pair, a damaged one, or one that lists the key
+  const stopsHere = !itsOwn && !notOurs && !!fromDir('', found.dir) && !silentPair();
+  const fallen = no && (releasePin || (!pair.ledger && !itsOwn) || stopsHere || gather({ own: null })) ? { stop: no, notes: ours.notes } : null;
   if (vouch && fallen) return fallen;
   if (vouch && (ran || !ours?.stop)) {
     if (pair ? speaksFor(pair, vouch, null) : releasePin?.root === vouch) return ours;

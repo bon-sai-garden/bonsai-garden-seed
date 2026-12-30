@@ -440,7 +440,52 @@ t('closed seal-staged: the person does not confirm: halt, nothing sealed', () =>
   return [r.code === 3 && !seal(f) && security === '', `exit ${r.code}: ${first(r)}`];
 });
 
+/** kiko's own document, sealed by ana as custodian and committed. */
+function heldByAna(...more) {
+  const p = pot();
+  const rels = [REL, ...more];
+  const [f] = rels.map((rel) => doc(p, rel, 'kiko'));
+  W.sh('git', ['-C', p, 'add', '--', ...rels]);
+  via(entry(), ['seal-staged', '--pot', p, '--as', 'ana', ...BK, '--', ...rels]);
+  W.sh('git', ['-C', p, 'commit', '-q', '--no-verify', '-m', 'held', '--', ...rels, ...rels.map((rel) => path.relative(p, sidecarOf(path.join(p, rel))))]);
+  const take = () => via(entry(), ['seal-staged', '--take-ownership', '--pot', p, '--as', 'kiko', ...BK, '--', ...rels]);
+  return { p, f, held: seal(f), take };
+}
+t('closed seal-staged --take-ownership: the owner seal comes from the gate, in place of the custodian', () => {
+  gateMode('ok');
+  const { p, f, held, take } = heldByAna();
+  const { r, security, gate } = watched(take);
+  const now = seal(f);
+  const v = verdict(p, f, fpOf(p, 'kiko'));
+  return [
+    held?.signer === 'ana' && held.role === 'custodian' && r.code === 0 && now.signer === 'kiko' && now.role === 'owner' && now.id === held.id && v.code === 0 && security === '' && gate.filter((x) => x[0] === 'sign').length === 1,
+    `before ${held?.signer}/${held?.role}, exit ${r.code}, now ${now?.signer}/${now?.role}: ${first(r)}`,
+  ];
+});
+t('closed seal-staged --take-ownership: the file edited while the gate is asked: halt, the custodian seal stands', () => {
+  gateMode('ok');
+  const { p, f, held, take } = heldByAna();
+  gateMode(`edit:${p}:${REL}`);
+  const r = take();
+  gateMode('ok');
+  return [held?.role === 'custodian' && r.code === 3 && JSON.stringify(seal(f)) === JSON.stringify(held) && /changed since|not the bytes/.test(r.stderr + r.stdout), `exit ${r.code}, now ${seal(f)?.signer}/${seal(f)?.role}: ${first(r)}`];
+});
+
 const REL2 = 'home/kiko/memory/o.md';
+t('closed seal-staged --take-ownership: a stop halfway names what is done and what is not, and the same command finishes', () => {
+  gateMode('ok');
+  const { p, f, take } = heldByAna(REL2);
+  const f2 = path.join(p, REL2);
+  gateMode('refuse-second');
+  const a = take();
+  const half = `${seal(f)?.signer}, ${seal(f2)?.signer}`;
+  gateMode('ok');
+  const b = take();
+  return [
+    a.code === 3 && half === 'kiko, ana' && a.stdout.includes(`sealed and staged before the stop: ${REL}\n`) && a.stdout.includes(`not finished: ${REL2};`) && b.code === 0 && seal(f2).signer === 'kiko' && b.stdout.includes('1 sealed · 1 kept'),
+    `exit ${a.code}, then ${half}; again exit ${b.code}, then ${seal(f)?.signer}, ${seal(f2)?.signer}`,
+  ];
+});
 function twoStaged() {
   const p = pot();
   const f1 = doc(p, REL, 'ana');
@@ -600,11 +645,11 @@ console.log(`\n${cases.length - failed}/${cases.length} passed`);
 const KEYS = path.join(W.core, 'skills', 'bonsai-garden-keys', 'bin', 'keys.mjs');
 const MUTANT_LIST = [
   ['P1 seal-write ignores the closed list', KEYS, 'const sealer = ctx.closed(g.garden) ? gateSealer(ctx, g, slug, salt, entry) : null; // seal-write', 'const sealer = null; // seal-write', ['closed seal-write: sealed by the gate']],
-  ['P2 seal-staged ignores the closed list', KEYS, 'const sealer = ctx.closed(g.garden) ? gateSealer(ctx, g, slug, salt, entry) : null; // seal-staged', 'const sealer = null; // seal-staged', ['closed seal-staged: a kin']],
+  ['P2 seal-staged ignores the closed list', KEYS, ': ctx.closed(g.garden)\n      ? gateSealer(ctx, g, slug, salt, entry)\n      : null; // seal-staged', ': null; // seal-staged', ['closed seal-staged: a kin']],
   ['P3 the returned signature is not verified', KEYS, '!verifySignature(on.raw.toString(\'hex\'), payload, signature)', 'false', ['a signature made with another key', 'a signature over other bytes']],
   ['P4 the gate is not asked which garden it is built for', KEYS, 'if (!says.split(\'\\n\').includes(`built-for: ${g.garden}`))', 'if (false)', ['the origin\'s', 'built for another garden']],
-  ['P5 the gate\'s fingerprint is not held to the registry', KEYS, 'if (fp !== entry.fingerprint)', 'if (false)', ["a gate whose key is not the registry's"]],
-  ['P6 the key on file is not held to the registry', KEYS, "if (!on || crypto.createHash('sha256').update(on.raw).digest('hex').slice(0, 32) !== entry.fingerprint)", 'if (!on)', ["the pot's key file is not the registry's key"]],
+  ['P5 the gate\'s fingerprint is not held to the registry', KEYS, 'if (fp !== entry.fingerprint)\n    throw halt(`${slug}\'s key from the gate is not', 'if (false)\n    throw halt(`${slug}\'s key from the gate is not', ["a gate whose key is not the registry's"]],
+  ['P6 the key on file is not held to the registry', KEYS, "if (!on || crypto.createHash('sha256').update(on.raw).digest('hex').slice(0, 32) !== entry.fingerprint)\n    throw halt(`${slug}'s public key in this pot", "if (!on)\n    throw halt(`${slug}'s public key in this pot", ["the pot's key file is not the registry's key"]],
   ['P7 readMaster does not stop by name', KEYS, '  ctx.stopIfClosed(g.garden); // readMaster', '  // readMaster', ['derive, attest, recover export']],
   ['P8 the backends are not wrapped', KEYS, 'if (garden) stopIfClosed(garden); // every backend', '// every backend', ['detect and mint ask the keystore nothing']],
   ['P9 a list that cannot be believed reads as open', KEYS, 'throw refuse(`the closed-garden list cannot be believed', 'return false; throw refuse(`the closed-garden list cannot be believed', ['a list that cannot be believed: refused', 'seal-staged under a list that cannot be believed']],
@@ -616,8 +661,8 @@ const MUTANT_LIST = [
   ['P17 nothing holds the staged bytes before or after the prompt', KEYS, 'function stillStaged(pot, rel, bytes) {\n', 'function stillStaged(pot, rel, bytes) {\n  return;\n', ['edited and staged again', 'other bytes staged under']],
   ['P18 not held again when the gate returns', KEYS, '    hold();\n    return', '    return', ['edited while the person is asked', 'other bytes staged under']],
   ['P21 the index is not looked at', KEYS, '!now || !bytes || !now.equals(bytes) ||', '', ['other bytes staged under']],
-  ['P22 the staged bytes are taken after the gate was asked', KEYS, 'const held = sealer ? snapshot : new Map();', 'const held = new Map(sealer ? targets.map((rel) => [rel, stagedBlob(pot, rel)]) : []);', ['while the gate is first asked']],
-  ['P23 a kept seal is added without holding the bytes', KEYS, 'if (sealer) stillStaged(pot, rel, held.get(rel)); // kept', '', ['edited and sealed by another']],
+  ['P22 the staged bytes are taken after the gate was asked', KEYS, 'const held = sealer || take ? snapshot : new Map();', 'const held = new Map(sealer || take ? targets.map((rel) => [rel, stagedBlob(pot, rel)]) : []);', ['while the gate is first asked']],
+  ['P23 a kept seal is added without holding the bytes', KEYS, 'if (sealer || take) stillStaged(pot, rel, held.get(rel)); // kept', '', ['edited and sealed by another']],
   ['P24 a link passes for the file', KEYS, '!fs.lstatSync(file).isFile() ||', '', ['turned into a link']],
   ['P19 a halt midway does not say what was sealed', KEYS, 'if (sealedNow.length) console.log(`  sealed and staged before the stop', 'if (false) console.log(`  sealed and staged before the stop', ['a refusal midway says']],
   ['P20 the gate path follows $HOME', KEYS, 'path.join(os.userInfo().homedir,', 'path.join(os.homedir(),', ["the account's home"]],

@@ -28,10 +28,13 @@ numpy==2.4.6
 # The portrait skill's signed C2PA manifests (cryptography also serves the sign skill's parity test
 # and tools/test-conformance-pot.py). 50.0.0 is the first release past every advisory on 48.0.0 (3 high, 1 moderate,
 # F-17 of the outside review):
-cryptography==50.0.0
+# Left out on an Intel Mac (the marker, 2026-12-30): no release of it past its advisories has a build for one, and nothing
+# here is compiled or taken older instead. c2pa-python needs it, so it is left out there too, and a portrait made there
+# has its author details and no signed certificate. The day a fixed release has an Intel Mac build, both markers go:
+cryptography==50.0.0 ; sys_platform != 'darwin' or platform_machine != 'x86_64'
 # c2pa-python: portrait_lib.sign_c2pa calls Signer.from_callback, Builder and Reader, written against the 0.37 line;
 # 0.9.0, pinned here until 2026-10-20, has no Signer and could not sign at all:
-c2pa-python==0.37.12
+c2pa-python==0.37.12 ; sys_platform != 'darwin' or platform_machine != 'x86_64'
 #
 # The validate skill (validate-metadata.py parses each document's frontmatter):
 PyYAML==6.0.3

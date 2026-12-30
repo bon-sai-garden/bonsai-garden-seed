@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-12-25
-# updated: 2026-12-28
+# updated: 2026-12-30
 # ---
 """test-check-no-key-material.py — tools/check-no-key-material.py held to spec-key-architecture-v2 §5.2: "a gate on the build
 tree ... is mutated first and must fail on each plant."
@@ -30,6 +30,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -74,6 +75,9 @@ CASES = [
     ("P10 a gate binary named in the environment", {}, {"BONSAI_GATE_BIN": "/nowhere"}, False, "K5"),
     ("P11 the gate turned off", {}, {"BONSAI_SIGN_VIA_GATE": "0"}, False, "K5"),
     ("P12 a signing gate in reach", {}, {}, True, "K6"),
+    ("P22 PEM key with header lines and real line breaks", {"k.pem": f"{PEM_HEAD}\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-256-CBC,AB\n\n{BODY}\n".encode()}, {}, False, "K1"),
+    ("P23 PKCS8 PEM with header lines and written line breaks", {"c.json": f'{{"k": "{PEM_HEAD}\\nProc-Type: 4,ENCRYPTED\\nDEK-Info: AES\\n\\n{BODY}"}}'.encode()}, {}, False, "K1"),
+    ("P24 PEM key with header lines ended by CR LF", {"k.pem": f"{PEM_HEAD}\r\nComment: a: b c\r\n\r\nVersion: 1\r\n{BODY}\r\n".encode()}, {}, False, "K1"),
     ("C1 the PEM header quoted alone", {"q.md": f"Worked call: `{PEM_HEAD}` -> TRUE.\n".encode()}, {}, False, None),
     ("C2 the PKCS8 prefix alone, a constant", {"d.mjs": f"const P = Buffer.from('{PREFIX}', 'hex');\n".encode()}, {}, False, None),
     ("C3 a 64-hex string in a listed file", {"h.txt": f"sha256 {HEX}\n".encode(), "tools/no-key-material-allow.json": b'{"allow":[{"path":"h.txt","why":"a hash"}]}'}, {}, False, None),
@@ -85,7 +89,9 @@ CASES = [
 
 # (name, find, replace, the plants that must get through)
 MUTANTS = [
-    ("PEM needs no body", r'PRIVATE KEY-----(?:\s|\\n)+(?:[A-Za-z-]+:[^\n]*(?:\s|\\n)+)*[A-Za-z0-9+/=]{40}")', 'PRIVATE KEY-----")', ["C1"]),
+    ("PEM needs no body", r"""PRIVATE KEY-----(?:\s|\\n)+"
+                 rb"(?:[A-Za-z-]+:(?:[^\n]*\n(?:\s|\\n)*[A-Za-z-]+:)*"
+                 rb"(?:[^\n]*?(?:[^\S\n]|\\n)|[^\n]*\n(?:\s|\\n)*))?[A-Za-z0-9+/=]{40}")""", 'PRIVATE KEY-----")', ["C1"]),
     ("PEM reads real newlines only", r'PRIVATE KEY-----(?:\s|\\n)+', r'PRIVATE KEY-----\s+', ["P2"]),
     ("PKCS8 hex not looked for", "for rx in (PKCS8_HEX, PKCS8_B64):", "for rx in (PKCS8_B64,):", ["P3"]),
     ("PKCS8 base64 not looked for", "for rx in (PKCS8_HEX, PKCS8_B64):", "for rx in (PKCS8_HEX,):", ["P4"]),
@@ -111,7 +117,7 @@ MUTANTS = [
 BASE_ENV = {k: v for k, v in os.environ.items() if not re.search(r"MASTER|SEED|SALT|PRIVATE_?KEY|SECRET_?KEY|SIGNING_?KEY|GATE", k, re.I)}
 
 
-def run_case(gate: Path, files: dict, env_add: dict, plant_gate: bool):
+def run_case(gate: Path, files: dict, env_add: dict, plant_gate: bool, timeout: float | None = None):
     with tempfile.TemporaryDirectory() as tmp:
         tree, home = Path(tmp, "tree"), Path(tmp, "home")
         tree.mkdir()
@@ -124,7 +130,7 @@ def run_case(gate: Path, files: dict, env_add: dict, plant_gate: bool):
             (home / ".bonsai-garden" / "bin").mkdir(parents=True)
             (home / ".bonsai-garden" / "bin" / "bonsai-gate").write_text("stand-in\n")
         env = {**BASE_ENV, "HOME": str(home), **env_add}
-        r = subprocess.run([sys.executable, "-I", str(gate), "--tree", str(tree)], capture_output=True, text=True, env=env)
+        r = subprocess.run([sys.executable, "-I", str(gate), "--tree", str(tree)], capture_output=True, text=True, env=env, timeout=timeout)
         return r.returncode, r.stdout + r.stderr
 
 
@@ -146,6 +152,18 @@ def main() -> int:
     for cid, (ok, text) in judge(GATE).items():
         failed += not ok
         print(f"{'PASS' if ok else 'FAIL'}  {text}")
+    # 5,000 header-shaped pieces after a PEM header and no body: the gate must answer, not backtrack
+    crafted = {f"c{i}.txt": (PEM_HEAD + lead + unit * 5000).encode() for i, (lead, unit) in enumerate(
+        ((" -:", " -:"), ("\n", "a:\n"), (" a:", " "), ("\\n", "\\n"), ("\n", "a: b c \n\n")))}
+    t = time.time()
+    try:
+        rc, text = run_case(GATE, crafted, {}, False, timeout=20)
+    except subprocess.TimeoutExpired:
+        rc, text = None, "still running after 20 s"
+    dt = time.time() - t
+    ok = rc == 0 and dt < 1
+    failed += not ok
+    print(f"{'PASS' if ok else 'FAIL'}  T1 crafted header lines, 5,000 repeats: rc={rc} in {dt:.2f}s")
     src = GATE.read_text()
     with tempfile.TemporaryDirectory() as tmp:
         for name, find, repl, through in MUTANTS:

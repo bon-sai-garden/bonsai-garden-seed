@@ -63,16 +63,18 @@ def norm(n):  # pip and importlib.metadata match a distribution's name case- and
     return re.sub(r"[-_.]+", "-", n).lower()
 if a[:1] == ["-c"]:
     have = {{norm(k): v for k, v in st["dists"].items()}}
-    print(json.dumps({{"python": st["python"], "dists": {{n: have.get(norm(n)) for n in a[2:]}}}}))
+    print(json.dumps({{"python": st["python"], "dists": {{n: have.get(norm(n)) for n in a[2:]}}, "intel_mac": st.get("intel_mac", False)}}))
 elif a[:2] == ["-m", "venv"]:
     b = Path(a[2]) / "bin"
     b.mkdir(parents=True, exist_ok=True)
     (b / "python3").write_text(HERE.read_text())
     (b / "python3").chmod(0o755)
-    (b / "python3.json").write_text(json.dumps({{"python": st["python"], "dists": {{}}}}))
+    (b / "python3.json").write_text(json.dumps({{"python": st["python"], "dists": {{}}, "intel_mac": st.get("intel_mac", False)}}))
 elif a[:3] == ["-m", "pip", "install"]:
     req = Path(a[a.index("-r") + 1]).read_text()
-    for n, v in re.findall(r"(?m)^([A-Za-z0-9][A-Za-z0-9_.\\-]*)==([^\\s;#]+)", req):
+    for n, v, mark in re.findall(r"(?m)^([A-Za-z0-9][A-Za-z0-9_.\\-]*)==([^\\s;#]+)(.*)", req):
+        if st.get("intel_mac") and "x86_64" in mark:  # as pip reads the marker there
+            continue
         for k in [k for k in st["dists"] if norm(k) == norm(n)]:
             del st["dists"][k]
         st["dists"][n] = v
@@ -113,12 +115,12 @@ OLD = real_python(lambda v: (3, 9) <= v < (3, 11))
 NEW = real_python(lambda v: v >= (3, 11))
 
 
-def plant(w: Path, rel: str, python: tuple[int, int], dists: dict | None = None) -> Path:
+def plant(w: Path, rel: str, python: tuple[int, int], dists: dict | None = None, intel_mac: bool = False) -> Path:
     p = w / rel
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(FAKE.format(py=sys.executable))
     p.chmod(0o755)
-    Path(f"{p}.json").write_text(json.dumps({"python": list(python), "dists": dists or {}}))
+    Path(f"{p}.json").write_text(json.dumps({"python": list(python), "dists": dists or {}, "intel_mac": intel_mac}))
     return p
 
 
@@ -350,6 +352,43 @@ check(
     set(cur) >= {"jamdict", "jamdict-data"} and all(h for _v, h in cur.values()),
     f"{CURATION}: {cur}",
 )
+
+# 9b. an Intel Mac (2026-12-30): cryptography has no build there past its advisories, so it and c2pa-python are left out,
+# nothing is compiled, and the status says what is missing; everywhere else pip gets exactly the call it got before
+if OLD:
+    LEFT_OUT = ("cryptography", "c2pa-python")
+    for intel in (True, False):
+        w = folder(f"intel-{intel}")
+        plant(w, "bin/python3.12", (3, 12), intel_mac=intel)
+        code, out, calls = setup(w, OLD[0], "--install", answers="n\ny\n")
+        argv = pip_calls(calls)[0]["argv"] if pip_calls(calls) else []
+        if intel:
+            check(
+                "an Intel Mac: pip may take builds only, never compile, and cryptography and c2pa-python are left out",
+                "--only-binary=:all:" in argv and "--require-hashes" in argv and vdist(w, "Pillow") == PILLOW
+                and not any(vdist(w, n) for n in LEFT_OUT) and code == 0,
+                f"exit {code}, {argv}, {venv_state(w)}",
+            )
+            code, out, calls = setup(w, OLD[0])
+            check(
+                "  and the next look says ready, and that portraits there have no signed certificate; nothing is asked for again",
+                "portrait tools are ready" in out and "without the signed certificate" in out and "(pinned" not in out,
+                out,
+            )
+        else:
+            check(
+                "  any other machine: the same pip call as before, both packages installed, and no word about Intel",
+                argv == ["-m", "pip", "install", "--disable-pip-version-check", "--require-hashes", "-r", "requirements-lock.txt"]
+                and all(vdist(w, n) for n in LEFT_OUT) and "Intel" not in out and code == 0,
+                f"exit {code}, {argv}, {venv_state(w)}: {out}",
+            )
+    w = folder("strange-marker")
+    plant(w, ".venv/bin/python3", (3, 12))
+    (w / "requirements.txt").write_text("Pillow==13.0.0 ; python_version > '3'\n")
+    code, out, calls = setup(w, OLD[0], "--install", answers="n\ny\n")
+    check("a marker setup-core does not read stops it, named, and no pip runs", code != 0 and "marker" in out and not pip_calls(calls), out)
+else:
+    skip("an Intel Mac", "no Python 3.9 or 3.10 on this host to run it from")
 
 # 10. no lock beside requirements.txt: --install installs nothing, and says the lock is missing (never unhashed pins)
 w = folder("no-lock")

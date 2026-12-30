@@ -29,12 +29,22 @@ for f in ("MANIFEST.json", ".MANIFEST.json.bonsaisig"):
     if os.path.islink(f) or not stat.S_ISREG(os.lstat(f).st_mode):
         print(f"1 could not run: {f!r} is not a plain file here (a link, a folder, a pipe or a device): a finding; nothing was read from it")
         raise SystemExit(1)
+DEEP = "a paper with more than 64 lists and objects inside one another is not read"
+def deep(v):  # counted level by level, without a call to itself: some Pythons stop at the read, others only where a value is printed
+    row = [v]
+    for _ in range(64):
+        row = [x for y in row if isinstance(y, (dict, list)) for x in (y.values() if isinstance(y, dict) else y)]
+    return any(isinstance(x, (dict, list)) for x in row)
 try:
     m = json.load(open("MANIFEST.json", encoding="utf-8"))
     s = json.load(open(".MANIFEST.json.bonsaisig", encoding="utf-8"))
+    if deep(m) or deep(s):
+        raise ValueError(DEEP)
+    json.dumps(s, ensure_ascii=False).encode("utf-8")  # half a character is no text, and the signature is made over text
     if not isinstance(m, dict) or not isinstance(s, dict) or not isinstance(m.get("files") or {}, dict):
         raise ValueError("MANIFEST.json and its seal must each be a JSON object, and the manifest's files a JSON object")
 except Exception as e:
+    e = ValueError(DEEP) if isinstance(e, RecursionError) else e
     print(f"1 could not run: {type(e).__name__}: {str(e)!r}")
     raise SystemExit(1)
 bad = []
@@ -114,13 +124,23 @@ The key is fetched from where it is published, never taken from this package: <@
 python3 -I - <<'EOF'
 import base64, hashlib, json, os, threading, urllib.request
 KEY_FILE = os.path.join("..", "@@SLUG@@-public-key.hex")  # the key as text, written by hand beside this package's folder, never inside it
+DEEP = "a paper with more than 64 lists and objects inside one another is not read"
+def deep(v):  # counted level by level, without a call to itself: some Pythons stop at the read, others only where a value is printed
+    row = [v]
+    for _ in range(64):
+        row = [x for y in row if isinstance(y, (dict, list)) for x in (y.values() if isinstance(y, dict) else y)]
+    return any(isinstance(x, (dict, list)) for x in row)
 try:
     s = json.load(open(".MANIFEST.json.bonsaisig", encoding="utf-8"))
+    if deep(s):
+        raise ValueError(DEEP)
+    json.dumps(s, ensure_ascii=False).encode("utf-8")  # half a character is no text, and the signature is made over text
     sig = base64.b64decode(s["signature"], validate=True)
 except FileNotFoundError as e:
     print(f"2 could not run: {e.filename!r} is not in this folder: this copy of the package is not whole, or this is not its base directory; block 1 says what to do")
     raise SystemExit(1)
 except Exception as e:
+    e = ValueError(DEEP) if isinstance(e, RecursionError) else e
     print(f"2 could not run: {type(e).__name__}: {str(e)!r}")
     raise SystemExit(1)
 where = os.path.abspath(KEY_FILE)
@@ -267,13 +287,23 @@ A room may refuse to run block 2 at all: a harness whose permission check will n
 python3 -I - <<'EOF'
 import base64, hashlib, json, os
 KEY_FILE = os.path.join("..", "@@SLUG@@-public-key.hex")  # the key as text, written by hand beside this package's folder, never inside it
+DEEP = "a paper with more than 64 lists and objects inside one another is not read"
+def deep(v):  # counted level by level, without a call to itself: some Pythons stop at the read, others only where a value is printed
+    row = [v]
+    for _ in range(64):
+        row = [x for y in row if isinstance(y, (dict, list)) for x in (y.values() if isinstance(y, dict) else y)]
+    return any(isinstance(x, (dict, list)) for x in row)
 try:
     s = json.load(open(".MANIFEST.json.bonsaisig", encoding="utf-8"))
+    if deep(s):
+        raise ValueError(DEEP)
+    json.dumps(s, ensure_ascii=False).encode("utf-8")  # half a character is no text, and the signature is made over text
     sig = base64.b64decode(s["signature"], validate=True)
 except FileNotFoundError as e:
     print(f"3 could not run: {e.filename!r} is not in this folder: this copy of the package is not whole, or this is not its base directory; block 1 says what to do")
     raise SystemExit(1)
 except Exception as e:
+    e = ValueError(DEEP) if isinstance(e, RecursionError) else e
     print(f"3 could not run: {type(e).__name__}: {str(e)!r}")
     raise SystemExit(1)
 where = os.path.abspath(KEY_FILE)

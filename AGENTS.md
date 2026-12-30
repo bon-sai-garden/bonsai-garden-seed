@@ -9,7 +9,7 @@ id: 01M5DX6BYRAD3V4N931S9HMV9B
 > [!note] Home and visibility
 > **`bon-sai-garden/bonsai-garden-seed`** is this library's public home, public since 2026-10-18. Nothing is published before the owner has read it, and that review happens on the tree that will be committed, not on a working copy.
 
-> [!note] Release candidate, 1.0.0-rc
+> [!note] Release candidate, 1.1.0-rc
 > The rite has been walked end to end, most recently by the gardener and a kin: a dry run on one of his own machines with an earlier preview, from a first install to a new garden. This is the release candidate for 1.0: please try it, and understand there may be a few patches still. We try our best to make any update/upgrade as convenient as possible. Bonsai wakes from the sealed packages in `build/`; the runtime the rite installs, bonsai-garden-rt, is public. The two share one line of version numbers, and a number only one of them needed is skipped by the other.
 
 > Operating contract for any coding agent working in this repository. **Harness-neutral**: Claude Code, Codex, Cursor, Aider, or anything else that reads an `AGENTS.md`. Claude-specific mechanics live in `CLAUDE.md`, which is a one-line bridge to this file.

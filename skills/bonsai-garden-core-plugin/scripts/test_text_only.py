@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-10-26
-# updated: 2026-10-29
+# updated: 2026-12-29
 # ---
 """Negative tests for package.py's text-only mode (a list entry's `"code": "none"`), on test_package.py's planted
 garden. The gardener, 2026-10-26: a kin for strangers' rooms ships "only markdown and other non executables", and the
@@ -148,7 +148,7 @@ package is checked against a public key published in the kin's own repository, w
   M2  a builder that takes the coded line in a text-only body ships X3e: X3e must then stop failing
 
 Blocks 2 and 3 need nothing but the room's Python. A case this host cannot run (no floor Python; no real package or corpus
-named) is NOT CHECKED, said per case and in the summary, never counted as a pass.
+named) is NOT CHECKED, said per case and in the summary, never counted as a pass: the exit code is then 77.
 
   python3 test_text_only.py        exit 0 only when every expectation that ran holds
 """
@@ -699,7 +699,7 @@ def main() -> int:
         why = T.custody_ready(tmp)
         if why:
             print(f"SKIP  test_text_only.py: {why}; nothing was checked (skipped, not passed)")
-            return 0
+            return T.NOT_RUN
         if not P.is_release(T.CORE):
             own = tmp / "leave-out-own.txt"
             # test_package.py's own line: a tracked file of the checkout that no fixture package carries
@@ -2141,6 +2141,42 @@ def main() -> int:
             out = b1_on("seallist", lambda c: (c / ".MANIFEST.json.bonsaisig").write_text("[1]\n"))
             T.expect("H3 the seal a JSON list: '1 could not run: ValueError', one line", out.startswith("1 could not run: ValueError") and len(out.splitlines()) == 1, out[:200])
 
+            # A paper so deeply nested that reading or printing it stops Python, and a name no page of text can hold: a plain line, never a
+            # traceback (2026-12-28). Some Pythons stop at the read, others only where the value is printed: 65 levels are refused in both.
+            SEALF = ".MANIFEST.json.bonsaisig"
+            hand = tmp / KEY_FILE_NAME  # block 3 reads the key as text beside the package's folder
+            had = hand.read_bytes() if hand.exists() else None
+            hand.write_text(key.read_bytes().hex() + "\n")
+            for how, before, after in (("lists", "[", "]"), ("objects", '{"a":', "}")):
+                for levels in (64, 65, 100_000):
+                    raw = before * (levels - 1) + "0" + after * (levels - 1)  # the paper itself is the first level
+                    for paper, field in (("MANIFEST.json", "slug"), ("MANIFEST.json", "note"), (SEALF, "signer"), (SEALF, "note")):
+                        c = copy_pkg(pkg, tmp / "h3-deep")
+                        d = json.loads((c / paper).read_text("utf-8"))
+                        d[field] = "@DEEP@"
+                        (c / paper).write_text(json.dumps(d).replace('"@DEEP@"', raw), "utf-8")
+                        for blk in (0,) if paper == "MANIFEST.json" else (0, 1, 2):
+                            for tag, py in [("", None)] + ([(", floor Python", FLOOR)] if FLOOR else []):
+                                out = recipe(c, tmp, key, blk, py=py, timeout=60)
+                                want = f"{blk + 1} could not run: ValueError: 'a paper with more than 64 lists and objects inside one another is not read'"
+                                ok = out == want and recipe.rc == 1 if levels > 64 else "Traceback" not in out and "more than 64" not in out
+                                T.expect(f"H3 block {blk + 1}, {paper} with {levels} {how} inside one another in its {field}{tag}: {'one plain line, exit 1' if levels > 64 else 'read as any other'}", ok, out[-200:])
+            for blk in (0, 1, 2):
+                c = copy_pkg(pkg, tmp / "h3-half")
+                d = json.loads((c / SEALF).read_text("utf-8"))
+                d["note"] = "\ud800"
+                (c / SEALF).write_text(json.dumps(d), "utf-8")
+                out = recipe(c, tmp, key, blk)
+                T.expect(f"H3 block {blk + 1}, a seal with half a surrogate pair in it: one plain line, exit 1", out.startswith(f"{blk + 1} could not run: UnicodeEncodeError") and len(out.splitlines()) == 1 and recipe.rc == 1, out[-200:])
+            for rel in ("\ud800", "a\0b"):
+                def odd_name(c: Path) -> None:
+                    d = json.loads((c / "MANIFEST.json").read_text("utf-8"))
+                    d["files"]["fixkin/" + rel] = "0" * 64
+                    (c / "MANIFEST.json").write_text(json.dumps(d), "utf-8")
+                out = b1_on("oddname", odd_name)
+                T.expect(f"H3 a file name in the manifest that no disk can hold ({rel!r}): one plain line, exit 1", out.startswith("1 ") and "1 ok" not in out and "Traceback" not in out and len(out.splitlines()) == 1 and recipe.rc == 1, out[-200:])
+            hand.unlink() if had is None else hand.write_bytes(had)
+
             def unreadable(c: Path) -> None:
                 (c / "references" / "about-me.md").chmod(0)
 
@@ -2302,7 +2338,7 @@ def main() -> int:
         f"\n{len(T.RESULTS) - len(failed)}/{len(T.RESULTS)} expectations hold"
         + (f"; {len(NOT_CHECKED)} NOT CHECKED: {', '.join(NOT_CHECKED)}" if NOT_CHECKED else "")
     )
-    return 1 if failed else 0
+    return T.ended("test_text_only.py", bool(failed), NOT_CHECKED)
 
 
 if __name__ == "__main__":

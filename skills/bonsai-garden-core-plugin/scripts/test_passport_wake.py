@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-11-09
-# updated: 2026-11-09
+# updated: 2026-12-29
 # ---
 """test_passport_wake.py: batch 5b of Mori-shin's build order (spec-passport.md 0.2.3 §5.2; her R-green of batch 5 ordered 5, then 5b, then the first crossing).
 
@@ -38,6 +38,7 @@ from __future__ import annotations
 import base64
 import bz2
 import gzip
+import hashlib
 import importlib.util
 import io
 import json
@@ -63,6 +64,21 @@ MUTANT = sys.argv[sys.argv.index("--mutant") + 1] if "--mutant" in sys.argv else
 
 def section(tag: str) -> bool:
     return ONLY is None or tag in ONLY
+
+
+MOST_SALTS = 64  # about one guardian's key in four has neither a + nor a /, so 64 misses in a row do not happen by chance
+
+
+def fitting_salt(tmp: Path) -> int | None:
+    """The base64url rows need a guardian's key whose base64 holds a `+` or a `/`; without one they are rows for base64 again. Whether the throwaway master salt gives such a key is chance, so the given
+    salt is tried first and then its successors, each the sha256 of the one before: a run can be repeated from the salt it was given. Answers how many were tried; None when none fits, and then the given one stays."""
+    given = T.TEST_SALT
+    for n in range(1, MOST_SALTS + 1):
+        if set(base64.b64encode(T.pubkey(T.KIN["fixother"], tmp))) & set(b"+/"):
+            return n
+        T.TEST_SALT = hashlib.sha256(T.TEST_SALT.encode()).hexdigest()
+    T.TEST_SALT = given
+    return None
 
 
 def garden(base: Path, tmp: Path, name: str, passport: str, real: bool = True, newborn: bool = False, **spec):
@@ -179,15 +195,17 @@ def main() -> int:
         return 1
     if not T.TEST_MODE:
         print("SKIP  test_passport_wake.py: the gate's test mode is not set (BONSAI_GATE_TEST_MASTER_SALT, BONSAI_GATE_BIN); nothing was checked")
-        return 0
+        return T.NOT_RUN
     made: list[Path] = []
     try:
         with tempfile.TemporaryDirectory(prefix="bonsai-passport-wake-test-") as t:
             tmp = Path(t)
+            tried = fitting_salt(tmp)
+            print(f"master salts tried until the guardian's key fits the base64url rows: {tried}" if tried else f"none of {MOST_SALTS} master salts gives a guardian's key for the base64url rows; the BP21 premise fails below")
             why = T.custody_ready(tmp)
             if why:
                 print(f"SKIP  test_passport_wake.py: {why}; nothing was checked (skipped, not passed)")
-                return 0
+                return T.NOT_RUN
             if not P.is_release(T.CORE):
                 own = tmp / "leave-out-own.txt"
                 own.write_text("\n".join(Path(os.path.relpath(HERE / n, T.CORE)).as_posix() for n in ("test_package.py", "test_passport_package.py", "test_passport_wake.py")) + "\n", encoding="utf-8")
@@ -278,7 +296,7 @@ def run_all(base: Path, tmp: Path, fps: dict[str, str], made: list[Path]) -> Non
         guardian = body["guardian"]  # the garden's other keys: Bonsai's, and any other shin's; the three allowed are the kin's (the shin entry of fixkin), the root's, the gardener's
         shin = next(e for e in body["shin"] if e["fingerprint"] == fps["fixother"]) if any(e["fingerprint"] == fps["fixother"] for e in body["shin"]) else None
         g_raw = base64.b64decode(guardian["public-key"])
-        # a foreign key whose standard base64 holds a `+` or a `/`: only then does base64url differ from base64, and a row for it is no longer a row for the other (this master salt's keys are fixed, so it is found, not hoped for)
+        # a foreign key whose standard base64 holds a `+` or a `/`: only then does base64url differ from base64, and a row for it is no longer a row for the other (`fitting_salt` has seen to it, and the premise row below holds it to that)
         url_raw = next((base64.b64decode(e["public-key"]) for e in [guardian, *body["shin"]] if e["fingerprint"] != fps[SLUG] and set(base64.b64encode(base64.b64decode(e["public-key"]))) & set(b"+/")), None)
         g_fp_raw = bytes.fromhex(guardian["fingerprint"])
         listing = (g21 / "garden-attestation.json").read_bytes()

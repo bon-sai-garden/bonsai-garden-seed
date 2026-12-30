@@ -4,7 +4,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-12-21
-// updated: 2026-12-22
+// updated: 2026-12-29
 // ---
 // Reviewed by Fuji-shin.
 // Host orchestration only: reuse the canonical manifest verifier from this core,
@@ -19,10 +19,24 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { TOO_DEEP, tooDeep } from './attestation.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const VERIFIER = path.resolve(HERE, '../../bonsai-garden-core-plugin/scripts/verify-manifest.mjs');
-const json = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
+/** Text out of a paper, for a refusal: quoted, and everything but plain letters by its number, so it can neither break the line nor steer a terminal. */
+const quoted = (s) => JSON.stringify(String(s)).replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+/** A paper's value, or an error that says why not. The manifest is read before anybody has checked its seal, so its depth is asked here (R36). */
+function parsed(text, what) {
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch (e) {
+    throw new Error(`${what}: ${quoted(e.message)}`); // Node puts the paper's own characters into its message
+  }
+  if (tooDeep(value)) throw new Error(`${what}: ${TOO_DEEP}`);
+  return value;
+}
+const json = (p) => parsed(fs.readFileSync(p, 'utf8'), path.basename(p));
 const SIGN_VERIFY = path.resolve(HERE, '../../bonsai-garden-sign/lib/verify.mjs');
 /** Where the host keeps an arrival's accepted passport (consent, exit, entry): the garden's record, not the package's. */
 export const LEDGER_DIR = 'ledger/passports/incoming';
@@ -147,15 +161,15 @@ export async function checkAcceptedPassport(pot, entry, { verifySeal } = {}) {
   if (v?.status !== 'ok' || v.meta?.signer !== entry.slug || v.meta?.role !== 'owner' || v.meta?.fingerprint !== entry.fingerprint)
     throw new Error(
       `the accepted passport (${rel}) is not sealed by ${entry.slug} as owner with the accepted key under the published keys ` +
-        `(${v?.status ?? 'no answer'}${v?.meta?.signer ? `, signer ${v.meta.signer} ${v.meta.fingerprint ?? ''}` : ''}${v?.reason ? `: ${v.reason}` : ''})`,
+        `(${v?.status ?? 'no answer'}${v?.meta?.signer ? `, signer ${quoted(v.meta.signer)} ${quoted(v.meta.fingerprint ?? 'none')}` : ''}${v?.reason ? `: ${quoted(v.reason)}` : ''})`,
     );
   let ledger;
   try {
-    ledger = JSON.parse(bytes.toString('utf8'));
-  } catch {
-    throw new Error(`the accepted passport (${rel}) does not parse`);
+    ledger = parsed(bytes.toString('utf8'), 'passport.json');
+  } catch (e) {
+    throw new Error(`the accepted passport (${rel}) does not parse (${e.message})`);
   }
-  if (ledger.slug !== entry.slug) throw new Error(`the accepted passport (${rel}) names ${ledger.slug}, not ${entry.slug}`);
+  if (ledger.slug !== entry.slug) throw new Error(`the accepted passport (${rel}) names ${quoted(ledger.slug)}, not ${entry.slug}`);
   if (certsOf(ledger, 'bonsai-garden-entry/1').length !== 1) throw new Error(`the accepted passport (${rel}) does not hold exactly one entry`);
   const exits = certsOf(ledger, 'bonsai-garden-exit/1');
   if (!exits.length) throw new Error(`the accepted passport (${rel}) holds no exit`);
@@ -164,8 +178,8 @@ export async function checkAcceptedPassport(pot, entry, { verifySeal } = {}) {
     let pkg;
     try {
       pkg = json(own);
-    } catch {
-      throw new Error(`the package's own passport (${entry.path}/identity/passport.json) does not parse`);
+    } catch (e) {
+      throw new Error(`the package's own passport (${entry.path}/identity/passport.json) does not parse (${e.message})`);
     }
     if (!isDeepStrictEqual(certsOf(pkg, 'bonsai-garden-exit/1'), exits))
       throw new Error(`the package's own passport and the accepted passport (${rel}) disagree on the exit: one of them is not this crossing's`);
@@ -258,7 +272,7 @@ export async function checkCarriedLineage(pot, entry, verified, { verifySeal } =
   if (!rec.child) throw new Error(`${where} names no child`);
   if (!rec.fingerprint) throw new Error(`${where} names no fingerprint for its parent`);
   if (rec.child !== entry.slug)
-    throw new Error(`${where} names ${rec.child} as the child, and this row is ${entry.slug}`);
+    throw new Error(`${where} names ${quoted(rec.child)} as the child, and this row is ${entry.slug}`);
   // a row's `parent` is one name or none, its `parents` a list of names or none; any other shape is refused, never read as none
   const none = (x) => x === undefined || x === null;
   const name = (x) => typeof x === 'string' && x !== '';
@@ -266,7 +280,7 @@ export async function checkCarriedLineage(pot, entry, verified, { verifySeal } =
     throw new Error(`the lineage attestation (${rel}): the row for ${entry.slug} names its parent in a shape that is not a name or a list of names`);
   const rowSays = [entry.parent, entry.parents].flat().filter((x) => typeof x === 'string' && x);
   if (rowSays.length && (rowSays.length !== 1 || rowSays[0] !== rec.parent))
-    throw new Error(`the lineage attestation (${rel}): the row for ${entry.slug} names ${rowSays.join(', ')}, and the package names ${rec.parent}`);
+    throw new Error(`the lineage attestation (${rel}): the row for ${entry.slug} names ${rowSays.map(quoted).join(', ')}, and the package names ${rec.parent}`);
   const parents = [rec.parent];
   verifySeal ??= (await import(SIGN_VERIFY)).verifySidecarFilePublished;
   let v;
@@ -280,11 +294,11 @@ export async function checkCarriedLineage(pot, entry, verified, { verifySeal } =
   if (v?.status !== 'ok' || !parents.includes(v.meta?.signer) || v.meta?.role !== 'owner')
     throw new Error(
       `the lineage attestation (${rel}) is not sealed by ${parents.join(' or ')} as owner under the published keys ` +
-        `(${v?.status ?? 'no answer'}${v?.meta?.signer ? `, signer ${v.meta.signer}${v.meta.role ? ` as ${v.meta.role}` : ''}` : ''}${v?.reason ? `: ${v.reason}` : ''})`,
+        `(${v?.status ?? 'no answer'}${v?.meta?.signer ? `, signer ${quoted(v.meta.signer)}${v.meta.role ? ` as ${quoted(v.meta.role)}` : ''}` : ''}${v?.reason ? `: ${quoted(v.reason)}` : ''})`,
     );
   if (v.meta?.fingerprint !== rec.fingerprint)
     throw new Error(
-      `the lineage attestation (${rel}) is sealed by ${rec.parent} under the fingerprint ${v.meta?.fingerprint ?? 'none'}, and the package's record names ${rec.fingerprint}`,
+      `the lineage attestation (${rel}) is sealed by ${rec.parent} under the fingerprint ${quoted(v.meta?.fingerprint ?? 'none')}, and the package's record names ${quoted(rec.fingerprint)}`,
     );
   const sha8 = createHash('sha256').update(bytes).digest('hex').slice(0, 8);
   return { rel, sha8, line: `lineage ${rel} ${sha8} · the package's attestation, sealed by ${v.meta.signer}, the parent the package names` };

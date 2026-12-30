@@ -5,7 +5,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-06
-// updated: 2026-12-27
+// updated: 2026-12-30
 // ---
 //
 // keys.mjs — spec-gardeners-keys.md §2: detect, id, mint, recover, namespace, identity, derive,
@@ -123,6 +123,7 @@ import {
 } from '../lib/covenant.mjs';
 import { plantHomes } from '../lib/homes.mjs';
 import * as PV from '../lib/passport-verbs.mjs';
+import { heldFor, takeOwnership } from '../lib/take-ownership.mjs';
 import { resolvePair, pairLine, ruleFinding, takenFinding, pairFindings, PairError } from '../lib/pair.mjs';
 
 const WITHDRAWAL_FORMAT = 'bonsai-garden-withdrawal/1';
@@ -153,6 +154,7 @@ const BOOL = new Set([
   'no-end-date',
   'created',
   'published-keys',
+  'take-ownership',
 ]);
 const KNOWN = new Set([
   'pot',
@@ -211,6 +213,7 @@ const KNOWN = new Set([
   'keyring-root',
   'attest-keys',
   'attest-root',
+  'take-ownership',
 ]);
 
 const USAGE = `keys.mjs — the gardener's keys (spec-gardeners-keys.md), verbs in the arc's order:
@@ -252,6 +255,10 @@ const USAGE = `keys.mjs — the gardener's keys (spec-gardeners-keys.md), verbs 
   status   --pot <dir>                              where the arc stands, from the pot's files alone
   custody  status --pot <dir>                       the same table as detect
   seal-staged --pot <dir> --as <slug> -- <path> ... seal THESE staged files with <slug>'s key from this garden's salt
+  seal-staged --take-ownership --pot <dir> --as <slug> -- <path> ...
+                                                    the owner's seal in place of a custodian's that still holds, committed files too: only
+                                                    <slug>'s own files, unchanged since the custodian sealed them; one refusal, nothing written.
+                                                    Read each file first: the owner's seal is <slug>'s word for it
   seal-staged --check --pot <dir>                   refuse a staged file whose seal does not verify (the commit gate)
   seal-write  --pot <dir> --as <kin> [--role owner|custodian] [--created] -- <path>
                                                     ONE file, sealed as ONE kin with this garden's own salt, read from the OS keystore
@@ -267,7 +274,8 @@ const USAGE = `keys.mjs — the gardener's keys (spec-gardeners-keys.md), verbs 
                                                     above core's minimum (rt-minimum.json) and the published keys vouch for its
                                                     owner's seal on the manifest; then wire the pot
                                                     (--upgrade: move to a newer rt, or replace an intact rt this pot installed that
-                                                    core no longer takes; the old one is kept beside it)
+                                                    core no longer takes; the old one is kept beside it. With --into a new
+                                                    folder: point the pot there and leave the old one where it is)
   fill-bodies --pot <dir> --choices <choices.json> [--check]
                                                     planting 7c: the registry, garden.json and the gardener's choices written into
                                                     the bodies (tokens, versions, the registry's display fields, .pending on his yes);
@@ -2246,7 +2254,9 @@ async function cmdSealStaged(ctx) {
     );
   }
   const reg = readJson(P.registry(pot));
+  const take = !!f['take-ownership'];
   if (f.check) {
+    if (take) throw usage('seal-staged --check seals nothing, so it takes no --take-ownership');
     if (f.as || f['--']?.length)
       throw usage('seal-staged --check --pot <dir> takes no --as and no paths: it checks the whole commit');
     const staged = stagedIn(pot);
@@ -2356,16 +2366,22 @@ async function cmdSealStaged(ctx) {
     );
   }
   const inIndex = new Set(stagedIn(pot));
+  const warnPolicy = { ...readSealPolicy(), 'custody-fallback': 'warn' }; // did WE write a seal that holds? (acceptance is the gate's)
   const real = fs.realpathSync(pot);
   const targets = [],
     problems = [];
+  const from = new Map(); // --take-ownership: the custodian of each file, and the hash their seal and the new one cover
   // what is staged, taken as each path is first looked at: before the gate is asked anything, which is where time passes
   const snapshot = new Map();
   for (const raw of want) {
     const abs = path.resolve(path.isAbsolute(raw) ? raw : path.join(process.cwd(), raw));
     const cand = fs.existsSync(abs) ? abs : path.resolve(pot, raw);
     let rel;
-    try {
+    if (take) {
+      // the path as it was named, never where a link leads: takeOwnership refuses a link on the way
+      const lex = (at) => path.relative(at, cand).split(path.sep).join('/');
+      rel = lex(pot).startsWith('..') ? lex(real) : lex(pot);
+    } else try {
       rel = path.relative(real, fs.realpathSync(cand)).split(path.sep).join('/');
     } catch {
       problems.push(`${raw}: not found`);
@@ -2393,11 +2409,19 @@ async function cmdSealStaged(ctx) {
       problems.push(`${rel}: ${slug}'s kept key seals only home/${slug}/ and their accepted passport (${PV.INCOMING_DIR}/${slug}/passport.json) here`);
       continue;
     }
-    if (!inIndex.has(rel)) {
+    if (take) {
+      const t = takeOwnership(pot, rel, slug, warnPolicy);
+      if (t.why) {
+        problems.push(`${rel}: ${t.why}`);
+        continue;
+      }
+      from.set(rel, t);
+      if (t.bytes) snapshot.set(rel, t.bytes);
+    } else if (!inIndex.has(rel)) {
       problems.push(`${rel}: not staged; stage it first, only what you commit is sealed`);
       continue;
     }
-    snapshot.set(rel, stagedBlob(pot, rel));
+    if (!snapshot.has(rel)) snapshot.set(rel, stagedBlob(pot, rel));
     if (!fullyStaged(pot, rel)) {
       problems.push(`${rel}: the working tree differs from what is staged; stage it whole`);
       continue;
@@ -2420,6 +2444,14 @@ async function cmdSealStaged(ctx) {
     for (const p of problems) console.log(`  REFUSED ${p}`);
     throw refuse(`${problems.length} path(s) refused; nothing sealed`);
   }
+  if (take) {
+    // before any key is asked for: what they take, from whom, and over which bytes
+    for (const rel of targets) {
+      const t = from.get(rel);
+      console.log(t.mine ? `  yours   ${rel}` : `  take    ${rel}  (held by ${t.from} as custodian; blake2b512 ${t.hash.slice(0, 16)})`);
+    }
+    console.log(`  Read each file first: your owner's seal is ${slug}'s own word for what it says.`);
+  }
   const sealer = keptKey
     ? await keptSealer(ctx, f['home-pot'], slug, entry)
     : ctx.closed(g.garden)
@@ -2436,24 +2468,29 @@ async function cmdSealStaged(ctx) {
   }
   const created = new Set(stagedIn(pot, 'A'));
   const sealedNow = [];
-  const held = sealer ? snapshot : new Map();
+  const done = new Set();
+  const held = sealer || take ? snapshot : new Map();
   try {
-  const warnPolicy = { ...readSealPolicy(), 'custody-fallback': 'warn' }; // did WE write a seal that holds? (acceptance is the gate's)
   for (const rel of targets) {
     const abs = path.join(pot, rel);
-    if (potVerdict(pot, abs, warnPolicy).ok) {
-      if (sealer) stillStaged(pot, rel, held.get(rel)); // kept
+    // asked again here: the passphrase or the gate's prompt took time since the first look
+    const taken = take ? takeOwnership(pot, rel, slug, warnPolicy) : null;
+    if (taken?.bytes && !taken.bytes.equals(held.get(rel))) throw halt(`${rel}: changed while you were asked; stopping, this file is not sealed`);
+    if (taken?.why) throw halt(`${rel}: ${taken.why}; changed while you were asked; stopping, this file is not sealed`);
+    if (taken ? taken.mine : potVerdict(pot, abs, warnPolicy).ok) {
+      if (sealer || take) stillStaged(pot, rel, held.get(rel)); // kept
       // a kept seal goes into the commit with its file, as a new one does (F-17): staging only the seals this run made left
       // every kept one untracked, and the commit would have carried the file without the seal it relies on
       const kept = findSidecar(abs).path;
       const addKept = kept ? gitIn(pot, ['add', '--', path.relative(pot, kept)]) : { status: 0 };
       if (addKept.status !== 0) throw halt(`git add failed for ${rel}'s seal: ${addKept.stderr.trim()}`);
       console.log(`  kept    ${rel}  (its seal already holds; staged with it)`);
+      done.add(rel);
       continue;
     }
     let text = '';
     const bytes = held.get(rel) ?? null;
-    if (sealer) stillStaged(pot, rel, bytes);
+    if (sealer || take) stillStaged(pot, rel, bytes);
     try {
       text = (bytes ?? fs.readFileSync(abs)).toString('utf8');
     } catch {
@@ -2463,14 +2500,19 @@ async function cmdSealStaged(ctx) {
     const idOwner = /^agents\/([^/]+)\/identity\//.exec(rel);
     // an arrival's accepted passport is their own record, whatever it credits: the gate reads it only as sealed by them as owner (arrival rehearsal F3)
     const ownPassport = keptKey && rel === `${PV.INCOMING_DIR}/${slug}/passport.json`;
-    const role = ownPassport ? 'owner' : idOwner && idOwner[1] !== slug ? 'custodian' : sealRole(text, rel, slug, created.has(rel));
+    const placed = heldFor(text, rel, slug, reg, pot);
+    const role = ownPassport || taken ? 'owner' : (idOwner && idOwner[1] !== slug) || placed ? 'custodian' : sealRole(text, rel, slug, created.has(rel));
     // a seal has no default role (2026-09-24): say WHY this one, next to it (Mori-shin's note on a pot body's SKILL.md, 2026-10-11)
     const [who] = creditInfo(text, abs);
     const why =
-      ownPassport
+      taken
+        ? `it is ${slug}'s own; ${taken.from} held it as custodian until now`
+        : ownPassport
         ? `${slug}'s accepted passport is their own record`
         : idOwner && idOwner[1] !== slug
           ? `a file under ${idOwner[1]}'s identity/ is ${idOwner[1]}'s; ${slug} holds it`
+        : placed
+          ? `it credits no one and lies in ${placed}'s folder; ${slug} holds it`
         : path.basename(rel) === 'SKILL.md' && !who.size && role === 'custodian'
           ? 'this SKILL.md credits what its identity document credits; none found at references/identity.md or memory/identity.md'
           : who.size
@@ -2478,23 +2520,31 @@ async function cmdSealStaged(ctx) {
             : created.has(rel) && role === 'owner'
               ? 'it credits no one and this change created it'
               : 'it credits no one';
+    const prior = taken ? fs.readFileSync(findSidecar(abs).path) : null;
     const side = sealer
       ? sealer(abs, { custody: g['custody-tier'], role, bytes, hold: () => stillStaged(pot, rel, bytes) })
-      : sealWith(hex, salt, slug, abs, { custody: g['custody-tier'], role });
+      : sealWith(hex, salt, slug, abs, { custody: g['custody-tier'], role, bytes: taken ? bytes : null });
     const after = potVerdict(pot, abs, warnPolicy);
-    if (!after.ok) throw halt(`${rel}: sealed, but the seal does not verify (${after.v.status}); stopping`);
-    const add = gitIn(pot, ['add', '--', ...(sealer ? [] : [rel]), path.relative(pot, side)]);
+    if (!after.ok) {
+      if (taken) fs.writeFileSync(side, prior); // the file changed as it was sealed: the custodian's seal stands again
+      throw halt(`${rel}: sealed, but the seal does not verify (${after.v.status})${taken ? `; ${taken.from}'s seal is put back` : ''}; stopping`);
+    }
+    const add = gitIn(pot, ['add', '--', ...(sealer || take ? [] : [rel]), path.relative(pot, side)]);
     if (add.status !== 0) throw halt(`git add failed for ${rel}: ${add.stderr.trim()}`);
     sealedNow.push(rel);
+    done.add(rel);
     console.log(
       `  sealed  ${rel}  ${role}: ${slug}  (${why})${g['custody-tier'] ? `  (custody ${g['custody-tier']})` : ''}`,
     );
   }
   } catch (e) {
     if (sealedNow.length) console.log(`  sealed and staged before the stop: ${sealedNow.join(', ')}`);
+    if (take) console.log(`  not finished: ${targets.filter((rel) => !done.has(rel)).join(', ')}; the same command again does the rest`);
     throw e;
   }
   console.log(`seal-staged: ${sealedNow.length} sealed · ${targets.length - sealedNow.length} kept`);
+  if (take && sealedNow.length)
+    console.log('  An installed package stays under the seal it was built with until it is built again.');
 }
 
 // ── seal-write: ONE file, sealed as ONE kin with this garden's own salt, unattended (the garden's MCP, after a kin's write) ──
@@ -2599,7 +2649,7 @@ async function cmdSealWrite(ctx) {
   const bytes = fs.readFileSync(abs);
   const text = bytes.toString('utf8');
   const idOwner = /^agents\/([^/]+)\/identity\//.exec(rel);
-  const computed = idOwner && idOwner[1] !== slug ? 'custodian' : sealRole(text, rel, slug, !!f.created);
+  const computed = (idOwner && idOwner[1] !== slug) || heldFor(text, rel, slug, reg, pot) ? 'custodian' : sealRole(text, rel, slug, !!f.created);
   if (f.role === 'owner' && computed !== 'owner')
     throw refuse(
       `${rel}: asked to seal owner, and the file's credit gives ${slug} custodian (the role is core's rule, never the caller's word); nothing written`,

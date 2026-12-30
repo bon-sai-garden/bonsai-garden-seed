@@ -4,8 +4,8 @@ title: About Bonsai (盆才守神)
 type: constitution
 tended-by: bonsai
 created: 2026-09-01
-updated: 2026-12-29
-version: 3.3.11-rc
+updated: 2026-12-30
+version: 3.3.12-rc
 status: active
 tags: [bonsai, guardian, garden-reproducer, constitution, origin]
 related:

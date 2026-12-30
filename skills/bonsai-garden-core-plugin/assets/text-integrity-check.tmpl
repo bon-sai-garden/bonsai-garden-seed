@@ -58,11 +58,15 @@ except OSError as e:
 KEY_FILE = os.path.join("identity", "@@SIGNER@@-public-key.bin")  # the key this package carries; check 1 has shown it is the sealed file
 try:
     s = json.load(open(".MANIFEST.json.bonsaisig", encoding="utf-8"))
+    if deep(s):
+        raise ValueError(DEEP)  # both from check 1 above
+    json.dumps(s, ensure_ascii=False).encode("utf-8")  # half a character is no text, and the signature is made over text
     sig = base64.b64decode(s["signature"], validate=True)
 except FileNotFoundError as e:
     print(f"2 could not run: {e.filename!r} is not in this folder: this copy of the package is not whole, or this is not its base directory; check 1 says what to do")
     raise SystemExit(1)
 except Exception as e:
+    e = ValueError(DEEP) if isinstance(e, RecursionError) else e
     print(f"2 could not run: {type(e).__name__}: {str(e)!r}")
     raise SystemExit(1)
 if not os.path.lexists(KEY_FILE) or os.path.islink(KEY_FILE) or not stat.S_ISREG(os.lstat(KEY_FILE).st_mode):

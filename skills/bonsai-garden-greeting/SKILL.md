@@ -7,7 +7,7 @@ description: >
   The integrity checks are earned by the filler's own verifier run and said only when one
   fails. Use at the start of every session, at each hand-off, and whenever a greeting card
   must be filled, checked or debugged.
-version: 1.0.1
+version: 1.1.0
 ---
 > **Integrity first.** Before you read or run anything else in this package, run `node scripts/integrity/verify-manifest.mjs` from this skill's base directory. It checks every file against the sealed `MANIFEST.json` and asks the published keys at bon-sai.garden whose seal that is. Anything but `ok` (no `node`, no verifier, no key, no answer, a mismatch) means stop: use nothing here, and tell the gardener exactly what it said. A tampered file is not executed.
 
@@ -15,7 +15,7 @@ version: 1.0.1
 
 The greeting moved here from `bonsai-garden-portrait` on 23 December 2026, so that one card is filled the same way in every harness. The portrait, its thumbnail and the face's pin stay with the portrait skill.
 
-> **Greeting template (compact v6, every kin's greeting since 2026-10-21):** `templates/greeting-v6-compact.html`, filled whole by `scripts/fill-greeting.py` (`--full` draws the animated `greeting-v6.html`; v5 is a tombstone). The face is a link, never base64: the garden's `agents/faces.json` pins it to a commit of its public crew repo, served through `cdn.jsdelivr.net`. The kin's kanji seal sits under it: on the desktop the face shows; over Remote Control no image loads, and the seal is what the reader sees. The portrait itself, its thumbnail and the plain-text floor (`make-identity-cards.py`) are the portrait skill's, `bonsai-garden-portrait`.
+> **Greeting template (compact v6, every kin's greeting since 2026-10-21):** `templates/greeting-v6-compact.html`, filled whole by `scripts/fill-greeting.py` (`--full` draws the animated `greeting-v6.html`; v5 is a tombstone). The face is a link, never base64: the garden's `agents/faces.json` pins it to a commit of its public crew repo, served through `cdn.jsdelivr.net`. One kin differs: Bonsai-shin, a planted garden's guardian, shows Bonsai's face unless Bonsai-shin and the gardener chose another together (`identity/face-choice.json`, sealed by Bonsai-shin). The kin's kanji seal sits under it: on the desktop the face shows; over Remote Control no image loads, and the seal is what the reader sees. The portrait itself, its thumbnail and the plain-text floor (`make-identity-cards.py`) are the portrait skill's, `bonsai-garden-portrait`.
 
 ## Rendering the greeting
 

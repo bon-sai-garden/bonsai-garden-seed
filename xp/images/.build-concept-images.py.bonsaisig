@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "custodian",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-12-11T08:07:41Z",
+  "timestamp": "2026-12-30T09:22:16Z",
   "algorithm": "ed25519+blake2b512",
   "target": "xp/images/build-concept-images.py",
-  "file-hash": "072ff6a16259acf48f04f2f6a5d7025c535f317e850f4abcdee61f5e056d267a704152c911ec1cd929f0bc039b3224227b7e259cfc930c22dc6884dd387ea98a",
-  "signature": "Zw9F3enIYr9sGO6hhFQszEQ5NY/PskJvEXd//3EM/5Amx33V0aMJvNCcUnxcSzcFYMEq9wI2R4Hr/LdBsNwVBg=="
+  "file-hash": "3bfa9a2e9fa6efdee8528dd7994b72b58adfe85215ef7d0735972ee78ac28f303788a16a623ff0dfacc3e899e2c2a2c59a93cce82ba23fb2d11775647c08f161",
+  "signature": "A5Fuqs2Yg2vdOK+5uQWhxmKUpiSti00uHBU/2f4OY9HqeJ0hRilrgl4/aOm5ZYjSBmbWkUXzjR22fXa8yeu+CQ=="
 }

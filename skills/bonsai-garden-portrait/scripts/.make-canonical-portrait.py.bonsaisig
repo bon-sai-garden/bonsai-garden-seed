@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "custodian",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-10-24T23:27:44Z",
+  "timestamp": "2026-12-30T09:18:42Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-portrait/scripts/make-canonical-portrait.py",
-  "file-hash": "aa64714d63b2c48b4a1c9ca652a0f16c879f3a104b7f194dcabaab8e1e882f1eec55a2335f9b8212fe9a70fceec32972fbef8e6a1a5e83f7d966ed12bcbbb9ff",
-  "signature": "8QqUndSyy2m3Vj4+OkBs+3+ppMQZHaj6EhxUfTH0cV5gozGaOQ8Top5yeqhGLAzOUP3feqVcqWfAurJh2c+lCg=="
+  "file-hash": "ef91163da602f2f028c54cc9fec8864706d340234129c182f96f249166c26a0ef151cab469a2b59ccf0064f505c017129b6e8a38d7e8cf162b31133fecaeaf6f",
+  "signature": "R8G6bm3rOnQUXM9N9S6rzcWfPGJzwo0v/8cvAJMPqfSh/hjhMK/umCoSKZwdP+mMsz+2iEF/uEde3g7CzBpwBQ=="
 }

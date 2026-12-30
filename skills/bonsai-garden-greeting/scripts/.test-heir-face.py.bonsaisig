@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MB362Z00KWGK2SNGYTGRKM60",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-30T10:45:04Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-greeting/scripts/test-heir-face.py",
+  "file-hash": "1d86e48154629581c41f73bf21c13adf4d883e00ae1a05b7a5c9018679ac8ca7541517dfb116e350bb094929457d7a1efd0fccf2367777215572b063b72b5ffd",
+  "signature": "xYUsG605AXWNVymnhshQWK+LULaiApVrBRrnhEhYEgdtWQwpLXmaq2yTCsGZVdA52XUqZBnPXdg6WZquj9JeAA=="
+}

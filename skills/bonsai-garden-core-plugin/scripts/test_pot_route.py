@@ -131,13 +131,13 @@ def main() -> int:
         return 1
     if not T.TEST_MODE:
         print("SKIP  test_pot_route.py: the gate's test mode is not set (BONSAI_GATE_TEST_MASTER_SALT, BONSAI_GATE_BIN); nothing was checked")
-        return 0
+        return T.NOT_RUN
     with tempfile.TemporaryDirectory(prefix="bonsai-pot-route-test-") as t:
         tmp = Path(t)
         why = T.custody_ready(tmp)
         if why:
             print(f"SKIP  test_pot_route.py: {why}; nothing was checked (skipped, not passed)")
-            return 0
+            return T.NOT_RUN
         if not P.is_release(T.CORE):
             own = tmp / "leave-out-own.txt"
             own.write_text(Path(os.path.relpath(HERE / "test_package.py", T.CORE)).as_posix() + "\n", encoding="utf-8")

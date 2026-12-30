@@ -27,6 +27,20 @@ const LIB = path.join(HERE, 'lib', 'published-package.mjs');
 const SRC = fs.readFileSync(LIB, 'utf8');
 
 const MUTANTS = [
+  ['a paper of any depth is read', 'if (tooDeep(value))', 'if (false)'],
+  ["the parser's words are repeated raw", '${quoted(e.message)}', '${e.message}'],
+  ['a quote keeps what JSON leaves raw', ".replace(/[^\\x20-\\x7e]/g,", ".replace(/(?!)/g,"],
+  ["another passport's slug is repeated raw", '${quoted(ledger.slug)}', '${ledger.slug}'],
+  ["the record's child is repeated raw", '${quoted(rec.child)}', '${rec.child}'],
+  ["the record's fingerprint is repeated raw", '${quoted(rec.fingerprint)}', '${rec.fingerprint}'],
+  ["the seal's fingerprint is repeated raw", "under the fingerprint ${quoted(v.meta?.fingerprint ?? 'none')}", "under the fingerprint ${v.meta?.fingerprint ?? 'none'}"],
+  ["the row's parents are repeated raw", 'rowSays.map(quoted)', 'rowSays'],
+  ["an attestation seal's signer is repeated raw", 'signer ${quoted(v.meta.signer)}${v', 'signer ${v.meta.signer}${v'],
+  ["an attestation seal's role is repeated raw", '${quoted(v.meta.role)}', '${v.meta.role}'],
+  ["a passport seal's signer is repeated raw", 'signer ${quoted(v.meta.signer)} $', 'signer ${v.meta.signer} $'],
+  ["a passport seal's fingerprint is repeated raw", "} ${quoted(v.meta.fingerprint ?? 'none')}", "} ${v.meta.fingerprint ?? 'none'}"],
+  ["a passport seal's reason is repeated raw", "?? 'none')}` : ''}${v?.reason ? `: ${quoted(v.reason)}`", "?? 'none')}` : ''}${v?.reason ? `: ${v.reason}`"],
+  ["an attestation seal's reason is repeated raw", "as ${quoted(v.meta.role)}` : ''}` : ''}${v?.reason ? `: ${quoted(v.reason)}`", "as ${quoted(v.meta.role)}` : ''}` : ''}${v?.reason ? `: ${v.reason}`"],
   ['carried-from is not required', "entry['carried-from']?.fingerprint !== fp", 'false'],
   ['the body may sit anywhere', 'entry.path !== `agents/${entry.slug}`', 'false'],
   ['a shared body counts as own', "entry.shintai !== 'own'", 'false'],

@@ -37,6 +37,9 @@ RESULTS: list[tuple[str, bool, str]] = []
 GID = "01MA6WWTJGDNQ98GMYJMMNWDCS"  # a fixture garden id: any string the two files agree on
 
 
+NOT_RUN = 77  # nothing was checked: neither a pass nor a failure (test_not_run.py)
+
+
 def expect(name: str, ok: bool, why: str = "") -> None:
     RESULTS.append((name, ok, why))
     print(f"{'PASS' if ok else 'FAIL'}  {name}" + ("" if ok else f"\n      {why[:400]}"))
@@ -106,7 +109,7 @@ def o3_rows(mod, label: str = "") -> dict[str, bool]:
 def main() -> int:
     if shutil.which("node") is None:
         print("SKIP  test_origin_guard.py: no node; nothing was checked")
-        return 0
+        return NOT_RUN
     src = PKG.read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory(prefix="bonsai-origin-guard-") as t:
         tmp = Path(t)

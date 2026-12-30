@@ -32,7 +32,7 @@ import { newUlid } from '../../bonsai-garden-sign/lib/ulid-rule.mjs';
 import * as I from './passport-issue.mjs';
 import * as E from './passport-enter.mjs';
 import { checkEntry, consentShape } from './passport-host.mjs';
-import { fingerprintOf } from './attestation.mjs';
+import { TOO_DEEP, fingerprintOf, tooDeep } from './attestation.mjs';
 import { PUBLISHED_VERIFY_URL } from '../../bonsai-garden-sign/lib/published-keys.mjs';
 import { FORMATS, exitHash, readPassport, statementBytes, vouchHash } from './passport.mjs';
 import { verifyRegisteredPackage } from './published-package.mjs';
@@ -825,6 +825,7 @@ export function keptRow(reg, slug, kin, pkgDir, { pot = null, verify = verifyReg
     }
     const f = path.join(pkgDir, 'identity', 'registry-entry.json');
     const r = readJson(f);
+    if (tooDeep(r)) no(`${f}: ${TOO_DEEP}; nothing written`);
     const rows = Array.isArray(r?.agents) ? r.agents.filter((a) => a?.slug === kin.slug || a?.slug === slug) : [];
     if (r && rows.length !== 1) no(`${f} does not hold one row for ${slug}; nothing written`);
     entry = rows[0] ?? null;

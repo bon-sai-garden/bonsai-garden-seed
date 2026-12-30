@@ -4,7 +4,7 @@
 // type: script
 // tended-by: baisai
 // created: 2026-10-10
-// updated: 2026-10-22
+// updated: 2026-12-30
 // ---
 //
 // test-install-runtime.mjs — rt's spec, §5 and §6. A fixture rt is made in
@@ -566,6 +566,167 @@ t('an-upgrade-never-replaces-what-is-not-an-intact-rt-this-pot-installed', async
       fs.existsSync(path.join(g2.dest, 'something')) &&
       replacedOf(g2).length === 0,
     `edited ${up.code} (kept ${handEdit}), stranger ${stranger.code}`,
+  ];
+});
+
+// ── into a new folder (2026-12-30): the pot is pointed at the newer rt, and the old one stays where it is ─────────────────
+/** Every file, link and mode under `d`, as one string: two readings that are equal mean nothing there changed. */
+const reading = (d) => {
+  const out = [];
+  const go = (p) => {
+    const st = fs.lstatSync(p);
+    const rel = path.relative(d, p);
+    if (st.isSymbolicLink()) out.push(`${rel} -> ${fs.readlinkSync(p)}`);
+    else if (st.isDirectory()) {
+      out.push(`${rel}/`);
+      for (const n of fs.readdirSync(p).sort()) go(path.join(p, n));
+    } else out.push(`${rel} ${(st.mode & 0o777).toString(8)} ${M.sha256(fs.readFileSync(p))}`);
+  };
+  go(d);
+  return out.join('\n');
+};
+const at = (g, name = 'bonsai-garden-rt-0.1.1') => path.join(g.parent, name);
+const into = (g, from, dest = at(g), extra = ['--upgrade']) => install(g.pot, from, ['--into', dest, ...extra]);
+
+t('an-upgrade-into-a-new-folder-points-the-pot-there-and-leaves-the-old-rt-as-it-was', async () => {
+  setMin();
+  const g = fresh();
+  install(g.pot, RT_GIT);
+  const second = path.join(g.parent, 'second-pot'); // another pot on the same rt
+  fs.mkdirSync(second);
+  W.sh('git', ['init', '-q', second]);
+  const joined = install(second, RT_GIT);
+  const [oldRt, other] = [reading(g.dest), reading(second)];
+  const d = await newer();
+  const up = into(g, d);
+  const again = into(g, d);
+  const back = into(g, RT_GIT, at(g, 'elsewhere'));
+  const now = { pot: g.pot, dest: at(g) };
+  return [
+    joined.code === 0 &&
+      up.code === 0 &&
+      installed(now, shaOf(d)) &&
+      cfg(g.pot, 'bonsai.rt') === at(g) &&
+      again.code === 0 &&
+      back.code === 2 &&
+      /newer/.test(said(back)) &&
+      !fs.existsSync(at(g, 'elsewhere')) &&
+      reading(g.dest) === oldRt &&
+      reading(second) === other &&
+      replacedOf(g).length === 0 &&
+      fs.readdirSync(g.parent).filter((x) => x.includes('.incoming-')).length === 0,
+    `upgrade ${up.code} (${last(up)}), again ${again.code}, older ${back.code}, old rt unchanged ${reading(g.dest) === oldRt}, second pot unchanged ${reading(second) === other}`,
+  ];
+});
+
+t('with-no-into-an-rt-outside-the-default-folder-is-refused-as-before', async () => {
+  setMin();
+  const g = fresh();
+  const first = install(g.pot, RT_GIT, ['--into', at(g, 'my-rt')]);
+  const d = await newer();
+  const before = reading(g.parent);
+  const r = install(g.pot, d, ['--upgrade']);
+  const unchanged = reading(g.parent) === before;
+  const named = into(g, d); // the same upgrade, with the new folder named
+  return [
+    first.code === 0 &&
+      r.code === 2 &&
+      /core\.hooksPath already points at .*does not take over another commit gate; nothing fetched/.test(said(r)) &&
+      unchanged &&
+      named.code === 0,
+    `exit ${r.code}, unchanged ${unchanged}: ${last(r)}; with --into ${named.code}`,
+  ];
+});
+
+t('a-new-folder-is-refused-unless-the-old-rt-is-the-intact-one-this-pot-installed', async () => {
+  setMin();
+  const d = await newer();
+  const plants = {
+    'no --upgrade': [() => {}, []],
+    'the old rt edited by hand': [(g) => fs.appendFileSync(path.join(g.dest, 'tools/rt/doctor.mjs'), '// hand edit\n')],
+    'a file added to the old rt': [(g) => fs.writeFileSync(path.join(g.dest, 'tools/extra.mjs'), '//\n')],
+    'a commit gate of its own': [
+      (g) => {
+        fs.mkdirSync(path.join(g.parent, 'own-hooks'));
+        W.sh('git', ['-C', g.pot, 'config', 'core.hooksPath', path.join(g.parent, 'own-hooks')]);
+      },
+    ],
+    'no record of an install': [(g) => fs.rmSync(path.join(g.pot, 'runtime.json'))],
+    'no rt named': [(g) => W.sh('git', ['-C', g.pot, 'config', '--unset', 'bonsai.rt'])],
+  };
+  const out = [];
+  for (const [what, [plant, extra]] of Object.entries(plants)) {
+    const g = fresh();
+    install(g.pot, RT_GIT);
+    plant(g);
+    const before = reading(g.parent);
+    const r = into(g, d, at(g), extra);
+    out.push([
+      what,
+      r.code === 2 && /does not take over another commit gate/.test(said(r)) && reading(g.parent) === before,
+      last(r),
+    ]);
+  }
+  const bad = out.filter((x) => !x[1]);
+  return [bad.length === 0, bad.map((x) => `${x[0]}: ${x[2]}`).join(' | ') || `${out.length} refused, nothing written`];
+});
+
+t('what-is-in-the-new-folder-is-never-replaced-and-the-same-version-with-other-bytes-is-no-upgrade', async () => {
+  setMin();
+  const d = await newer();
+  const other = await newer((x) => fs.rmSync(path.join(x, 'nothing'), { force: true }), { version: '0.1.2' });
+  const same = await dirSource(undefined, FILES2, { version: MIN }); // the pot's own version, other bytes
+  const plants = {
+    'something that is no rt': [
+      (g) => {
+        fs.mkdirSync(at(g));
+        fs.writeFileSync(path.join(at(g), 'notes.txt'), 'mine\n');
+      },
+      other,
+    ],
+    'another rt, intact': [(g) => fs.cpSync(d, at(g), { recursive: true }), other],
+    'the same version, other bytes': [() => {}, same],
+    'an rt changed after its seal': [
+      () => {},
+      await newer((x) => fs.appendFileSync(path.join(x, 'tools/rt/doctor.mjs'), '// after the seal\n')),
+    ],
+  };
+  const out = [];
+  for (const [what, [plant, from]] of Object.entries(plants)) {
+    const g = fresh();
+    install(g.pot, RT_GIT);
+    plant(g);
+    const before = reading(g.parent);
+    const r = into(g, from);
+    out.push([what, r.code === 2 && reading(g.parent) === before, `exit ${r.code} ${last(r)}`]);
+  }
+  const bad = out.filter((x) => !x[1]);
+  return [bad.length === 0, bad.map((x) => `${x[0]}: ${x[2]}`).join(' | ') || `${out.length} refused, nothing written`];
+});
+
+t('a-copy-of-the-old-rt-in-the-new-folder-is-not-replaced-either', async () => {
+  setMin();
+  const g = fresh();
+  install(g.pot, RT_GIT);
+  fs.cpSync(g.dest, at(g), { recursive: true });
+  const d = await newer();
+  setMin({ 'min-version': '0.1.1' }); // this core takes the old rt no longer: the copy is one it would replace at the rt's own place
+  const before = reading(g.parent);
+  const r = into(g, d);
+  setMin();
+  return [r.code === 2 && reading(g.parent) === before, `exit ${r.code}: ${last(r)}`];
+});
+
+t('a-new-folder-that-already-holds-this-rt-is-used-as-it-is', async () => {
+  setMin();
+  const g = fresh();
+  install(g.pot, RT_GIT);
+  const d = await newer();
+  fs.cpSync(d, at(g), { recursive: true });
+  const r = into(g, at(g)); // from the folder itself: nothing to fetch from elsewhere
+  return [
+    r.code === 0 && installed({ pot: g.pot, dest: at(g) }, shaOf(d)) && cfg(g.pot, 'bonsai.rt') === at(g),
+    `exit ${r.code}: ${last(r)}`,
   ];
 });
 

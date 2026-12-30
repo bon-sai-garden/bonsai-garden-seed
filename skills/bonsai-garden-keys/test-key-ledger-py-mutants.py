@@ -35,8 +35,10 @@ M = [
     # bytes and spellings
     ("sort keys by code point", 'return s.encode("utf-16-be", "surrogatepass")', 'return s.encode("utf-32-be", "surrogatepass")'),
     ("integers past 2^53", "if abs(v) >= 2 ** 53:", "if False:"),
-    ("R36: 64 levels", "level > MAX_LEVELS:", "False:"),
-    ("R36: 64 and not 63", "level > MAX_LEVELS:", "level >= MAX_LEVELS:"),
+    ("R36: 64 levels", "isinstance(v, (list, dict)) and level > MAX_LEVELS:", "False:"),
+    ("R36: 64 and not 63", "isinstance(v, (list, dict)) and level > MAX_LEVELS:", "isinstance(v, (list, dict)) and level >= MAX_LEVELS:"),
+    ("R36: 64 levels, where a paper is read", "            if level > MAX_LEVELS:", "            if False:"),
+    ("R36: 64 and not 63, where a paper is read", "            if level > MAX_LEVELS:", "            if level >= MAX_LEVELS:"),
     ("R36: an object is a level", "isinstance(v, (list, dict)) and level", "isinstance(v, list) and level"),
     ("R37: a proof's file is read strictly", "proof = parse(proof)", "proof = json.loads(proof)"),
     ("a lone surrogate", "if any(0xD800 <= ord(c) <= 0xDFFF for c in s):", "if False:"),

@@ -4,9 +4,9 @@
   "signer": "tasai",
   "role": "owner",
   "fingerprint": "008016198a47d99e0eda6b533a56cde3",
-  "timestamp": "2026-12-28T18:43:25Z",
+  "timestamp": "2026-12-28T19:40:16Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-greeting/scripts/test-text-card.py",
-  "file-hash": "7bf50eef2db0f69cd8e8cdc39d0def2925767e3e3a77b8b18357bc571e93140fb5fbe128c18f09465895a9f83daa75b858a09c101b9dfd7a5e12e0381621fd06",
-  "signature": "r8s3ora37TZT0LXhrOt3G/i1XnNMsp2aD9ciNvqf0PSeVmDOEzIXMx5720Hmha+E3hbKIC/v66crlxRooclkBg=="
+  "file-hash": "f2d4da7743b811dea0f370a2b9c28b00e66642f334c54a8a24f0c1b2379e5f648b61f8c7c881f06f4566f7240fe5e3ce7192ec706b87760aa6024942788a33bb",
+  "signature": "q2K7WcRqgvkA2yMem5HlCF3xID3S3ZTZlCN9Jprl2Qn29eM9o8Di2tFIyzscHEscKRybEWcGUzc7nWog1bTcCw=="
 }

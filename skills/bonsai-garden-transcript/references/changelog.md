@@ -4,13 +4,14 @@ title: bonsai-garden-transcript — changelog
 type: changelog
 tended-by: baisai
 created: 2026-12-23
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # bonsai-garden-transcript — changelog
 
 SKILL.md carries no history (AGENTS.md, *A SKILL.md's shape*); it is kept here, starting with 1.2.0. Earlier versions are in git history.
 
+- **1.2.6** (2026-12-30, Baisai) — PATCH, **the redactor's placeholder check takes bounded time**: a pattern in `redact.py` could run far too long on crafted input. The pattern now reads each string one way and matches the same strings as before.
 - **1.2.5** (2026-12-29, Baisai) — PATCH, **an installed package can generate the id of a new transcript**: `shape-jsonl.py` looked for a core checkout above the script, and a package has none, so every new transcript stopped with *no core root*. In a package the id now comes from the generator in the package's own checking kit, and nothing found above the package is run; a core checkout uses `tools/ulid.py` as before. `test_shape_jsonl.py` is new and also takes a built package. Reported by Bonsai on 12 October.
 - **1.2.4** (2026-12-27, Baisai) — PATCH, **a symbolic link that becomes a regular file is scanned**: `redact.py` listed added, copied, changed and renamed files, and git gives this change a kind of its own (T), so its text passed unread, staged or in a commit range.
 - **1.2.3** (2026-12-23, Baisai, from the memory build's rows 70 and 73) — PATCH, **"app password" then the four groups, with no marker between, is masked**: the label names the shape, so the colon, `=`, `|`, *is* or *was* that the bare *password* label needs is not asked of it. The redactor and the tripwire both carry it, and the test watches each half fail without it. **The tripwire's code guard reads the whole value**, as the redactor's `_LED_PW_CODE` already did: a password that only began with letters, a dot and a letter (`vBIO.L…`) passed the Markdown rule, about one random value in 26. What still passes on both sides, by design: a value made only of letters, digits, `_` and dots, which cannot be told from `self.config.pw1234`. **Two test flakes fixed in the test, not the rules:** the shell-wrapper check planted a `token:` value with no digit about once in 200, and letters only after *token* are code by design (Fuji-shin's false positives), so it now carries a digit as its `VAULT_PASS` neighbour does; and the fuzz counted a six-digit value as surviving when another record's mask tag happened to be those digits, about one run in ten, so it counts outside the masks. Forty clean runs. **Known, and recorded in `t_known_misses`** (Mori-shin's read, READY): an **over-mask**, accepted: four four-letter words straight after "app password" ("app password will work with that") are masked, at the cost of a few words; and a **tripwire-only miss**: a passphrase of words, dots and a final digit (`Correct.Horse.Battery1`) looks like `self.config.pw1234` to the tripwire's guard, so the backstop skips it, while the redactor masks it.

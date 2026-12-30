@@ -5,7 +5,7 @@
 # type: script
 # tended-by: tasai
 # created: 2026-09-24
-# updated: 2026-10-31
+# updated: 2026-12-30
 # ---
 """fill-greeting.py — render templates/greeting-v6-compact.html for one kin, every value from a file or a flag.
 
@@ -13,7 +13,11 @@ The face is a link, never base64 (the gardener, 2026-10-21: "now that we are pub
 the visual intro"). The link comes from the garden's agents/faces.json, the first root that has one: a `base`
 pinned to a full commit or a release tag (never a branch: a CDN caches a branch for days, a commit cannot change
 under us) and a `file` pattern with {slug}. No faces.json anywhere: the card carries no face, and the kin's
-kanji seal stands in the circle. The seal sits under the face in every card, so a face that does not load
+kanji seal stands in the circle. One kin differs: Bonsai-shin inherits Bonsai's portrait (the gardener, 2026-12-30).
+The card links Bonsai's face from Bonsai's own pin (BONSAI_PINS), so no garden of theirs is named in any URL. A
+garden's faces.json changes that face only together with Bonsai-shin: identity/face-choice.json in their body,
+{"face": "<the URL the garden's pin gives them>"}, sealed by Bonsai-shin as owner and checked by the same verifier and
+key source as the full fingerprint. Without that opt-in the garden's pin is passed over, and the summary says so. The seal sits under the face in every card, so a face that does not load
 (the sandbox refuses the origin, a kin drawn after the pin) shows the seal, never a broken frame.
 The fragment is written whole; the kin passes it to the widget tool as it is. Its size is printed.
 
@@ -127,6 +131,15 @@ def need(path: Path, what: str, slug: str) -> Path:
 
 PACKAGE_ROW = Path("identity") / "registry-entry.json"  # an installed package: its kin's own row, written by package.py
 FACES = (Path("agents") / "faces.json", Path("identity") / "faces.json")  # a garden's pin; a package's copy of it
+# Bonsai-shin's default face (the gardener, 2026-12-30): Bonsai's, from Bonsai's own pin beside this filler. The pin sits
+# in core at agents/faces.json, in an installed core plugin in Bonsai's vessel, in a package at identity/bonsai-faces.json.
+HEIR, ELDER = "bonsai-shin", "bonsai"
+SEED = "bon-sai-garden/bonsai-garden-seed"  # the public repo Bonsai's face is served from
+BONSAI_PINS = (
+    HERE.parents[2] / "agents" / "faces.json",  # core
+    HERE.parents[1] / ELDER / "identity" / "faces.json",  # the installed core plugin: skills/bonsai/
+) + ((HERE.parents[3] / "identity" / "bonsai-faces.json",) if len(HERE.parents) > 3 else ())  # a package of Bonsai-shin's
+FACE_CHOICE = Path("identity") / "face-choice.json"  # Bonsai-shin's opt-in, in their body, sealed by them alone
 # A face is served by a CDN the widget sandbox lets through, pinned: @ a full commit or a release tag, never a branch.
 FACE_BASE = re.compile(r"https://(cdn\.jsdelivr\.net|unpkg\.com)/[\w./-]+@([0-9a-f]{40}|v?\d+\.\d+\.\d+[\w.+-]*)/[\w./-]*")
 
@@ -332,6 +345,14 @@ def deeper_than(value, levels: int) -> bool:
     return False
 
 
+def printable(name) -> str:
+    """A name a file gives itself, for a line of the card: only one in the form of a slug is printed. Anything else could stop the
+    print or read as a part of the page."""
+    if name is None or name == "":
+        return ""
+    return name if isinstance(name, str) and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) else "a name that is no slug"
+
+
 def body_problem(f: Path, slug: str) -> str:
     """'' when f is the body file of `slug`, else why not. A body file is one of three: the vessel's SKILL.md, a
     bunshin's agent.md inside the parent's vessel (both with frontmatter `name: <slug>`), or an installed package's
@@ -353,12 +374,12 @@ def body_problem(f: Path, slug: str) -> str:
             return too_deep
         except (ValueError, AttributeError):
             got = None
-        return "" if got == slug else f"the sealed file is a MANIFEST.json for {got or 'no slug'}, not {slug}"
+        return "" if got == slug else f"the sealed file is a MANIFEST.json for {printable(got) or 'no slug'}, not {slug}"
     if f.name in ("SKILL.md", "agent.md"):
         head = re.match(r"---\r?\n(.*?)\r?\n---", text, re.S)
         nm = re.search(r"^name:\s*[\"']?([^\"'\r\n]+?)[\"']?\s*$", head.group(1), re.M) if head else None
         got = nm.group(1) if nm else None
-        return "" if got == slug else f"the sealed file is the {f.name} of {got or 'no name'}, not {slug}"
+        return "" if got == slug else f"the sealed file is the {f.name} of {printable(got) or 'no name'}, not {slug}"
     return f"the sealed file is {f.name}, not the body of {slug} (a SKILL.md, a bunshin's agent.md, or a MANIFEST.json)"
 
 
@@ -382,6 +403,12 @@ def check_full_fingerprint(
     could supply the fields read below. A file that is no body has failed (body_problem). A check that could not start
     (no verifier beside this filler, no node, no such file) is missing, with why; a verifier that does not answer in
     time has failed."""
+    return _verify(sealed_file, slug, fingerprint, run, guardian, no_guardian, keys, pot, expect_fp, pins, bundle, body_problem)
+
+
+def _verify(sealed_file, slug, fingerprint, run, guardian, no_guardian, keys, pot, expect_fp, pins, bundle, problem=None) -> tuple:
+    """The verifier's run and judgment, for a body (check_full_fingerprint, `problem` body_problem) and for Bonsai-shin's
+    face choice (opted_in), which is no body."""
     if any(ord(c) < 0x20 or ord(c) == 0x7F for c in str(sealed_file)):
         return "fail", "the sealed file's path holds a control character; refused before the verifier runs"
     cli = next((p for p in SIGN_CLI if p.is_file()), None)
@@ -393,7 +420,7 @@ def check_full_fingerprint(
     f = Path(sealed_file).expanduser()
     if not f.is_file():
         return "missing", f"no sealed file at {f}"
-    not_body = body_problem(f, slug)
+    not_body = problem(f, slug) if problem else ""
     if not_body:
         return "fail", not_body
     try:
@@ -479,24 +506,65 @@ def loud_items(states: dict, said: dict, mcp: str = "", mcp_state: str = "ok", s
     return items
 
 
-def find_face(gardens: list, slug: str):
-    """(the face's URL or "", the file it came from or a note) — from the first root holding a faces file."""
-    for g in gardens:
-        for rel in FACES:
-            fp = g / rel
-            if not fp.is_file():
-                continue
-            try:
-                faces = json.loads(fp.read_text(encoding="utf-8"))
-                base, pattern = faces["base"], faces["file"]
-            except (ValueError, KeyError, TypeError) as e:
-                raise Refused(f"{fp} is unreadable: {e}") from e
-            if not (isinstance(base, str) and FACE_BASE.fullmatch(base) and base.endswith("/")):
-                raise Refused(f"face base in {fp} is not a pinned CDN path ending in '/' (a full commit or a tag): {base!r}")
-            if not (isinstance(pattern, str) and "{slug}" in pattern and re.fullmatch(r"[\w{}.-]+", pattern)):
-                raise Refused(f"face file pattern in {fp} must name {{slug}}: {pattern!r}")
-            return base + pattern.replace("{slug}", slug), str(fp)
-    return "", "no faces.json in " + ", ".join(str(g) for g in gardens) + "; the seal stands in"
+def opted_in(body: Path, url: str, fingerprint: str, run=subprocess.run, keys: str = "published", pot: str = "", expect_fp=None, pins: str = "", bundle: str = "") -> tuple:
+    """(whether Bonsai-shin chose `url` with the gardener, and why not): their body's identity/face-choice.json names exactly that URL,
+    and the verifier says the seal is theirs, as owner, under the registry's full fingerprint. A custodian's seal, the
+    gardener's own, an unsealed file or a check that could not run is no opt-in. A choice that names the face and then
+    fails its check says what the check said, never that no choice names the face."""
+    choice = body / FACE_CHOICE
+    unnamed = f"no {FACE_CHOICE} of {HEIR}'s names that face"
+    try:
+        if json.loads(choice.read_text(encoding="utf-8"))["face"] != url:
+            return False, unnamed
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return False, unnamed
+    state, said = _verify(str(choice), HEIR, fingerprint, run, None, "", keys, pot, expect_fp, pins, bundle)
+    if state in ("pass", GARDEN_OK):
+        return True, ""
+    how = "failed" if state == "fail" else "could not run"
+    return False, f"{FACE_CHOICE} of {HEIR}'s names that face, but the check of that choice {how}: {said}"
+
+
+def _read_pin(fp: Path, slug: str) -> str:
+    """The face URL a faces.json gives `slug`; Refused when the file is unreadable or not pinned."""
+    try:
+        faces = json.loads(fp.read_text(encoding="utf-8"))
+        base, pattern = faces["base"], faces["file"]
+    except (ValueError, KeyError, TypeError) as e:
+        raise Refused(f"{fp} is unreadable: {e}") from e
+    if not (isinstance(base, str) and FACE_BASE.fullmatch(base) and base.endswith("/")):
+        raise Refused(f"face base in {fp} is not a pinned CDN path ending in '/' (a full commit or a tag): {base!r}")
+    if not (isinstance(pattern, str) and "{slug}" in pattern and re.fullmatch(r"[\w{}.-]+", pattern)):
+        raise Refused(f"face file pattern in {fp} must name {{slug}}: {pattern!r}")
+    return base + pattern.replace("{slug}", slug)
+
+
+def _of_seed(url: str) -> bool:
+    """Whether a face's address is the published seed's: it starts there, and no `..` leads out again."""
+    return url.startswith(f"https://cdn.jsdelivr.net/gh/{SEED}@") and "/../" not in url
+
+
+def find_face(gardens: list, slug: str, opted=None):
+    """(the face's URL or "", the file it came from or a note) — from the first root holding a faces file. For
+    Bonsai-shin that file counts only when `opted(url)`, (chosen, why not), says they chose the same face; else Bonsai's face, from BONSAI_PINS,
+    or the seal where no pin of Bonsai's is at hand."""
+    found = next((g / rel for g in gardens for rel in FACES if (g / rel).is_file()), None)
+    none = "no faces.json in " + ", ".join(str(g) for g in gardens) + "; the seal stands in"
+    if slug != HEIR:
+        return (_read_pin(found, slug), str(found)) if found else ("", none)
+    passed_over = ""
+    if found:
+        url = _read_pin(found, slug)
+        chose, why = opted(url) if opted else (False, f"no {FACE_CHOICE} of {HEIR}'s names that face")
+        if chose:
+            return url, f"{found}, chosen with {HEIR} ({FACE_CHOICE})"
+        passed_over = f"; {found} passed over, {why}"
+    # only a pin of the published seed is Bonsai's: a filler copied into <garden>/skills/ finds that garden's own
+    # agents/faces.json where core keeps Bonsai's, and reading that pin would put the garden's name in the URL unasked
+    pin = next((p for p in BONSAI_PINS if p.is_file() and _of_seed(_read_pin(p, ELDER))), None)
+    if pin is None:
+        return "", f"no pin of Bonsai's beside this filler{passed_over}; the seal stands in"
+    return _read_pin(pin, ELDER), f"{pin}, Bonsai's face{passed_over}"
 
 
 def find_body(gardens: list, slug: str):
@@ -731,7 +799,11 @@ def main():
         raise Refused(f"accent-rgba {reg['accent-rgba']!r} for {a.slug} is not an rgb(a) colour")
     # The seal: the kanji in columns of two, read right to left, as a hanko is.
     seal = "<br>".join(esc("".join(chars[i : i + 2])) for i in range(0, len(chars), 2))
-    face_url, face_from = find_face([Path(x).expanduser() for x in a.garden], a.slug)
+    face_url, face_from = find_face(
+        [Path(x).expanduser() for x in a.garden],
+        a.slug,
+        opted=lambda url: opted_in(body, url, fp, keys=a.keys, pot=a.pot, expect_fp=a.expect_fp, pins=a.pins, bundle=a.bundle),
+    )
     try:
         said = parse_said(a.said)
     except ValueError as e:
@@ -817,6 +889,8 @@ def main():
             else ""
         )
         + ("" if a.full else f" · face {face_url or face_from}")
+        # Bonsai-shin's card links Bonsai's face or one they chose: a garden's pin passed over is said, never silent
+        + (f" ({face_from})" if a.slug == HEIR and face_url and not a.full else "")
         + ("" if a.full else (f" · LOUD: {' · '.join(loud)}" if loud else " · silent: every check that ran passed" + ("; alive not asked" if a.alive == NOT_ASKED else "")))
         + (f" · held: {held}" if held else "")
     )

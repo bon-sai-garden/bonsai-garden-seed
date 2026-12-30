@@ -4,9 +4,9 @@
   "signer": "mori-shin",
   "role": "owner",
   "fingerprint": "3b4054bab2e8f668fdec615d8d67287e",
-  "timestamp": "2026-12-29T07:29:34Z",
+  "timestamp": "2026-12-29T18:01:29Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-sign/references/identity.md",
-  "file-hash": "68304600eb63bccf3fd75a386d5024a0ecaf7ede829dfe70e8a5ae5c015c8fd0d66a1e28d770b0e8bbaf511f8d9ab56fed31d10de7740a15c540ad4a792659b6",
-  "signature": "RDsdnCnFfckxJ759mF25SEnt7R2P7jQW0zkXYkHz504AKxMWKJymfwTtYwZdZANiYD923okoHMxltvdTMEqlBA=="
+  "file-hash": "ca5c074906b6b3b2a0198f5f3388f134eac171ea44271e1ff5135755bcf6a3e4d3158347b86eca8a6b4f180b08a7d6b9f423be19b83e52146796dd9d5cef854d",
+  "signature": "PeqbPU9tMt8mk7YLs4CYb6AHu2ve2tYlbLW5hLJFj5HD4SDou3fUtvpT99eoydT4ojf9L8bJWWQKDgid+kL3DQ=="
 }

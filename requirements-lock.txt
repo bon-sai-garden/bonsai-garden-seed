@@ -5,8 +5,8 @@
 #
 #   uv pip compile requirements.txt --universal --python-version 3.11 --generate-hashes --no-header -o requirements-lock.txt
 #
-# then put these lines back on top. Generated 2026-10-21 with uv 0.11.19.
-c2pa-python==0.37.12 \
+# then put these lines back on top. Generated 2026-12-30 with uv 0.11.19.
+c2pa-python==0.37.12 ; platform_machine != 'x86_64' or sys_platform != 'darwin' \
     --hash=sha256:02c327e5c25e32dd4f78b6580995f92a39cc341531e420b9e1ab9a5340aa1833 \
     --hash=sha256:1bb5607529b6acb4134e10c07dbc030b566dba9e66da7f9fe6265a77733191f6 \
     --hash=sha256:5a2cd238ef05b640b2b7a93eb74bec1a70bfad15a4ecd2c88786809ddae51746 \
@@ -16,11 +16,11 @@ c2pa-python==0.37.12 \
     --hash=sha256:d835ed23eccd4f4ad1d36a53539b28cb2eafb80a1c1fdee04b8530316a187731 \
     --hash=sha256:e1af7ba1c8860b53292c20106fbf39bc68483b712989e0ff11c4d09f85b31e0e
     # via -r requirements.txt
-certifi==2026.10.19 \
+certifi==2026.10.19 ; platform_machine != 'x86_64' or sys_platform != 'darwin' \
     --hash=sha256:035c1e85572b141bf1c3a3eff0e33a8eb74917522f2559075ff8d2fea780a1ae \
     --hash=sha256:42d35340cc5b9ba78e818ddbff0c5b1c2b779de448a340fd1b989f5fa8670e1b
     # via requests
-cffi==2.1.1 ; platform_python_implementation != 'PyPy' \
+cffi==2.1.1 ; (platform_machine != 'x86_64' and platform_python_implementation != 'PyPy') or (platform_python_implementation != 'PyPy' and sys_platform != 'darwin') \
     --hash=sha256:046bfc24911b37851ee1b51aab8bffe713d89c68c6a057b09484ce9fd5f69b4e \
     --hash=sha256:06c72bb76605a4b0cd0aad6930b69d4baf7dd5d806cfc409b824191099700e66 \
     --hash=sha256:0beceaabe56af686895136a2de78db54ecd8e4046b236b8fd6d6cb61389e9bf2 \
@@ -122,7 +122,7 @@ cffi==2.1.1 ; platform_python_implementation != 'PyPy' \
     --hash=sha256:fb92203a88b3d3053034db775110081c49d28be6551923805e039924093761e4 \
     --hash=sha256:fcd22650c908d7b7da162bbfaab594a1227a15d1643a98c68b122ac642fa2264
     # via cryptography
-charset-normalizer==3.5.2 \
+charset-normalizer==3.5.2 ; platform_machine != 'x86_64' or sys_platform != 'darwin' \
     --hash=sha256:01077390b03f7988f11d700a2194e69b119741a86b1a638b1db88891e3eced8e \
     --hash=sha256:01b0c0d2262a9e28e8484a278c7e1b5d650e3ac8cf2683d2967e25899f208bdf \
     --hash=sha256:04851f73ae72b8413dddadb16a49dfee95263553741fd42d546f7d66907e6be5 \
@@ -296,7 +296,7 @@ charset-normalizer==3.5.2 \
     --hash=sha256:fd1fbe0f116b6e55da77aca2c6ddcddcfac2186cbf78bdebf40fc156efca389d \
     --hash=sha256:fe9753dfee015c570d73df76f899f18444d41388bffcde097deba51c4fadbb9f
     # via requests
-cryptography==50.0.0 \
+cryptography==50.0.0 ; platform_machine != 'x86_64' or sys_platform != 'darwin' \
     --hash=sha256:031e2d5dd4bb9caa3ca9c82e5a197fd8ae680232cee62603d1a813f3f07e3d03 \
     --hash=sha256:06a32a980526a6ab9a4b9bf8f7385800791e2bb960903cb6b530e4817509a3b7 \
     --hash=sha256:07479a1cb08219ab719147e742e76090c9c773321959bb94946fffdd397a6437 \
@@ -346,7 +346,7 @@ cryptography==50.0.0 \
     # via
     #   -r requirements.txt
     #   c2pa-python
-idna==3.20 \
+idna==3.20 ; platform_machine != 'x86_64' or sys_platform != 'darwin' \
     --hash=sha256:a7db850025b95ded1eae8a46181a1a6c56c92c96f0e2b005d9ff8dc0210cab44 \
     --hash=sha256:ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c
     # via requests
@@ -509,7 +509,7 @@ pillow==13.0.0 \
     --hash=sha256:ff3fe9eb621fbb9db4c4be33ab946f6bac5f98ab50ca8d3260503653656c961b \
     --hash=sha256:ffea6b2986a797c84b6d1d27d4f43e0b83c73fc16281a930891cd237cf0d08fe
     # via -r requirements.txt
-pycparser==3.11 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy' \
+pycparser==3.11 ; (implementation_name != 'PyPy' and platform_machine != 'x86_64' and platform_python_implementation != 'PyPy') or (implementation_name != 'PyPy' and platform_python_implementation != 'PyPy' and sys_platform != 'darwin') \
     --hash=sha256:51d5a8ba2be0bbe440b99d2112604c95bbbc3c2748a64260186c541e1729cd80 \
     --hash=sha256:d875f09c3507d00e1aba0eecc6dcadc1352f30fff09dc6bff2f1c2935e97c2bc
     # via cffi
@@ -588,15 +588,15 @@ pyyaml==6.0.3 \
     --hash=sha256:fa160448684b4e94d80416c0fa4aac48967a969efe22931448d853ada8baf926 \
     --hash=sha256:fc09d0aa354569bc501d4e787133afc08552722d3ab34836a80547331bb5d4a0
     # via -r requirements.txt
-requests==2.34.2 \
+requests==2.34.2 ; platform_machine != 'x86_64' or sys_platform != 'darwin' \
     --hash=sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0 \
     --hash=sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed
     # via c2pa-python
-toml==0.10.2 \
+toml==0.10.2 ; platform_machine != 'x86_64' or sys_platform != 'darwin' \
     --hash=sha256:806143ae5bfb6a3c6e736a764057db0e6a0e05e338b5630894a5f779cabb4f9b \
     --hash=sha256:b3bda1d108d5dd99f4a20d24d9c348e91c4db7ab1b749200bded2f839ccbe68f
     # via c2pa-python
-urllib3==2.8.0 \
+urllib3==2.8.0 ; platform_machine != 'x86_64' or sys_platform != 'darwin' \
     --hash=sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3 \
     --hash=sha256:63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63
     # via requests

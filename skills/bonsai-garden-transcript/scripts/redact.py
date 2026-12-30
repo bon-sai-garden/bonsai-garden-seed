@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-12-16
-# updated: 2026-12-27
+# updated: 2026-12-30
 # copyright: © 2026 Bonsai Garden · bon-sai.garden
 # ---
 """
@@ -337,10 +337,12 @@ _LED_PWVAL = re.compile(r"(?<![A-Za-z0-9])`?(?P<v>[^\s`|\"'][^\s`|]{5,})")
 # password. (No literal sample values here: the test suite plants random ones and scans every file it writes.)
 _PW_WORD = r"(?:password|passwd|pwd|pass|token|key|secret|here|value)"
 _PW_TAIL = r"(?:[_-](?:here|value|goes[_-]here|goes[_-]in[_-]here))?"  # a closed tail: a credential word with digits after it is a password
+# words each ended by _ or -. Written so a string reads one way only: \w holds _, and (?:\w+[_-])* backtracked exponentially
+_PW_PARTS = r"(?:\w+-)*(?:\w+_)?"
 _LED_PW_PLACEHOLDER = re.compile(rf"(?i)(?:none|null|nil|empty|unset|required|optional|unchanged|redacted|changeme|provided|configured|"
                                  rf"hidden|omitted|removed|n/a|tbd|todo|\*+|x{{3,}}|\.+|-+"
-                                 rf"|(?:your|my)[_-](?:\w+[_-])*{_PW_WORD}{_PW_TAIL}"
-                                 rf"|(?:example|placeholder)(?:[_-](?:\w+[_-])*{_PW_WORD}{_PW_TAIL})?)")
+                                 rf"|(?:your|my)[_-]{_PW_PARTS}{_PW_WORD}{_PW_TAIL}"
+                                 rf"|(?:example|placeholder)(?:[_-]{_PW_PARTS}{_PW_WORD}{_PW_TAIL})?)")
 # code reads in plain segments: snake or camelCase (os.environ, self.config.pw1234, cfg["pw"]); a random mixed-case run
 # with a dot or an underscore in it is a value, not a name
 _SEG = r"(?:_*[a-z][a-z0-9_]*(?:[A-Z][a-z0-9]+)*)"

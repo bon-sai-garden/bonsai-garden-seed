@@ -119,11 +119,14 @@ def main() -> int:
     canonical = lib.square_crop_resize(im, args.size)
     print(f"  {orig_size[0]}x{orig_size[1]} → center-cropped square → {args.size}x{args.size}")
 
+    gap = lib.c2pa_gap()
     if args.dry_run:
         print(
             "  [dry-run] would write canonical portrait"
-            + ("" if args.no_weave else " + EXIF layer" + ("" if args.quick else " + C2PA layer"))
+            + ("" if args.no_weave else " + EXIF layer" + ("" if args.quick or gap else " + C2PA layer"))
         )
+        if gap and not (args.quick or args.no_weave):
+            print(f"  [dry-run] no signed certificate (C2PA): {gap}")
         return 0
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -145,15 +148,8 @@ def main() -> int:
         return 0
 
     # Layer 2 — C2PA
-    c2pa_ver = lib.check_c2pa()
-    if not c2pa_ver:
-        if sys.version_info < (3, 10):
-            print(
-                f"  ✗ C2PA layer skipped: c2pa-python needs Python 3.10 or newer (this is {sys.version_info.major}.{sys.version_info.minor}). "
-                "The portrait is still made, with its EXIF authorship and no signed manifest."
-            )
-        else:
-            print("  ✗ c2pa-python not available — C2PA layer skipped. Install: pip install c2pa-python cryptography")
+    if gap:
+        print(f"  ✗ The portrait is made, but it has no signed certificate (C2PA): {gap}.")
         return 0
 
     identity_dir = args.skill_root / "identity" / args.slug

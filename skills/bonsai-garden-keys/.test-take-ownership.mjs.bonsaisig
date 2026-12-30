@@ -1,0 +1,12 @@
+{
+  "format": "bonsaisig/2",
+  "id": "01MB1ESBGPREP8Z3RP871JVV2M",
+  "signer": "baisai",
+  "role": "owner",
+  "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
+  "timestamp": "2026-12-29T18:28:46Z",
+  "algorithm": "ed25519+blake2b512",
+  "target": "skills/bonsai-garden-keys/test-take-ownership.mjs",
+  "file-hash": "115795397c7cab678961a64bfa0d66752dbe52bee78726ec8830340b32535c2f1735b31ddae14cbe7d6d8e7a8cb0b919464429e85597e2f5b1d9428517ce5621",
+  "signature": "eHaCjbPU7meqXm3hv/7MNUqlZlzs6chZszZQio6D776yeTgAqfiakSZkj6OrkAQw5JeocmWCpYRBLT6aqh9CCA=="
+}

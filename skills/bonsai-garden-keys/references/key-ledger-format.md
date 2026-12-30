@@ -804,7 +804,7 @@ the result with this table (V13). Another program can miss a ruling in a way tha
 | R39 | a format line is a text and begins with the first byte | T12, T13 | `/0`, and a carriage return at its end |
 | R40 | texts are equal code point by code point | A28, S158, S159 | S157 has one spelling on both sides, for a verifier that refuses the letter itself. A garden, a role, a format line and a successor's holder |
 | R41 | plain digits only | A29, A30, D80 | an underscore, a sign, another script's digits |
-| R42 | a counter-sign with no `signature` | C30, C31, C32, C33 | `false` or a number for `signature` |
+| R42 | a counter-sign with no `signature` | C30, C31, C32, C33 | `false` or a number for `signature`: each lane tests it by itself |
 
 **R33 has no vector:** the caller checks a seal's shape before this format is asked, and the vectors begin after that. **R38 has none:** it
 leaves both ways open.

@@ -16,6 +16,7 @@
 //   KR3  a package that does not verify is refused, and its entry is never read
 //   KR4  a package that is not the body at agents/<slug> of this pot is refused before anything is asked
 //   KR5  the verifier is asked for the kin's own body, with the exit's key as the accepted fingerprint
+//   KR7  an entry nested deeper than 64 levels is refused by name, and never stops the program
 //   KR6  control: a verified package's display fields and the exit's key fields make the row
 //
 //   node skills/bonsai-garden-keys/test-kept-row.mjs        PV=<another passport-verbs.mjs> to watch the rows fail
@@ -68,6 +69,18 @@ const reg = () => JSON.parse(JSON.stringify(HOST));
     if (!r.err) bad.push(`${type} taken`);
   }
   check('KR2 a type that is no kin type is refused', bad.length === 0, bad.join(', '));
+}
+{
+  const bad = [];
+  for (const levels of [65, 3000, 20000])
+    for (const key of ['type', 'name', 'zz']) {
+      const w = world({ name: 'x', type: 'shin', [key]: '@' });
+      const f = path.join(w.body, 'identity', 'registry-entry.json');
+      fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('"@"', '['.repeat(levels) + ']'.repeat(levels)));
+      const r = try_(() => PV.keptRow(reg(), 'kin-k', KIN, w.body, { pot: w.pot, verify: ok }));
+      if (!/more than 64 objects and lists/.test(r.err ?? '')) bad.push(`${key}, ${levels} levels: ${(r.err ?? 'taken').slice(0, 60)}`);
+    }
+  check('KR7 an entry that is nested too deeply is refused by name', bad.length === 0, bad.join('; '));
 }
 {
   const w = world({ name: 'x', type: 'shin' });

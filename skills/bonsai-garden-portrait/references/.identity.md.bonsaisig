@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-12-27T16:52:21Z",
+  "timestamp": "2026-12-30T09:18:41Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-portrait/references/identity.md",
-  "file-hash": "3de143e71c14d80dadf9887b34858e6bfa1b418ee0dfcb242d6452c26f3ceb9421c8ffb87993ecb5107a37c08347f516010edff03b03a74a6a7e2acbeb871df8",
-  "signature": "4oRS5kMfe5HN9SGECdAhlmT5XFH8ouOkUgNSBN0q1QoIfYmXEhsf4ZIoZFvaLn6aiTsjmZk8Bhbd7wEpaoSSAA=="
+  "file-hash": "4ed93ebab7998d34181086ca24b1cbb91c85de2c0c16aa2d9f69b4f635cb757991ac6a0b850ec8562731f68812ce2c8c345cd872ddb3cd3cc37c20f45f636423",
+  "signature": "fq4mrep/0vx+0tWvRGClEvcvuxnFD/HMcwbL3pFRbh2eUNvz7AeYit1BcWd5Ewj+igN8c/SgkaSIW//jtY5eBQ=="
 }

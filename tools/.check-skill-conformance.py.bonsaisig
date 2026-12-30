@@ -4,9 +4,9 @@
   "signer": "baisai",
   "role": "owner",
   "fingerprint": "03001aee3fa7a4bd5177ce1e87c73ad3",
-  "timestamp": "2026-12-19T14:56:26Z",
+  "timestamp": "2026-12-29T18:49:30Z",
   "algorithm": "ed25519+blake2b512",
   "target": "tools/check-skill-conformance.py",
-  "file-hash": "15b85465e2e3da288fd3de7ef03144c878a7e601d6b7d0501106d9fe21768a1c23895105b4ba93e19335ab2f7e9421c5d77c40fd32029245ef3f8586dd0f452b",
-  "signature": "vMh+4BpbGflIzKTzP6Gbq5pa+Cg9h+Xs3iQVE5huzz7OZx0k0v4n8TXn1hAEMMMmg95xex8IOjVxM0rI3J/XDg=="
+  "file-hash": "af031bb669fa6d5cafb4f894574ad51899e168cc76a50348dd8e2bad21d1532b7174a53418a02ef448c02841265dc5a26f4b0b1139a301e5160714c44ca81142",
+  "signature": "e/09mzWA+iyas4i6PL6Lu+8qwtq0/qL5uhBMHNbNbaGUlvn0245hjDbfZ8FwdZwJnCCD3m4xQYYxs8xkF8lmBQ=="
 }

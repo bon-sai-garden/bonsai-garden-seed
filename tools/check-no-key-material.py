@@ -5,7 +5,7 @@
 # type: script
 # tended-by: baisai
 # created: 2026-12-25
-# updated: 2026-12-28
+# updated: 2026-12-30
 # ---
 """check-no-key-material.py — the build-tree gate of key architecture v2 (core rituals/specs/spec-key-architecture-v2.md §5.2):
 "A build host holds no key material: a gate on the build tree (no 64-hex string outside a listed fixtures file, no PKCS8/PEM
@@ -54,7 +54,11 @@ sys.dont_write_bytecode = True
 
 # the header followed by a body (40 base64 characters at least, after any "Name: value" header lines, the line breaks real or
 # written as \n): a header alone is a word about keys (tools/readiness-gate/questions.json quotes one), not a key
-PEM = re.compile(rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----(?:\s|\\n)+(?:[A-Za-z-]+:[^\n]*(?:\s|\\n)+)*[A-Za-z0-9+/=]{40}")
+# each character is read one way, or crafted "header" lines backtrack exponentially: a header's value runs to the end of its real
+# line, so only the next real line can start another header, and the body follows one break on a header's line or a later line
+PEM = re.compile(rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----(?:\s|\\n)+"
+                 rb"(?:[A-Za-z-]+:(?:[^\n]*\n(?:\s|\\n)*[A-Za-z-]+:)*"
+                 rb"(?:[^\n]*?(?:[^\S\n]|\\n)|[^\n]*\n(?:\s|\\n)*))?[A-Za-z0-9+/=]{40}")
 PKCS8_HEX = re.compile(rb"302e020100300506032b657004220420[0-9a-fA-F]{64}")
 PKCS8_B64 = re.compile(rb"MC4CAQAwBQYDK2VwBCIEI[A-Za-z0-9+/]{43}")
 HEX64 = re.compile(rb"(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])")

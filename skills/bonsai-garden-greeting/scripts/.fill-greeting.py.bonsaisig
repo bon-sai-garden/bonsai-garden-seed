@@ -4,9 +4,9 @@
   "signer": "tasai",
   "role": "owner",
   "fingerprint": "008016198a47d99e0eda6b533a56cde3",
-  "timestamp": "2026-12-28T18:43:25Z",
+  "timestamp": "2026-12-30T10:46:28Z",
   "algorithm": "ed25519+blake2b512",
   "target": "skills/bonsai-garden-greeting/scripts/fill-greeting.py",
-  "file-hash": "c638c8808330ec05875e6899a37743e69a41fdc04208217f195e45c997466dfe48a906a68bc559633be195b5bb73de854c5b0a1453eb94205e1609bad5980d4b",
-  "signature": "ZdCph5lELOE7hVz8nUsZU3VBAEip7mZlbaIf40hAD26UYmLxOjINM7aXJ8IiAwRwOKozBWdwyeuTyfzT78LdAQ=="
+  "file-hash": "ce93a94f31c747df6ff303d187a908d2ffb52b3c5784602963ba7298043ad4a4103cdcf352fbf84bf7ab40a9e6be85ba6b6dcd58a1aee48c64a0e8cc35656116",
+  "signature": "euShnMuvaRh+XSfRUgqYTwT9E9Y4xwf1+fQB3UzhWBon3xxDYB0vOcQ+qoOL9Nu48T1QaEkeWwcbWanTTt6VAA=="
 }
